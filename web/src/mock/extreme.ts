@@ -71,9 +71,21 @@ const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0,
 
 const push: PushConfig = {
   enabled: false,
-  morning: { start: '08:30', end: '09:30' },
-  night: { start: '22:30', end: '23:30' },
-  idleHours: 6, dailyLimit: 3, quietStart: '23:30', quietEnd: '08:00'
+  morning: { enabled: false, from: '08:30', to: '09:30' },
+  evening: { enabled: false, from: '22:30', to: '23:25' },
+  idleHours: 6,
+  nudgeAfterHours: 6,
+  suspendAfterHours: 12,
+  dailyLimit: 3,
+  quiet: { from: '23:30', to: '08:00' },
+  state: {
+    suspended: true,
+    unanswered: 2,
+    grievanceLevel: 1,
+    teaseNext: true,
+    lastUserAt: null,
+    lastProactiveAt: null
+  }
 }
 
 const pushHistory: PushRecord[] = []

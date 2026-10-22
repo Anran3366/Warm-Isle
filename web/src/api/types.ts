@@ -2,7 +2,7 @@
 
 export type FactCategory = 'profile' | 'preference' | 'relationship' | 'event' | 'commitment'
 export type FactStatus = 'active' | 'outdated' | 'disputed' | 'pending'
-export type PushType = 'schedule' | 'followup' | 'idle'
+export type PushType = 'morning' | 'evening' | 'silence' | 'followup' | 'nudge'
 
 export interface StatusResp {
   bot: { online: boolean; napcat: boolean; uptimeSec: number }
@@ -48,17 +48,40 @@ export interface Emoji {
 
 export interface VoiceConfig { provider: string; voice: string; speed: number; enabled: boolean }
 
-export interface PushConfig {
+export interface PushWindow {
   enabled: boolean
-  morning: { start: string; end: string }
-  night: { start: string; end: string }
-  idleHours: number
-  dailyLimit: number
-  quietStart: string
-  quietEnd: string
+  from: string
+  to: string
 }
 
-export interface PushRecord { id: string; type: PushType; content: string; sentAt: string; replied: boolean }
+export interface PushState {
+  suspended: boolean
+  unanswered: number
+  grievanceLevel: number
+  teaseNext: boolean
+  lastUserAt: string | null
+  lastProactiveAt: string | null
+}
+
+export interface PushConfig {
+  enabled: boolean
+  morning: PushWindow
+  evening: PushWindow
+  idleHours: number
+  nudgeAfterHours: number
+  suspendAfterHours: number
+  dailyLimit: number
+  quiet: { from: string; to: string }
+  state?: PushState
+}
+
+export interface PushRecord {
+  id: string
+  type: PushType
+  content: string
+  sentAt: string
+  replied?: boolean
+}
 
 export interface VisionConfig {
   enabled: boolean

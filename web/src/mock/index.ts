@@ -76,14 +76,26 @@ const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0,
 
 const push: PushConfig = {
   enabled: true,
-  morning: { start: '08:30', end: '09:30' },
-  night: { start: '22:30', end: '23:30' },
-  idleHours: 6, dailyLimit: 3, quietStart: '23:30', quietEnd: '08:00'
+  morning: { enabled: true, from: '08:30', to: '09:30' },
+  evening: { enabled: true, from: '22:30', to: '23:25' },
+  idleHours: 6,
+  nudgeAfterHours: 6,
+  suspendAfterHours: 12,
+  dailyLimit: 3,
+  quiet: { from: '23:30', to: '08:00' },
+  state: {
+    suspended: false,
+    unanswered: 0,
+    grievanceLevel: 0,
+    teaseNext: false,
+    lastUserAt: `${day(0)}T21:14:10+08:00`,
+    lastProactiveAt: `${day(-1)}T09:12:00+08:00`
+  }
 }
 
 const pushHistory: PushRecord[] = [
-  { id: 'x1', type: 'followup', content: '昨天烧到 38 度，今天好点了吗', sentAt: `${day(-1)}T09:12:00+08:00`, replied: true },
-  { id: 'x2', type: 'idle', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00`, replied: false }
+  { id: 'x1', type: 'nudge', content: '昨天烧到 38 度，今天好点了吗', sentAt: `${day(-1)}T09:12:00+08:00` },
+  { id: 'x2', type: 'silence', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00` }
 ]
 
 let settings: Settings = {
