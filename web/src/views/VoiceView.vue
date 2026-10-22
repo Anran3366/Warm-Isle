@@ -19,6 +19,13 @@
           <el-form-item label="启用语音">
             <el-switch v-model="form.enabled" />
           </el-form-item>
+          <el-form-item label="夜间语音概率">
+            <div class="prob-wrap">
+              <el-slider v-model="chatProbability" :min="0" :max="100" :step="5" show-stops style="max-width: 320px" />
+              <span class="muted">{{ chatProbability }}%</span>
+            </div>
+            <div class="field-hint">仅 21:00 之后、且你没明确要求语音时生效；明确说「发个语音」永远 100%</div>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
             <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
