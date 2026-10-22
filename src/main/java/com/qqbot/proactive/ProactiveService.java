@@ -258,6 +258,11 @@ public class ProactiveService {
             return false;
         }
         client.sendPrivate(qqId, text);
+        try {
+            messages.add(qqId, "assistant", text, "proactive");
+        } catch (Exception ignored) {
+            // 记录失败不影响发送
+        }
         return true;
     }
 

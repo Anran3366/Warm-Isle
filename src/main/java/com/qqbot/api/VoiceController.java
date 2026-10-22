@@ -1,6 +1,7 @@
 package com.qqbot.api;
 
 import com.qqbot.bot.OneBotClient;
+import com.qqbot.memory.MessageStore;
 import com.qqbot.voice.VoiceService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -28,11 +29,14 @@ public class VoiceController {
     private final VoiceService voice;
     private final OneBotClient oneBot;
     private final UserResolver users;
+    private final MessageStore messages;
 
-    public VoiceController(VoiceService voice, OneBotClient oneBot, UserResolver users) {
+    public VoiceController(VoiceService voice, OneBotClient oneBot, UserResolver users,
+                           MessageStore messages) {
         this.voice = voice;
         this.oneBot = oneBot;
         this.users = users;
+        this.messages = messages;
     }
 
     @GetMapping("/config")
@@ -72,6 +76,7 @@ public class VoiceController {
             if (oneBot.isConnected()) {
                 oneBot.sendPrivateRecord(uid, wav);
                 sent = true;
+                messages.add(uid, "assistant", "（语音）" + text, "voice");
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", true);

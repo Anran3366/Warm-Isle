@@ -4,6 +4,7 @@ import com.qqbot.bot.OneBotClient;
 import com.qqbot.emoji.EmojiService;
 import com.qqbot.memory.Emoji;
 import com.qqbot.memory.EmojiStore;
+import com.qqbot.memory.MessageStore;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -30,12 +31,15 @@ public class EmojiController {
     private final EmojiService service;
     private final OneBotClient oneBot;
     private final UserResolver users;
+    private final MessageStore messages;
 
-    public EmojiController(EmojiStore store, EmojiService service, OneBotClient oneBot, UserResolver users) {
+    public EmojiController(EmojiStore store, EmojiService service, OneBotClient oneBot,
+                           UserResolver users, MessageStore messages) {
         this.store = store;
         this.service = service;
         this.oneBot = oneBot;
         this.users = users;
+        this.messages = messages;
     }
 
     @GetMapping
@@ -129,6 +133,7 @@ public class EmojiController {
             byte[] bytes = service.read(emoji);
             long uid = users.resolve(null);
             oneBot.sendPrivateImage(uid, bytes);
+            messages.add(uid, "assistant", "（表情包）" + (emoji.emoTags() == null ? "无标签" : emoji.emoTags()), "emoji");
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
             body.put("sentTo", uid);

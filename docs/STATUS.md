@@ -91,19 +91,30 @@ QQ ←→ NapCat(3001) ←→ 机器人服务 qqbot(8080) ←→ SQLite(data/qqb
 | 日志 | `logs/` | 否 |
 | 备份 | `E:\backup\qqbot\` | 否 |
 
-## 6. 现在的已知问题
+## 6. 构建与访问
 
-1. **前端默认走 Mock**：`web/.env.local` 没建，`VITE_USE_MOCK` 默认 `true`。要在浏览器里看真实数据，需要：
-   ```bat
-   cd E:\qqbot\web
-   echo VITE_USE_MOCK=false > .env.local
-   npm run build        :: 或 npm run dev
-   ```
-2. **打包进 jar 尚未自动化**：`web/dist` 还没在 `mvn package` 时自动构建 / 复制到 `static/`，目前后台是前端独立跑的。
-3. **语言/时区**：日志与数据库时间都是本机时区（Asia/Shanghai），没有做时区抽象。
-4. **单用户假设**：接口基本不传 `qqId`，默认取白名单第一个号；多人用需要改造。
+后台已经打进 jar，**一个地址就能用**：
 
-## 7. 下一步候选（按价值排序）
+```bat
+:: 一条命令：前端构建 → 复制到 static → 打包后端
+scripts\build-all.bat
+:: 然后重启服务
+E:\tools\nssm-2.24\win64\nssm.exe restart qqbot
+```
+
+访问 `http://<局域网IP>:8080`，用 `.env` 里的 `ADMIN_PASSWORD` 登录。
+生产构建默认 `VITE_USE_MOCK=false`（`web/.env.production`），读的是真实接口。
+
+开发前端时仍可单独跑：`cd web && npm run dev -- --host`（默认走 Mock，除非 `.env.local` 里关掉）。
+
+## 7. 已知问题
+
+1. **语言/时区**：日志与数据库时间都是本机时区（Asia/Shanghai），没有做时区抽象。
+2. **单用户假设**：接口基本不传 `qqId`，默认取白名单第一个号；多人用需要改造。
+3. **esbuild 偶发权限错误**：已通过把 `TEMP` 指到项目内 `.tmp/` 规避。
+4. **语音/表情/主动消息的历史记录**：已补上（kind=`voice`/`emoji`/`proactive`），但**用户发来的图片**仍记为普通文本。
+
+## 8. 下一步候选（按价值排序）
 
 | 优先级 | 任务 | 价值 | 预估 |
 |---|---|---|---|
