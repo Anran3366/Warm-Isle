@@ -36,6 +36,20 @@ public class SettingsService {
                     props.getLlm().getTemperature()));
             props.getLlm().setMaxTokens(parseInt(store.get(PREFIX + "maxTokens", null),
                     props.getLlm().getMaxTokens()));
+            String wl = store.get("whitelist.ids", null);
+            if (wl != null && !wl.isBlank()) {
+                java.util.List<Long> ids = new java.util.ArrayList<>();
+                for (String part : wl.split(",")) {
+                    try {
+                        ids.add(Long.parseLong(part.trim()));
+                    } catch (NumberFormatException ignored) {
+                        // 跳过非法项
+                    }
+                }
+                if (!ids.isEmpty()) {
+                    props.setWhitelist(ids);
+                }
+            }
             props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
                     props.getVoice().getChatProbability()));
             props.getAdmin().setDailyBudget(parseDouble(store.get(PREFIX + "dailyBudget", null),
