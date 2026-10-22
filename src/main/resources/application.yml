@@ -24,6 +24,14 @@ qqbot:
     history-rounds: 10
   persona:
     name: ${BOT_NAME:小满}
+  image:
+    enabled: true
+    max-per-message: 3
+    daily-limit: 30
+    max-bytes: 8388608
+    max-edge: 1024
+    jpeg-quality: 0.8
+    vision-model: ${VISION_MODEL:deepseek-chat}
   # 白名单用环境变量 QQBOT_WHITELIST=123456,789012 配置；留空表示不限制
 
 logging:

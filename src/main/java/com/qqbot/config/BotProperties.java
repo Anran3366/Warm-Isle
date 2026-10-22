@@ -16,6 +16,7 @@ public class BotProperties {
     private final Llm llm = new Llm();
     private final Persona persona = new Persona();
     private final Db db = new Db();
+    private final Image image = new Image();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -34,6 +35,10 @@ public class BotProperties {
 
     public Db getDb() {
         return db;
+    }
+
+    public Image getImage() {
+        return image;
     }
 
     public List<Long> getWhitelist() {
@@ -151,6 +156,72 @@ public class BotProperties {
 
         public void setPriceOut(double priceOut) {
             this.priceOut = priceOut;
+        }
+    }
+
+    public static class Image {
+        private boolean enabled = true;
+        private int maxPerMessage = 3;
+        private int dailyLimit = 30;
+        private long maxBytes = 8L * 1024 * 1024;
+        private int maxEdge = 1024;
+        private double jpegQuality = 0.8;
+        private String visionModel = "deepseek-chat";
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getMaxPerMessage() {
+            return maxPerMessage;
+        }
+
+        public void setMaxPerMessage(int maxPerMessage) {
+            this.maxPerMessage = maxPerMessage;
+        }
+
+        public int getDailyLimit() {
+            return dailyLimit;
+        }
+
+        public void setDailyLimit(int dailyLimit) {
+            this.dailyLimit = dailyLimit;
+        }
+
+        public long getMaxBytes() {
+            return maxBytes;
+        }
+
+        public void setMaxBytes(long maxBytes) {
+            this.maxBytes = maxBytes;
+        }
+
+        public int getMaxEdge() {
+            return maxEdge;
+        }
+
+        public void setMaxEdge(int maxEdge) {
+            this.maxEdge = maxEdge;
+        }
+
+        public double getJpegQuality() {
+            return jpegQuality;
+        }
+
+        public void setJpegQuality(double jpegQuality) {
+            this.jpegQuality = jpegQuality;
+        }
+
+        public String getVisionModel() {
+            return visionModel;
+        }
+
+        public void setVisionModel(String visionModel) {
+            this.visionModel = visionModel;
         }
     }
 

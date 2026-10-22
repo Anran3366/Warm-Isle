@@ -3,6 +3,7 @@ package com.qqbot.bot;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.qqbot.chat.ChatService;
 import com.qqbot.config.BotProperties;
+import com.qqbot.image.ImageService;
 import com.qqbot.proactive.ProactiveService;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
@@ -29,6 +30,7 @@ public class MessageDispatcher {
     private final ChatService chatService;
     private final ObjectProvider<OneBotClient> clientProvider;
     private final ProactiveService proactive;
+    private final ImageService imageService;
     private final BotProperties props;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -46,10 +48,12 @@ public class MessageDispatcher {
     public MessageDispatcher(ChatService chatService,
                              ObjectProvider<OneBotClient> clientProvider,
                              ProactiveService proactive,
+                             ImageService imageService,
                              BotProperties props) {
         this.chatService = chatService;
         this.clientProvider = clientProvider;
         this.proactive = proactive;
+        this.imageService = imageService;
         this.props = props;
     }
 
@@ -80,17 +84,38 @@ public class MessageDispatcher {
             return;
         }
 
-        String text = extractText(event);
-        if (text.isBlank()) {
+        Incoming incoming = extract(event);
+        if (incoming.text().isBlank() && incoming.images().isEmpty()) {
             return;
         }
 
         bumpCounter();
         worker.submit(() -> {
             try {
+                String userText = incoming.text();
+
+                if (!incoming.images().isEmpty()) {
+                    ImageService.Result img = imageService.describe(userId, incoming.images());
+                    if (img.blocked()) {
+                        OneBotClient c = clientProvider.getIfAvailable();
+                        if (c != null) {
+                            c.sendPrivate(userId, "这个我不看。");
+                        }
+                        return;
+                    }
+                    if ("quota".equals(img.reason())) {
+                        userText = (userText + " （用户发了图片，但今天的图片额度已用完）").trim();
+                    } else if (!img.description().isBlank()) {
+                        userText = (userText + " " + img.description()).trim();
+                    }
+                }
+                if (userText.isBlank()) {
+                    return;
+                }
+
                 String suffix = proactive.onUserMessage(userId);
-                proactive.maybeCreateFollowup(userId, text);
-                String reply = chatService.reply(userId, text, suffix);
+                proactive.maybeCreateFollowup(userId, userText);
+                String reply = chatService.reply(userId, userText, suffix);
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();
                     if (client != null) {
@@ -108,17 +133,27 @@ public class MessageDispatcher {
         return whitelist == null || whitelist.isEmpty() || whitelist.contains(userId);
     }
 
-    /** 从 OneBot 消息段数组里取纯文本；图片等非文本段用占位符表示 */
-    private String extractText(JsonNode event) {
+    private record Incoming(String text, java.util.List<String> images) {
+    }
+
+    /** 拆出文本与图片地址；图片交给 ImageService 转成文字描述 */
+    private Incoming extract(JsonNode event) {
         JsonNode message = event.path("message");
         StringBuilder sb = new StringBuilder();
+        java.util.List<String> images = new java.util.ArrayList<>();
         if (message.isArray()) {
             for (JsonNode seg : message) {
                 String type = seg.path("type").asText();
                 if ("text".equals(type)) {
                     sb.append(seg.path("data").path("text").asText(""));
                 } else if ("image".equals(type)) {
-                    sb.append("[图片]");
+                    String url = seg.path("data").path("url").asText("");
+                    if (url.isBlank()) {
+                        url = seg.path("data").path("file").asText("");
+                    }
+                    if (!url.isBlank()) {
+                        images.add(url);
+                    }
                 } else if ("face".equals(type)) {
                     sb.append("[表情]");
                 }
@@ -126,7 +161,7 @@ public class MessageDispatcher {
         } else if (message.isTextual()) {
             sb.append(message.asText());
         }
-        return sb.toString().trim();
+        return new Incoming(sb.toString().trim(), images);
     }
 
     private void bumpCounter() {
