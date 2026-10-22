@@ -34,11 +34,13 @@ public class EmojiController {
     private final MessageStore messages;
     private final com.qqbot.emoji.ChatEmojiReplier chatReplier;
     private final com.qqbot.memory.SettingStore settingsRef;
+    private final com.qqbot.emoji.EmojiTagger tagger;
 
     public EmojiController(EmojiStore store, EmojiService service, OneBotClient oneBot,
                            UserResolver users, MessageStore messages,
                            com.qqbot.emoji.ChatEmojiReplier chatReplier,
-                           com.qqbot.memory.SettingStore settingsRef) {
+                           com.qqbot.memory.SettingStore settingsRef,
+                           com.qqbot.emoji.EmojiTagger tagger) {
         this.store = store;
         this.service = service;
         this.oneBot = oneBot;
@@ -46,6 +48,7 @@ public class EmojiController {
         this.messages = messages;
         this.chatReplier = chatReplier;
         this.settingsRef = settingsRef;
+        this.tagger = tagger;
     }
 
     @GetMapping
@@ -158,6 +161,17 @@ public class EmojiController {
         m.put("createdAt", e.createdAt());
         m.put("url", "/api/emoji/" + e.id() + "/file");
         return m;
+    }
+
+    /** 调试：给一段图片描述打标签 */
+    @PostMapping("/retag")
+    public Map<String, Object> retag(@RequestBody Map<String, Object> body) {
+        String desc = body != null && body.get("description") != null ? String.valueOf(body.get("description")) : "";
+        com.qqbot.emoji.EmojiTagger.Tags tags = tagger.tag(desc);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("emo", tags.emo());
+        out.put("scene", tags.scene());
+        return out;
     }
 
     /** 调试：立刻走一次「聊天中发表情」的判断 */

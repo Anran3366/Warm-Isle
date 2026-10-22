@@ -117,7 +117,7 @@ public class ImageService {
                 return new Result("", true, "sensitive");
             }
             descriptions.add(desc);
-            autoCollector.maybeCollect(jpeg, textEmpty, desc);
+            autoCollector.maybeCollect(raw, detectExt(raw), textEmpty, desc);
         }
 
         addQuota(qqId, processed);
@@ -128,6 +128,20 @@ public class ImageService {
     }
 
     // ---------- 内部 ----------
+
+    /** 按文件头判断真实扩展名，保证 gif 动图不被压成静图 */
+    private String detectExt(byte[] b) {
+        if (b.length > 3 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F') {
+            return "gif";
+        }
+        if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+            return "png";
+        }
+        if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F') {
+            return "webp";
+        }
+        return "jpg";
+    }
 
     private byte[] download(String url) {
         try {

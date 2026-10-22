@@ -10,7 +10,7 @@ import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 
 /**
- * 用户发来的图片如果像表情包，就自动收进素材库。
+ * 用户发来的图片如果像表情包，就自动收进素材库（保留原格式，gif 不会变静图）。
  * 判定：消息里没有文字 + 图片不大（长边 ≤ 480）+ 构图偏方。
  */
 @Service
@@ -20,10 +20,12 @@ public class EmojiAutoCollector {
 
     private final EmojiService emojiService;
     private final SettingStore settings;
+    private final EmojiTagger tagger;
 
-    public EmojiAutoCollector(EmojiService emojiService, SettingStore settings) {
+    public EmojiAutoCollector(EmojiService emojiService, SettingStore settings, EmojiTagger tagger) {
         this.emojiService = emojiService;
         this.settings = settings;
+        this.tagger = tagger;
     }
 
     public boolean enabled() {
@@ -31,14 +33,17 @@ public class EmojiAutoCollector {
     }
 
     /**
+     * @param raw       原始图片字节（未压缩，保留动图）
+     * @param ext       真实扩展名（gif/png/webp/jpg）
+     * @param textEmpty 这条消息是否只有图片、没有文字
      * @return 收进素材库的表情 id，未收集返回 0
      */
-    public long maybeCollect(byte[] jpeg, boolean textEmpty, String description) {
-        if (!enabled() || !textEmpty || jpeg == null) {
+    public long maybeCollect(byte[] raw, String ext, boolean textEmpty, String description) {
+        if (!enabled() || !textEmpty || raw == null) {
             return 0;
         }
         try {
-            BufferedImage img = ImageIO.read(new ByteArrayInputStream(jpeg));
+            BufferedImage img = ImageIO.read(new ByteArrayInputStream(raw));
             if (img == null) {
                 return 0;
             }
@@ -50,9 +55,9 @@ public class EmojiAutoCollector {
             if (maxEdge > 480 || !squareish) {
                 return 0;
             }
-            String tags = description == null || description.isBlank() ? "自动收集" : "自动收集";
-            long id = emojiService.saveBytes(jpeg, "jpg", tags, "聊天来源");
-            log.info("表情包自动入库 id={} size={}x{}", id, w, h);
+            EmojiTagger.Tags tags = tagger.tag(description);
+            long id = emojiService.saveBytes(raw, ext, tags.emo(), tags.scene());
+            log.info("表情包自动入库 id={} ext={} size={}x{} tags={}/{}", id, ext, w, h, tags.emo(), tags.scene());
             return id;
         } catch (Exception e) {
             log.warn("表情自动入库失败: {}", e.getMessage());
