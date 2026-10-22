@@ -44,6 +44,13 @@ public class ChatService {
      * 生成一条回复；失败返回 null（调用方决定是否发兜底话术）。
      */
     public String reply(long userId, String userText) {
+        return reply(userId, userText, null);
+    }
+
+    /**
+     * @param suffix 追加在回复末尾的一句话（例如被冷落后的抱怨），没有则传 null
+     */
+    public String reply(long userId, String userText, String suffix) {
         int limit = Math.max(1, props.getLlm().getHistoryRounds() * 2);
         List<ChatMessage> history;
         try {
@@ -68,16 +75,20 @@ public class ChatService {
         if (result.content() == null || result.content().isBlank()) {
             return null;
         }
+        String replyText = result.content();
+        if (suffix != null && !suffix.isBlank()) {
+            replyText = replyText + "\n" + suffix;
+        }
 
         try {
             messages.add(userId, "user", userText, "text");
-            messages.add(userId, "assistant", result.content(), "text");
+            messages.add(userId, "assistant", replyText, "text");
             usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
                     llm.cost(result.promptTokens(), result.completionTokens()));
         } catch (Exception e) {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
         }
-        return result.content();
+        return replyText;
     }
 
     public long activeUsers() {

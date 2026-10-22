@@ -89,6 +89,29 @@ public class Db {
               key TEXT PRIMARY KEY,
               value TEXT NOT NULL
             )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS proactive_log (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              type TEXT NOT NULL,
+              content TEXT NOT NULL,
+              sent_at TEXT NOT NULL,
+              replied_at TEXT
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_proactive_qq_time ON proactive_log(qq_id, sent_at)",
+            """
+            CREATE TABLE IF NOT EXISTS proactive_state (
+              qq_id INTEGER PRIMARY KEY,
+              last_user_at TEXT,
+              last_proactive_at TEXT,
+              unanswered_count INTEGER NOT NULL DEFAULT 0,
+              suspended INTEGER NOT NULL DEFAULT 0,
+              grievance_level INTEGER NOT NULL DEFAULT 0,
+              tease_next INTEGER NOT NULL DEFAULT 0,
+              updated_at TEXT
+            )
             """
     };
 

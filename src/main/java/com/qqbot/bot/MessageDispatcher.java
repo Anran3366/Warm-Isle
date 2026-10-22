@@ -3,6 +3,7 @@ package com.qqbot.bot;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.qqbot.chat.ChatService;
 import com.qqbot.config.BotProperties;
+import com.qqbot.proactive.ProactiveService;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -27,6 +28,7 @@ public class MessageDispatcher {
 
     private final ChatService chatService;
     private final ObjectProvider<OneBotClient> clientProvider;
+    private final ProactiveService proactive;
     private final BotProperties props;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -43,9 +45,11 @@ public class MessageDispatcher {
 
     public MessageDispatcher(ChatService chatService,
                              ObjectProvider<OneBotClient> clientProvider,
+                             ProactiveService proactive,
                              BotProperties props) {
         this.chatService = chatService;
         this.clientProvider = clientProvider;
+        this.proactive = proactive;
         this.props = props;
     }
 
@@ -84,7 +88,9 @@ public class MessageDispatcher {
         bumpCounter();
         worker.submit(() -> {
             try {
-                String reply = chatService.reply(userId, text);
+                String suffix = proactive.onUserMessage(userId);
+                proactive.maybeCreateFollowup(userId, text);
+                String reply = chatService.reply(userId, text, suffix);
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();
                     if (client != null) {

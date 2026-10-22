@@ -1,0 +1,127 @@
+package com.qqbot.proactive;
+
+import com.qqbot.memory.Db;
+import org.springframework.stereotype.Component;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+
+/**
+ * 主动消息状态机：
+ * last_user_at       用户最后一次说话时间
+ * unanswered_count   已发出但未获回复的主动消息数（1 = 已追问一次，2 = 该停手了）
+ * suspended          是否已停止主动打扰（用户回来后才解除）
+ * grievance_level    被冷落次数，用于升级语气
+ * tease_next         下次主动消息是否要先来一句「你又想不理我啦？」
+ */
+@Component
+public class ProactiveStore {
+
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final Db db;
+
+    public ProactiveStore(Db db) {
+        this.db = db;
+    }
+
+    public ProactiveState get(long qqId) {
+        String sql = "SELECT last_user_at, last_proactive_at, unanswered_count, suspended, grievance_level, tease_next "
+                + "FROM proactive_state WHERE qq_id=?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new ProactiveState(qqId,
+                            rs.getString("last_user_at"),
+                            rs.getString("last_proactive_at"),
+                            rs.getInt("unanswered_count"),
+                            rs.getInt("suspended") == 1,
+                            rs.getInt("grievance_level"),
+                            rs.getInt("tease_next") == 1);
+                }
+            }
+        } catch (Exception e) {
+            // 读不到按初始状态处理
+        }
+        return new ProactiveState(qqId, null, null, 0, false, 0, false);
+    }
+
+    public void touchUser(long qqId) {
+        String now = LocalDateTime.now().format(TS);
+        String sql = "INSERT INTO proactive_state(qq_id, last_user_at, unanswered_count, suspended, updated_at) "
+                + "VALUES(?,?,0,0,?) "
+                + "ON CONFLICT(qq_id) DO UPDATE SET last_user_at=excluded.last_user_at, "
+                + "unanswered_count=0, suspended=0, updated_at=excluded.updated_at";
+        exec(sql, qqId, now, now);
+    }
+
+    public void recordProactive(long qqId, String type, String content) {
+        String now = LocalDateTime.now().format(TS);
+        String insert = "INSERT INTO proactive_log(qq_id, type, content, sent_at) VALUES(?,?,?,?)";
+        exec(insert, qqId, type, content, now);
+
+        String update = "INSERT INTO proactive_state(qq_id, last_proactive_at, unanswered_count, updated_at) "
+                + "VALUES(?,?,1,?) "
+                + "ON CONFLICT(qq_id) DO UPDATE SET last_proactive_at=excluded.last_proactive_at, "
+                + "unanswered_count=unanswered_count+1, updated_at=excluded.updated_at";
+        exec(update, qqId, now, now);
+    }
+
+    public void suspend(long qqId) {
+        String now = LocalDateTime.now().format(TS);
+        String sql = "UPDATE proactive_state SET suspended=1, grievance_level=grievance_level+1, updated_at=? WHERE qq_id=?";
+        exec(sql, now, qqId);
+    }
+
+    public void setTeaseNext(long qqId, boolean value) {
+        String now = LocalDateTime.now().format(TS);
+        String sql = "UPDATE proactive_state SET tease_next=?, updated_at=? WHERE qq_id=?";
+        exec(sql, value ? 1 : 0, now, qqId);
+    }
+
+    public void clearTease(long qqId) {
+        setTeaseNext(qqId, false);
+    }
+
+    /** 今天已发了几条主动消息 */
+    public int todayCount(long qqId) {
+        String sql = "SELECT COUNT(*) FROM proactive_log WHERE qq_id=? AND sent_at >= ?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setString(2, LocalDate.now() + " 00:00:00");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public int totalCount(long qqId) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM proactive_log WHERE qq_id=?")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private void exec(String sql, Object... args) {
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.length; i++) {
+                ps.setObject(i + 1, args[i]);
+            }
+            ps.executeUpdate();
+        } catch (Exception e) {
+            throw new IllegalStateException("写入主动消息状态失败: " + e.getMessage(), e);
+        }
+    }
+}
