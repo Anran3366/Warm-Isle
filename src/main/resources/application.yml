@@ -44,4 +44,4 @@ logging:
   level:
     com.qqbot: INFO
   pattern:
-    console: "%d{HH:mm:ss} %-5level %logger{20} - %msg%n"
+    console: "%d{yyyy-MM-dd HH:mm:ss} %-5level %logger{20} - %msg%n"
