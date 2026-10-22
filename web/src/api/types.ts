@@ -42,6 +42,8 @@ export interface Emoji {
   emoTags: string[]
   sceneTags: string[]
   enabled: boolean
+  /** upload: 后台上传；auto: 聊天中收到并自动入库 */
+  source: 'upload' | 'auto'
 }
 
 export interface VoiceConfig { provider: string; voice: string; speed: number; enabled: boolean }
@@ -58,7 +60,21 @@ export interface PushConfig {
 
 export interface PushRecord { id: string; type: PushType; content: string; sentAt: string; replied: boolean }
 
-export interface Settings { model: string; temperature: number; dailyBudget: number; contextRounds: number }
+export interface VisionConfig {
+  enabled: boolean
+  maxPerMessage: number
+  maxSize: number
+  dailyLimit: number
+  emojiAutoImport: boolean
+}
+
+export interface Settings {
+  model: string
+  temperature: number
+  dailyBudget: number
+  contextRounds: number
+  vision: VisionConfig
+}
 
 export interface LogLine { ts: string; level: 'info' | 'warn' | 'error'; msg: string }
 

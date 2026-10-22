@@ -57,7 +57,8 @@ const emoji: Emoji[] = Array.from({ length: 12 }, (_, i) => ({
   url: `https://placehold.co/160x160/fbe6df/2f2a25?text=%E8%A1%A8%E6%83%85${i + 1}`,
   emoTags: [['开心', '难过', '无语', '撒娇'][i % 4]],
   sceneTags: [['打招呼', '晚安', '安慰'][i % 3]],
-  enabled: i % 5 !== 0
+  enabled: i % 5 !== 0,
+  source: i % 3 === 0 ? 'auto' : 'upload'
 }))
 
 const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0, enabled: true }
@@ -74,7 +75,13 @@ const pushHistory: PushRecord[] = [
   { id: 'x2', type: 'idle', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00`, replied: false }
 ]
 
-const settings: Settings = { model: 'deepseek-flash', temperature: 0.8, dailyBudget: 1.0, contextRounds: 20 }
+const settings: Settings = {
+  model: 'deepseek-flash',
+  temperature: 0.8,
+  dailyBudget: 1.0,
+  contextRounds: 20,
+  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
+}
 
 const logs: LogLine[] = [
   { ts: `${day(0)}T12:00:05+08:00`, level: 'info', msg: '记忆抽取完成：新增 3 条事实' },
