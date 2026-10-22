@@ -288,4 +288,12 @@ onMounted(() => loadData())
 .summary-date { color: var(--c-primary); font-weight: 600; font-size: 13px; flex-shrink: 0; width: 48px; }
 .summary-text { font-size: 13px; line-height: 1.6; color: var(--c-text); }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .toolbar { flex-wrap: wrap; }
+  .search-input { max-width: 100%; width: 100%; }
+  .fact-table { display: block; overflow-x: auto; }
+  .pending-item { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .pending-actions { width: 100%; justify-content: flex-end; }
+}
 </style>

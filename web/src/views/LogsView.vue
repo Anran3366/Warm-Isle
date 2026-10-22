@@ -122,4 +122,14 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
 .log-msg { color: var(--c-text); line-height: 1.5; word-break: break-all; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px; color: var(--c-text-2); }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .toolbar :deep(.el-select), .toolbar :deep(.el-input-number) { width: 100% !important; }
+  .toolbar-right { margin-left: 0; margin-top: 8px; }
+  .log-row { flex-wrap: wrap; gap: 6px; padding: 8px 12px; }
+  .log-time { width: 100%; font-size: 11px; }
+  .log-level { width: auto; }
+  .log-msg { width: 100%; font-size: 12px; }
+}
 </style>

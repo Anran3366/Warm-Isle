@@ -337,4 +337,13 @@ onMounted(() => {
 .token-total { font-size: 12px; color: var(--c-text-2); text-align: right; margin-top: 4px; }
 .token-empty { font-size: 12px; color: var(--c-text-2); padding: 12px 0; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .persona-layout { grid-template-columns: 1fr; }
+  .sidebar { max-height: 300px; }
+  .editor-body.tab-split { grid-template-columns: 1fr; }
+  .editor-head { flex-direction: column; align-items: stretch; }
+  .name-input { max-width: 100%; }
+  .editor-tabs { margin-left: 0; justify-content: space-between; }
+}
 </style>

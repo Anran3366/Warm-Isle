@@ -90,4 +90,14 @@ onMounted(() => loadData())
 .form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
 .form-hint { margin-left: 12px; color: var(--c-text-2); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .form-card { max-width: 100%; }
+  .settings-form :deep(.el-form-item) { flex-direction: column; align-items: flex-start; }
+  .settings-form :deep(.el-form-item__label) { width: auto !important; margin-bottom: 4px; }
+  .settings-form :deep(.el-select), .settings-form :deep(.el-input-number) { width: 100% !important; }
+  .settings-form :deep(.el-slider) { max-width: 100%; }
+  .settings-form :deep(.el-button) { width: 100%; }
+  .form-hint { margin-left: 0; margin-top: 4px; display: block; }
+}
 </style>

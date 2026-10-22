@@ -228,4 +228,11 @@ onMounted(() => loadData())
 .tag-scene { border-color: transparent; }
 .emoji-actions { display: flex; gap: 2px; padding: 4px 8px 10px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .emoji-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+}
+@media (max-width: 480px) {
+  .emoji-grid { grid-template-columns: 1fr 1fr; }
+}
 </style>

@@ -212,4 +212,13 @@ onBeforeUnmount(() => {
 .chart-title { margin: 0; font-size: 15px; font-weight: 600; }
 .chart-body { height: 280px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .stat-grid { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .stat-value { font-size: 22px; }
+  .chart-body { height: 220px; }
+}
+@media (max-width: 480px) {
+  .stat-grid { grid-template-columns: 1fr; }
+}
 </style>

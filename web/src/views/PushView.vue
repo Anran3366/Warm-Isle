@@ -198,4 +198,12 @@ onMounted(() => loadData())
 .muted { color: var(--c-text-2); font-size: 12px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px; color: var(--c-text-2); font-size: 13px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .config-card { max-width: 100%; }
+  .push-form :deep(.el-form-item) { flex-direction: column; align-items: flex-start; }
+  .push-form :deep(.el-form-item__label) { width: auto !important; margin-bottom: 4px; }
+  .push-form :deep(.el-input-number), .push-form :deep(.el-time-picker) { width: 100% !important; }
+  .push-form :deep(.el-button) { width: 100%; }
+}
 </style>

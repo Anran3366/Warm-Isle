@@ -1,6 +1,7 @@
 <template>
   <el-container class="layout">
-    <el-aside width="220px" class="aside">
+    <!-- Desktop sidebar -->
+    <el-aside v-if="!isMobile" width="220px" class="aside">
       <div class="brand">
         <span class="brand-dot" />
         <span class="brand-name">AI Companion</span>
@@ -21,17 +22,49 @@
       </div>
     </el-aside>
 
+    <!-- Mobile drawer -->
+    <el-drawer
+      v-if="isMobile"
+      v-model="drawerVisible"
+      direction="ltr"
+      :size="260"
+      :show-close="false"
+      class="mobile-drawer"
+    >
+      <template #header>
+        <div class="brand">
+          <span class="brand-dot" />
+          <span class="brand-name">AI Companion</span>
+        </div>
+      </template>
+      <el-menu :default-active="route.path" router class="menu" @select="drawerVisible = false">
+        <el-menu-item
+          v-for="item in menuItems"
+          :key="item.path"
+          :index="item.path"
+        >
+          <el-icon><component :is="item.icon" /></el-icon>
+          <span>{{ item.label }}</span>
+        </el-menu-item>
+      </el-menu>
+      <template #footer>
+        <el-button text @click="logout">退出登录</el-button>
+      </template>
+    </el-drawer>
+
     <el-container>
       <el-header class="header">
         <div class="header-left">
+          <el-button v-if="isMobile" text circle @click="drawerVisible = true" class="hamburger">
+            <el-icon :size="20"><Expand /></el-icon>
+          </el-button>
           <h1 class="page-title">{{ title }}</h1>
         </div>
         <div class="header-right">
-          <el-tag :type="status?.bot.online ? 'success' : 'info'" size="small" effect="plain">
+          <el-tag v-if="!isMobile" :type="status?.bot.online ? 'success' : 'info'" size="small" effect="plain">
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
-          <span class="muted">今日 ¥{{ status?.today.cost.toFixed(2) ?? '0.00' }}</span>
-          <span class="muted">{{ status?.today.messages ?? 0 }} 条消息</span>
+          <span v-if="!isMobile" class="muted">¥{{ status?.today.cost.toFixed(2) ?? '0.00' }}</span>
           <el-button text circle @click="toggleTheme">
             <el-icon :size="18">
               <Moon v-if="isDark" />
@@ -54,11 +87,11 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
-  ChatDotRound, Setting, Document, Moon, Sunny
+  ChatDotRound, Setting, Document, Moon, Sunny, Expand
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
@@ -70,6 +103,8 @@ const title = computed(() => (route.meta.title as string) ?? '')
 const isDark = ref(false)
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
+const drawerVisible = ref(false)
+const isMobile = ref(false)
 
 const menuItems = [
   { path: '/dashboard', icon: 'Odometer', label: '仪表盘' },
@@ -98,6 +133,10 @@ function preloadRoute(path: string) {
   if (loader && !visitedRoutes.value.has(path)) {
     loader()
   }
+}
+
+function checkMobile() {
+  isMobile.value = window.innerWidth <= 768
 }
 
 watch(() => route.path, (path) => {
@@ -135,7 +174,13 @@ function applyTheme() {
 
 onMounted(async () => {
   initTheme()
+  checkMobile()
+  window.addEventListener('resize', checkMobile)
   try { status.value = await api<StatusResp>('/status') } catch { /* 顶栏失败不阻塞页面 */ }
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', checkMobile)
 })
 
 function logout() {
@@ -151,17 +196,31 @@ function logout() {
   border-right: 1px solid var(--c-border);
   display: flex; flex-direction: column;
 }
-.brand { display: flex; align-items: center; gap: 8px; padding: 20px 20px 12px; font-weight: 600; }
+.brand { display: flex; align-items: center; gap: 8px; font-weight: 600; }
 .brand-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--c-primary); }
 .menu { border-right: none; flex: 1; }
 .aside-foot { padding: 12px 20px; border-top: 1px solid var(--c-border); }
 .header {
   display: flex; align-items: center; justify-content: space-between;
   background: transparent; border-bottom: 1px solid var(--c-border);
+  padding-bottom: env(safe-area-inset-bottom);
 }
+.header-left { display: flex; align-items: center; gap: 8px; }
 .header-right { display: flex; align-items: center; gap: 12px; }
 .muted { color: var(--c-text-2); font-size: 13px; }
-.main { padding: 24px; overflow: auto; }
+.main { padding: 24px; overflow: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.hamburger { margin-right: 4px; }
+
+.mobile-drawer :deep(.el-drawer__header) {
+  margin-bottom: 16px; padding: 20px;
+  border-bottom: 1px solid var(--c-border);
+}
+.mobile-drawer :deep(.el-drawer__footer) {
+  padding: 16px 20px; border-top: 1px solid var(--c-border);
+}
+.mobile-drawer :deep(.el-menu-item) {
+  height: 48px; line-height: 48px;
+}
 
 .fade-enter-active,
 .fade-leave-active {
@@ -170,5 +229,9 @@ function logout() {
 .fade-enter-from,
 .fade-leave-to {
   opacity: 0;
+}
+
+@media (max-width: 768px) {
+  .main { padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
 }
 </style>

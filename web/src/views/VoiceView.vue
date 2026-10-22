@@ -126,4 +126,10 @@ onMounted(() => loadData())
 .test-result { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .muted { color: var(--c-text-2); font-size: 13px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .form-card, .test-card { max-width: 100%; }
+  .test-row { flex-direction: column; align-items: stretch; }
+  .test-row :deep(.el-input), .test-row :deep(.el-button) { width: 100%; }
+}
 </style>
