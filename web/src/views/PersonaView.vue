@@ -42,7 +42,7 @@
               <el-icon><Refresh /></el-icon>刷新预览
             </el-button>
           </div>
-          <div v-if="preview" class="token-breakdown">
+          <div v-if="preview && !previewEmpty" class="token-breakdown">
             <div ref="pieRef" class="token-pie" />
             <div v-for="seg in tokenSegments" :key="seg.label" class="token-row">
               <span class="token-label">
@@ -65,6 +65,10 @@
           <div v-else-if="previewError" class="token-empty preview-error">
             <span>{{ previewError }}</span>
             <el-button text size="small" type="primary" @click="loadPreview">重试</el-button>
+          </div>
+          <div v-else-if="previewEmpty" class="token-empty preview-empty">
+            <span>服务刚重启，还没有真实回复的 Prompt 预览。先在 QQ 里聊一句，再点「刷新预览」。</span>
+            <el-button text size="small" type="primary" @click="loadPreview">刷新预览</el-button>
           </div>
           <div v-else class="token-empty">点击「刷新预览」查看 token 分布</div>
         </div>
@@ -112,10 +116,18 @@
       <el-button type="primary" @click="loadData">重试</el-button>
     </div>
 
-    <el-dialog v-model="showNewDialog" title="新建人设" width="400px">
+    <el-dialog v-model="showNewDialog" title="新建人设" width="440px">
       <el-form label-width="80px">
         <el-form-item label="名称">
           <el-input v-model="newName" placeholder="例如：小满" />
+        </el-form-item>
+        <el-form-item label="初始内容">
+          <el-input
+            v-model="newContent"
+            type="textarea"
+            :rows="5"
+            placeholder="留空会自动生成「# 名称」占位，创建后可继续编辑"
+          />
         </el-form-item>
       </el-form>
       <template #footer>
@@ -156,6 +168,7 @@ const creating = ref(false)
 const error = ref('')
 const showNewDialog = ref(false)
 const newName = ref('')
+const newContent = ref('')
 const preview = ref<PromptPreview | null>(null)
 const previewLoading = ref(false)
 const previewError = ref('')
@@ -164,6 +177,12 @@ let pieChart: echarts.ECharts | null = null
 let themeObserver: MutationObserver | null = null
 
 const selectedPersona = computed(() => personas.value.find(p => p.id === selectedId.value))
+
+const previewEmpty = computed(() => {
+  const p = preview.value
+  if (!p) return false
+  return !p.persona && !p.facts && !p.memories && !p.history && !p.user && p.totalTokens === 0
+})
 
 const tokenSegments = computed(() => {
   if (!preview.value) return []
@@ -326,28 +345,44 @@ async function confirmDelete(p: Persona) {
       cancelButtonText: '取消',
       type: 'warning'
     })
+    const wasActive = p.active
     await api(`/personas/${p.id}`, { method: 'DELETE' })
     personas.value = personas.value.filter(x => x.id !== p.id)
     if (selectedId.value === p.id) {
       selected.value = null
       selectedId.value = ''
     }
-    ElMessage.success('已删除')
+    if (wasActive) {
+      ElMessage.warning(
+        personas.value.length > 0
+          ? '已删除当前人设，请激活另一个人设'
+          : '已删除最后一个人设，机器人会回退到配置文件里的人设'
+      )
+    } else {
+      ElMessage.success('已删除')
+    }
   } catch { /* cancelled */ }
 }
 
 async function create() {
-  if (!newName.value.trim()) { ElMessage.warning('请输入名称'); return }
+  const name = newName.value.trim()
+  if (!name) { ElMessage.warning('请输入名称'); return }
   creating.value = true
   try {
+    const content = newContent.value.trim() || `# ${name}\n\n`
     const created = await api<Persona>('/personas', {
       method: 'POST',
-      body: { name: newName.value.trim(), content: '' }
+      body: { name, content }
     })
+    if (!created?.id) {
+      ElMessage.error('创建失败：后端没有返回人设')
+      return
+    }
     personas.value.push(created)
     selectPersona(created)
     showNewDialog.value = false
     newName.value = ''
+    newContent.value = ''
     ElMessage.success('已创建')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '创建失败')
@@ -447,6 +482,7 @@ onActivated(() => {
 .token-pct { font-size: 12px; color: var(--c-text-2); width: 36px; text-align: right; }
 .token-total { font-size: 12px; color: var(--c-text-2); text-align: right; margin-top: 4px; }
 .token-empty { font-size: 12px; color: var(--c-text-2); padding: 12px 0; }
+.preview-empty { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; line-height: 1.6; }
 .preview-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--c-danger); }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 

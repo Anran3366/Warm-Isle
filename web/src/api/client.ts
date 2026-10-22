@@ -106,5 +106,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     )
   }
   if (res.status === 204) return undefined as T
-  return (await res.json()) as T
+  const data = await res.json()
+
+  // 后端部分校验错误用 HTTP 200 + {code,message} 返回，这里统一当错误抛出
+  if (data && typeof data === 'object' && 'code' in data && !('ok' in data)) {
+    const error = data as { code: string; message?: string; traceId?: string }
+    throw new ApiError(String(error.code), error.message ?? '请求失败', error.traceId)
+  }
+
+  return data as T
 }
