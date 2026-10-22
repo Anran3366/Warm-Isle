@@ -48,23 +48,30 @@ public class ImageService {
     private final VisionClient vision;
     private final SettingStore settings;
     private final ImageGuardClient guard;
+    private final com.qqbot.emoji.EmojiAutoCollector autoCollector;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
     public ImageService(BotProperties props, VisionClient vision, SettingStore settings,
-                        ImageGuardClient guard) {
+                        ImageGuardClient guard,
+                        com.qqbot.emoji.EmojiAutoCollector autoCollector) {
         this.props = props;
         this.vision = vision;
         this.settings = settings;
         this.guard = guard;
+        this.autoCollector = autoCollector;
     }
 
     /**
      * @param urls NapCat 消息段里给出的图片地址（http/https 或本地路径）
      */
     public Result describe(long qqId, List<String> urls) {
+        return describe(qqId, urls, false);
+    }
+
+    public Result describe(long qqId, List<String> urls, boolean textEmpty) {
         if (!props.getImage().isEnabled() || urls == null || urls.isEmpty()) {
             return Result.empty();
         }
@@ -110,6 +117,7 @@ public class ImageService {
                 return new Result("", true, "sensitive");
             }
             descriptions.add(desc);
+            autoCollector.maybeCollect(jpeg, textEmpty, desc);
         }
 
         addQuota(qqId, processed);

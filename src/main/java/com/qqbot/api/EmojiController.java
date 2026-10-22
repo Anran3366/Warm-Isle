@@ -32,14 +32,20 @@ public class EmojiController {
     private final OneBotClient oneBot;
     private final UserResolver users;
     private final MessageStore messages;
+    private final com.qqbot.emoji.ChatEmojiReplier chatReplier;
+    private final com.qqbot.memory.SettingStore settingsRef;
 
     public EmojiController(EmojiStore store, EmojiService service, OneBotClient oneBot,
-                           UserResolver users, MessageStore messages) {
+                           UserResolver users, MessageStore messages,
+                           com.qqbot.emoji.ChatEmojiReplier chatReplier,
+                           com.qqbot.memory.SettingStore settingsRef) {
         this.store = store;
         this.service = service;
         this.oneBot = oneBot;
         this.users = users;
         this.messages = messages;
+        this.chatReplier = chatReplier;
+        this.settingsRef = settingsRef;
     }
 
     @GetMapping
@@ -152,6 +158,16 @@ public class EmojiController {
         m.put("createdAt", e.createdAt());
         m.put("url", "/api/emoji/" + e.id() + "/file");
         return m;
+    }
+
+    /** 调试：立刻走一次「聊天中发表情」的判断 */
+    @PostMapping("/chat-test")
+    public Map<String, Object> chatTest(@RequestBody(required = false) Map<String, Object> body) {
+        String text = body != null && body.get("text") != null ? String.valueOf(body.get("text")) : "好开心呀";
+        long uid = users.resolve(null);
+        settingsRef.set("emoji.sinceLast", "7");
+        chatReplier.maybeSend(uid, text, oneBot);
+        return Map.of("ok", true, "sentTo", uid, "text", text);
     }
 
     private Map<String, Object> notFound() {

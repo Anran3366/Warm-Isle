@@ -1,0 +1,93 @@
+package com.qqbot.emoji;
+
+import com.qqbot.memory.Emoji;
+import com.qqbot.memory.EmojiStore;
+import com.qqbot.memory.SettingStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 聊天中挑表情：先按情绪关键词匹配标签，匹配不到就随机。
+ * 频控放在调用方（每 N 条最多一张），这里只负责「有合适的就返回」。
+ */
+@Service
+public class EmojiPicker {
+
+    private static final Logger log = LoggerFactory.getLogger(EmojiPicker.class);
+
+    /** 用户话里的情绪词 → 期望的表情标签 */
+    private static final Map<String, List<String>> MOOD_TAGS = new LinkedHashMap<>();
+
+    static {
+        MOOD_TAGS.put("开心", List.of("开心", "高兴", "笑", "哈哈", "好耶", "赞"));
+        MOOD_TAGS.put("难过", List.of("安慰", "抱抱", "难过", "委屈"));
+        MOOD_TAGS.put("累", List.of("安慰", "抱抱", "累"));
+        MOOD_TAGS.put("生气", List.of("无语", "生气", "翻白眼"));
+        MOOD_TAGS.put("无语", List.of("无语", "翻白眼"));
+        MOOD_TAGS.put("晚安", List.of("晚安", "睡"));
+        MOOD_TAGS.put("早安", List.of("早安", "打招呼"));
+    }
+
+    private final EmojiStore store;
+    private final SettingStore settings;
+
+    public EmojiPicker(EmojiStore store, SettingStore settings) {
+        this.store = store;
+        this.settings = settings;
+    }
+
+    /** @return 选中的表情，或 null */
+    public Emoji pick(String userText) {
+        List<Emoji> all = store.page(null, true, 0, 200).items();
+        if (all.isEmpty()) {
+            return null;
+        }
+        String lastId = settings.get("emoji.lastId", "");
+
+        List<Emoji> matched = new ArrayList<>();
+        if (userText != null) {
+            for (Map.Entry<String, List<String>> e : MOOD_TAGS.entrySet()) {
+                if (userText.contains(e.getKey())) {
+                    for (Emoji emoji : all) {
+                        if (containsAny(emoji, e.getValue())) {
+                            matched.add(emoji);
+                        }
+                    }
+                }
+            }
+        }
+
+        List<Emoji> pool = matched.isEmpty() ? all : matched;
+        List<Emoji> filtered = new ArrayList<>();
+        for (Emoji e : pool) {
+            if (!String.valueOf(e.id()).equals(lastId)) {
+                filtered.add(e);
+            }
+        }
+        if (filtered.isEmpty()) {
+            filtered = pool;
+        }
+        Emoji chosen = filtered.get(ThreadLocalRandom.current().nextInt(filtered.size()));
+        settings.set("emoji.lastId", String.valueOf(chosen.id()));
+        log.info("选中表情 id={} tags={}", chosen.id(), chosen.emoTags());
+        return chosen;
+    }
+
+    private boolean containsAny(Emoji emoji, List<String> tags) {
+        String text = (emoji.emoTags() == null ? "" : emoji.emoTags()) + ","
+                + (emoji.sceneTags() == null ? "" : emoji.sceneTags());
+        for (String tag : tags) {
+            if (text.contains(tag)) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

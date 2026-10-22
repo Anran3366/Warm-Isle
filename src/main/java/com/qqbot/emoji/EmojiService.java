@@ -53,6 +53,17 @@ public class EmojiService {
         return new Saved(id, target.toString());
     }
 
+    /** 直接保存字节（聊天中自动收集表情用） */
+    public long saveBytes(byte[] image, String ext, String emoTags, String sceneTags) throws IOException {
+        Files.createDirectories(dir);
+        String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
+        Path target = dir.resolve(name);
+        Files.write(target, image);
+        long id = store.insert(target.toString(), emoTags, sceneTags, true);
+        log.info("自动收集表情 id={} file={} size={}", id, name, image.length);
+        return id;
+    }
+
     public byte[] read(Emoji emoji) throws IOException {
         return Files.readAllBytes(Path.of(emoji.path()));
     }
