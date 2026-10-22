@@ -15,7 +15,7 @@ call :section "1/9 JDK"
 where java >nul 2>nul
 if errorlevel 1 (
   echo   [FAIL] 找不到 java
-  echo          请安装 JDK 21 (Temurin) 并加入 PATH
+  echo          请安装 JDK 21 Temurin 并加入 PATH
   set FAILED=1
 ) else (
   for /f "tokens=3" %%v in ('java -version 2^>^&1 ^| findstr /i "version"') do set JVER=%%v
@@ -75,8 +75,8 @@ if exist tools\ffmpeg.exe (echo   [ OK ] tools\ffmpeg.exe) else (echo   [WARN] �
 if exist tools\silk_v3_encoder.exe (echo   [ OK ] tools\silk_v3_encoder.exe) else (echo   [WARN] 缺少 tools\silk_v3_encoder.exe - 语音功能需要)
 
 call :section "8/9 端口占用"
-netstat -ano | findstr ":3001 " >nul && (echo   [WARN] 3001 已被占用 (NapCat OneBot) - 若 NapCat 正在跑属正常) || (echo   [ OK ] 3001 空闲)
-netstat -ano | findstr ":8080 " >nul && (echo   [WARN] 8080 已被占用 (后台端口)) || (echo   [ OK ] 8080 空闲)
+netstat -ano | findstr ":3001 " >nul && (echo   [WARN] 3001 已被占用 NapCat OneBot - 若 NapCat 正在跑属正常) || (echo   [ OK ] 3001 空闲)
+netstat -ano | findstr ":8080 " >nul && (echo   [WARN] 8080 已被占用 后台端口) || (echo   [ OK ] 8080 空闲)
 
 call :section "9/9 目录结构"
 for %%d in (src web docs scripts tools) do (
