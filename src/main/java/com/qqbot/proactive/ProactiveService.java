@@ -18,11 +18,12 @@ import java.util.List;
  *
  * 规则（来自用户需求）：
  * 1. 用户说「感冒了」→ 次日早上追问「感冒好点了吗？」
- * 2. 追问后几小时没回复 → 再问一次「怎么不回我呀」
- * 3. 第二次还不回 → 彻底停止主动消息，不再打扰
- * 4. 用户回来后 → 先抱怨一句「你昨天怎么不理我呢？我在关心你哎」
+ * 2. 追问后几小时没回复 → 再问一次
+ * 3. 第二次还不回 → 彻底停止主动消息
+ * 4. 用户回来后 → 先抱怨一句「你昨天怎么不理我呢」
  * 5. 之后的下一次主动消息 → 调侃「你又想不理我啦？」
  *
+ * 文案由 ProactiveComposer 生成（结合人设/记忆/历史，避免重复），失败时用随机模板。
  * 另外：23:30–08:00 静默、每天最多 3 条、两条之间至少 2 小时。
  */
 @Service
@@ -30,37 +31,35 @@ public class ProactiveService {
 
     private static final Logger log = LoggerFactory.getLogger(ProactiveService.class);
 
-    /** 静默时段 */
     private static final LocalTime QUIET_START = LocalTime.of(23, 30);
     private static final LocalTime QUIET_END = LocalTime.of(8, 0);
-    /** 追问之后等多久发第二次 */
     private static final int NUDGE_AFTER_HOURS = 6;
-    /** 第二次之后等多久彻底停手 */
     private static final int SUSPEND_AFTER_HOURS = 12;
-    /** 两条主动消息最小间隔 */
     private static final int MIN_GAP_MINUTES = 120;
-    /** 每天上限 */
     private static final int DAILY_LIMIT = 3;
 
     private final ProactiveStore store;
     private final FollowupStore followups;
     private final MessageStore messages;
     private final IntentDetector intents;
+    private final ProactiveComposer composer;
     private final ObjectProvider<OneBotClient> clientProvider;
 
     public ProactiveService(ProactiveStore store, FollowupStore followups, MessageStore messages,
-                            IntentDetector intents, ObjectProvider<OneBotClient> clientProvider) {
+                            IntentDetector intents, ProactiveComposer composer,
+                            ObjectProvider<OneBotClient> clientProvider) {
         this.store = store;
         this.followups = followups;
         this.messages = messages;
         this.intents = intents;
+        this.composer = composer;
         this.clientProvider = clientProvider;
     }
 
     // ---------- 与对话流程的交互 ----------
 
     /**
-     * 用户发来消息时调用：解除「停止打扰」、清空未回复计数、结掉跟进。
+     * 用户发来消息时调用：解除「停止打扰」、清空未回复计数、结掉已发跟进。
      *
      * @return 需要补在回复后面的一句抱怨，没有则为 null
      */
@@ -97,12 +96,10 @@ public class ProactiveService {
         }
     }
 
-    /** 次日早上 8:30–9:30 之间随机；若当前时间还早，则 4 小时后 */
     private LocalDateTime nextDueTime(LocalDateTime now) {
         if (now.getHour() >= 12) {
-            LocalDateTime tomorrow = now.toLocalDate().plusDays(1).atTime(8, 30)
+            return now.toLocalDate().plusDays(1).atTime(8, 30)
                     .plusMinutes((long) (Math.random() * 60));
-            return tomorrow;
         }
         LocalDateTime plus4h = now.plusHours(4);
         if (plus4h.toLocalTime().isBefore(QUIET_END)) {
@@ -141,7 +138,6 @@ public class ProactiveService {
             return;
         }
 
-        // 1) 有到期的跟进，且上一轮没有被冷落 → 发第一条追问
         if (st.unansweredCount() == 0) {
             Followup due = followups.nextDue(qqId, now);
             if (due != null) {
@@ -150,14 +146,12 @@ public class ProactiveService {
             }
         }
 
-        // 2) 追问发出 6 小时没回 → 追问第二次
         if (st.unansweredCount() == 1 && lastProactive != null
                 && Duration.between(lastProactive, now).toHours() >= NUDGE_AFTER_HOURS) {
             sendNudge(qqId, st);
             return;
         }
 
-        // 3) 第二次也没回，再等 12 小时 → 停止主动打扰
         if (st.unansweredCount() >= 2 && lastProactive != null
                 && Duration.between(lastProactive, now).toHours() >= SUSPEND_AFTER_HOURS) {
             store.suspend(qqId);
@@ -167,37 +161,33 @@ public class ProactiveService {
     }
 
     private void sendFollowup(long qqId, Followup f, ProactiveState st) {
-        String main = "早上好呀，" + f.topic() + "好点了吗？";
-        if (LocalDateTime.now().getHour() >= 12) {
-            main = f.topic() + "好些了吗？";
+        boolean morning = LocalDateTime.now().getHour() < 11;
+        String situation = "对方之前说" + f.topic() + "，现在是" + (morning ? "第二天早上" : "之后")
+                + "，你主动关心一下这件事";
+        if (st.teaseNext()) {
+            situation += "。另外上次你主动找她，她很久才回，你想轻轻抱怨一句，但别太凶";
         }
-        String content = withTease(qqId, st, main);
+        String content = composer.compose(qqId, situation, f.topic());
+        if (st.teaseNext()) {
+            store.clearTease(qqId);
+        }
         if (send(qqId, content)) {
             followups.markSent(f.id());
             store.recordProactive(qqId, "followup", content);
-            log.info("已发送跟进 qqId={} topic={}", qqId, f.topic());
+            log.info("已发送跟进 qqId={} topic={} content={}", qqId, f.topic(), content);
         }
     }
 
     private void sendNudge(long qqId, ProactiveState st) {
         Followup last = followups.lastSent(qqId);
         String topic = last == null ? "" : last.topic();
-        String main = topic.isEmpty()
-                ? "怎么不回我呀？我还惦记着你呢。"
-                : "怎么不回我呀，我还惦记着你" + topic + "好没好呢。";
-        String content = withTease(qqId, st, main);
+        String situation = "你已经问过一次" + (topic.isEmpty() ? "对方的情况" : topic)
+                + "，对方还没回，你有点在意，再问一次，但别显得黏人";
+        String content = composer.compose(qqId, situation, topic);
         if (send(qqId, content)) {
             store.recordProactive(qqId, "nudge", content);
-            log.info("已发送二次追问 qqId={}", qqId);
+            log.info("已发送二次追问 qqId={} content={}", qqId, content);
         }
-    }
-
-    private String withTease(long qqId, ProactiveState st, String main) {
-        if (st.teaseNext()) {
-            store.clearTease(qqId);
-            return "你又想不理我啦？" + main;
-        }
-        return main;
     }
 
     private boolean send(long qqId, String text) {
@@ -235,14 +225,21 @@ public class ProactiveService {
         if ("nudge".equalsIgnoreCase(type)) {
             Followup last = followups.lastSent(qqId);
             String topic = last == null ? "" : last.topic();
-            content = withTease(qqId, st, "怎么不回我呀，我还惦记着你" + topic + "好没好呢。");
+            content = composer.compose(qqId, "你已经问过一次对方的情况，对方还没回，再问一次，别太黏", topic);
         } else {
             Followup pending = followups.nextDue(qqId, LocalDateTime.now().plusYears(10));
             if (pending == null) {
                 pending = followups.lastSent(qqId);
             }
             String topic = pending == null ? "" : pending.topic();
-            content = withTease(qqId, st, topic.isEmpty() ? "在忙吗？" : "早呀，" + topic + "好点了吗？");
+            String situation = topic.isEmpty() ? "你突然想找对方聊两句" : "对方之前说" + topic + "，你关心一下";
+            if (st.teaseNext()) {
+                situation += "。另外上次你主动找她，她很久才回，你想轻轻抱怨一句";
+            }
+            content = composer.compose(qqId, situation, topic);
+            if (st.teaseNext()) {
+                store.clearTease(qqId);
+            }
             if (pending != null && "open".equals(pending.status())) {
                 followups.markSent(pending.id());
             }
@@ -259,19 +256,18 @@ public class ProactiveService {
         followups.create(qqId, topic, topic, LocalDateTime.now().plusHours(hours));
     }
 
-    /** 调试用：清空演示数据，回到干净状态 */
-    public void reset(long qqId) {
-        followups.deleteAll(qqId);
-        store.reset(qqId);
-    }
-
     /** 调试用：立刻进入「停止打扰」状态 */
     public void forceSuspend(long qqId) {
         store.suspend(qqId);
         followups.closeAll(qqId);
     }
 
-    /** 供状态接口 */
+    /** 调试用：清空演示数据，回到干净状态 */
+    public void reset(long qqId) {
+        followups.deleteAll(qqId);
+        store.reset(qqId);
+    }
+
     public ProactiveState state(long qqId) {
         return store.get(qqId);
     }

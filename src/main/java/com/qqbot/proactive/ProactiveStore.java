@@ -88,6 +88,29 @@ public class ProactiveStore {
         setTeaseNext(qqId, false);
     }
 
+    /** 最近一条主动消息的内容，用于去重 */
+    public String lastContent(long qqId) {
+        return recentContents(qqId, 1).stream().findFirst().orElse(null);
+    }
+
+    /** 最近若干条主动消息内容（新的在前） */
+    public java.util.List<String> recentContents(long qqId, int limit) {
+        String sql = "SELECT content FROM proactive_log WHERE qq_id=? ORDER BY id DESC LIMIT ?";
+        java.util.List<String> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(rs.getString(1));
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
+
     /** 今天已发了几条主动消息 */
     public int todayCount(long qqId) {
         String sql = "SELECT COUNT(*) FROM proactive_log WHERE qq_id=? AND sent_at >= ?";

@@ -1,0 +1,156 @@
+package com.qqbot.proactive;
+
+import com.qqbot.chat.ChatMessage;
+import com.qqbot.config.BotProperties;
+import com.qqbot.llm.DeepSeekClient;
+import com.qqbot.llm.LlmResult;
+import com.qqbot.memory.Fact;
+import com.qqbot.memory.FactStore;
+import com.qqbot.memory.MessageStore;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ThreadLocalRandom;
+
+/**
+ * 主动消息文案生成：让模型结合人设、记忆、最近聊天、历史主动消息来写，
+ * 避免每次都发同一句话。失败时退回随机模板。
+ */
+@Component
+public class ProactiveComposer {
+
+    private static final Logger log = LoggerFactory.getLogger(ProactiveComposer.class);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("MM-dd HH:mm");
+
+    private final DeepSeekClient llm;
+    private final FactStore facts;
+    private final MessageStore messages;
+    private final ProactiveStore proactiveStore;
+    private final BotProperties props;
+
+    public ProactiveComposer(DeepSeekClient llm, FactStore facts, MessageStore messages,
+                             ProactiveStore proactiveStore, BotProperties props) {
+        this.llm = llm;
+        this.facts = facts;
+        this.messages = messages;
+        this.proactiveStore = proactiveStore;
+        this.props = props;
+    }
+
+    /**
+     * @param situation 现在为什么要主动说话，例如「她昨天说感冒了，现在是第二天早上」
+     * @param topic     话题关键词，用于兜底模板
+     */
+    public String compose(long qqId, String situation, String topic) {
+        String generated = generate(qqId, situation, topic);
+        String last = proactiveStore.lastContent(qqId);
+
+        if (generated != null && !generated.isBlank()) {
+            String text = generated.trim();
+            // 和上一条主动消息一模一样就重写一次
+            if (!text.equals(last)) {
+                return text;
+            }
+            String retry = generate(qqId, situation + "。注意不要和上一次说的话重复，换个说法。", topic);
+            if (retry != null && !retry.isBlank() && !retry.trim().equals(last)) {
+                return retry.trim();
+            }
+        }
+        return fallback(topic, situation);
+    }
+
+    private String generate(long qqId, String situation, String topic) {
+        try {
+            List<Map<String, String>> prompt = new ArrayList<>();
+            prompt.add(Map.of("role", "system", "content", systemPrompt(qqId, situation)));
+
+            List<ChatMessage> recent = messages.recent(qqId, 6);
+            StringBuilder ctx = new StringBuilder();
+            if (!recent.isEmpty()) {
+                ctx.append("最近聊天：\n");
+                for (ChatMessage m : recent) {
+                    ctx.append("user".equals(m.role()) ? "对方：" : "我：").append(m.content()).append('\n');
+                }
+            }
+            List<String> history = proactiveStore.recentContents(qqId, 5);
+            if (!history.isEmpty()) {
+                ctx.append("\n我最近主动发过的话（不要重复）：\n");
+                for (String h : history) {
+                    ctx.append("- ").append(h).append('\n');
+                }
+            }
+            if (topic != null && !topic.isBlank()) {
+                ctx.append("\n本次只围绕「").append(topic).append("」这件事，原样用这个词。禁止出现任何具体症状词（如嗓子、声音、发烧、咳嗽、鼻涕、头疼），也不要编造对方没提过的细节。");
+            }
+            ctx.append("\n现在主动发一条消息。");
+            prompt.add(Map.of("role", "user", "content", ctx.toString()));
+
+            LlmResult r = llm.chat(prompt, 1.1, 120);
+            return r.content();
+        } catch (Exception e) {
+            log.warn("生成主动消息失败，用模板兜底: {}", e.getMessage());
+            return null;
+        }
+    }
+
+    private String systemPrompt(long qqId, String situation) {
+        StringBuilder sb = new StringBuilder(props.getPersona().getPrompt());
+        sb.append("\n现在换你主动找对方说话。情况：").append(situation).append('。');
+        sb.append("\n当前时间：").append(LocalDateTime.now().format(TIME)).append('。');
+
+        List<Fact> list = facts.active(qqId);
+        if (!list.isEmpty()) {
+            sb.append("\n你记得关于对方的事：");
+            int n = 0;
+            for (Fact f : list) {
+                if (n++ >= 20) {
+                    break;
+                }
+                sb.append(f.key()).append('=').append(f.value()).append("；");
+            }
+        }
+        sb.append("""
+                
+                要求：
+                1. 只输出你要发的那条消息，不要解释、不要引号、不要加「我：」。
+                2. 一句话，最多两句，30 字以内，像微信随手发的。
+                3. 自然、口语化，可以带一点情绪，但不要浮夸、不要道歉式开场。
+                4. 不要重复历史里说过的句子，不要提「又」「每次」这类指责词（除非情况要求）。
+                5. 不要提 AI、不要报时间、不要列清单。
+                6. 这是你主动开启对话，不要用回应式开头（例如「你这话说的」「你说呢」）。
+                7. 不要编造对方没说过的细节，只依据上面给出的信息；不要自行把话题替换成更具体的说法（例如把「感冒」说成「嗓子疼」「发烧」）。
+                """);
+        return sb.toString();
+    }
+
+    private String fallback(String topic, String situation) {
+        String t = topic == null ? "" : topic;
+        boolean morning = LocalDateTime.now().getHour() < 11;
+        if (situation.contains("第二次")) {
+            String[] pool = {
+                    "怎么不回我呀，我还惦记着你" + t + "好没好呢。",
+                    "人呢？" + t + "好点没有呀。",
+                    "你是不是又忙忘了，我都等你半天了。"
+            };
+            return pool[ThreadLocalRandom.current().nextInt(pool.length)];
+        }
+        if (situation.contains("冷落")) {
+            String[] pool = {
+                    "你又想不理我啦？",
+                    "喂，又来这套，上次也是我先找你的。",
+                    "你可算想起我了。"
+            };
+            return pool[ThreadLocalRandom.current().nextInt(pool.length)];
+        }
+        String[] pool = morning
+                ? new String[]{"早呀，" + t + "好点了吗？", "醒了没，" + t + "怎么样了？", "早上好，今天" + t + "还难受吗？"}
+                : new String[]{t + "好些了吗？", "今天" + t + "怎么样啦？", "忙完了吗，" + t + "好点没？"};
+        return pool[ThreadLocalRandom.current().nextInt(pool.length)];
+    }
+}
