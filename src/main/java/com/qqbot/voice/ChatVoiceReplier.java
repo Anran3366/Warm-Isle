@@ -23,7 +23,6 @@ public class ChatVoiceReplier {
 
     private static final Logger log = LoggerFactory.getLogger(ChatVoiceReplier.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    private static final String[] ASK_WORDS = {"语音", "声音", "说句话", "念一下", "读一下", "发条语音"};
 
     private final VoiceService voice;
     private final SettingStore settings;
@@ -49,11 +48,10 @@ public class ChatVoiceReplier {
             if (!Boolean.parseBoolean(settings.get("voice.chatEnabled", "true"))) {
                 return false;
             }
-            boolean asked = asked(userText);
-            if (!asked && !rollChance()) {
+            if (!rollChance()) {
                 return false;
             }
-            if (!asked && !withinLimits()) {
+            if (!withinLimits()) {
                 return false;
             }
 
@@ -65,24 +63,12 @@ public class ChatVoiceReplier {
             client.sendPrivateRecord(userId, wav);
             markUsed();
             messages.markLastAsVoice(userId);
-            log.info("聊天中发送语音 userId={} 字数={} 主动要求={}", userId, text.length(), asked);
+            log.info("聊天中发送语音 userId={} 字数={}", userId, text.length());
             return true;
         } catch (Exception e) {
             log.warn("聊天语音发送失败，回退文字: {}", e.getMessage());
             return false;
         }
-    }
-
-    private boolean asked(String userText) {
-        if (userText == null) {
-            return false;
-        }
-        for (String w : ASK_WORDS) {
-            if (userText.contains(w)) {
-                return true;
-            }
-        }
-        return false;
     }
 
     /** 全天按配置概率用语音（0 表示从不主动用语音） */

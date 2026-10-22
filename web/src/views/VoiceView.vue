@@ -42,7 +42,7 @@
                 <el-button size="small" round @click="setProb(100)">总是</el-button>
               </div>
               <div class="field-hint">
-                每次回复都有这个概率用语音；明确说「发个语音」永远 100%。
+                每次回复都按这个概率决定用语音还是文字；不会因为你要求就发。
               </div>
             </div>
           </el-form-item>
