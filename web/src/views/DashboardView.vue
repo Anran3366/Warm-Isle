@@ -170,6 +170,11 @@ function getChartColors() {
 
 function renderChart() {
   if (!chartRef.value || !usage.value.length) return
+  // 容器可能因 v-if 切换被重建，旧实例指向已卸载的 DOM，需重建
+  if (chart && chart.getDom() !== chartRef.value) {
+    chart.dispose()
+    chart = null
+  }
   if (!chart) {
     chart = echarts.init(chartRef.value)
   }
@@ -272,7 +277,19 @@ function renderChart() {
   requestAnimationFrame(() => chart?.resize())
 }
 
-watch(chartRange, () => loadData())
+watch(chartRange, () => { void reloadUsage() })
+
+// 只刷新趋势数据：不切换 loading，容器保持挂载，图表实例可复用
+async function reloadUsage() {
+  try {
+    const { from, to } = getDateRange()
+    usage.value = await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
+    await nextTick()
+    renderChart()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '趋势数据加载失败')
+  }
+}
 
 // 首屏 loading 期间模板渲染的是骨架屏，图表容器还不存在；
 // 等 loading 结束、容器挂载后再初始化图表。
