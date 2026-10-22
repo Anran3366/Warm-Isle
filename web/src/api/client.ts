@@ -24,7 +24,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   if (USE_MOCK) {
     // 模拟网络延迟，让加载态能看出来
-    await new Promise((r) => setTimeout(r, 180 + Math.random() * 220))
+    await new Promise((r) => setTimeout(r, 60 + Math.random() * 60))
     return mockFor<T>(path, method, body)
   }
 

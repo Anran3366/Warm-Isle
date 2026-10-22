@@ -1,22 +1,300 @@
 <template>
-  <div class="placeholder">
-    <h3>记忆</h3>
-    <p>此页面待实现。</p>
-    <p class="hint">
-      接口见 <code>docs/api-contract.md</code>，类型见 <code>src/api/types.ts</code>，
-      请求统一用 <code>import { api } from '@/api/client'</code>。
-    </p>
-    <p class="hint">Mock 模式下可直接拿到示例数据。</p>
+  <div class="memory-page">
+    <div v-if="loading" class="skeleton-block">
+      <el-skeleton class="card" :rows="10" animated />
+    </div>
+
+    <template v-else-if="!error">
+      <div class="card toolbar">
+        <el-input
+          v-model="search"
+          placeholder="搜索事实…"
+          clearable
+          class="search-input"
+          :prefix-icon="Search"
+        />
+        <el-button type="primary" :loading="extracting" @click="extract">
+          <el-icon><MagicStick /></el-icon>抽取记忆
+        </el-button>
+      </div>
+
+      <div class="card">
+        <el-tabs v-model="activeCategory" class="fact-tabs">
+          <el-tab-pane label="全部" name="all" />
+          <el-tab-pane v-for="c in categories" :key="c" :label="categoryLabel(c)" :name="c" />
+        </el-tabs>
+
+        <div v-if="filteredFacts.length === 0" class="empty-state">
+          <el-icon :size="40" color="var(--c-text-2)"><Collection /></el-icon>
+          <p>还没有记忆，聊几句她就会记住你了</p>
+        </div>
+
+        <el-table v-else :data="filteredFacts" stripe class="fact-table">
+          <el-table-column label="类别" width="90">
+            <template #default="{ row }">
+              <el-tag size="small" effect="plain" :type="categoryTagType((row as Fact).category)">
+                {{ categoryLabel((row as Fact).category) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="key" label="键" width="120" />
+          <el-table-column prop="value" label="值" min-width="200" show-overflow-tooltip />
+          <el-table-column label="置信度" width="90" align="center">
+            <template #default="{ row }">
+              <span class="num">{{ ((row as Fact).confidence * 100).toFixed(0) }}%</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="状态" width="90" align="center">
+            <template #default="{ row }">
+              <el-tag size="small" :type="statusTagType((row as Fact).status)" effect="plain" round>
+                {{ statusLabel((row as Fact).status) }}
+              </el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="最后确认" width="110">
+            <template #default="{ row }">
+              <span class="muted">{{ (row as Fact).lastConfirmed?.slice(5, 10) ?? '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="操作" width="140" fixed="right">
+            <template #default="{ row }">
+              <el-button text size="small" type="primary" @click="editFact(row as Fact)">编辑</el-button>
+              <el-button text size="small" type="danger" @click="deleteFact(row as Fact)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+
+      <div v-if="pending.length > 0" class="card">
+        <h3 class="section-title">待确认 <el-tag type="warning" size="small" round>{{ pending.length }}</el-tag></h3>
+        <div class="pending-list">
+          <div v-for="f in pending" :key="f.id" class="pending-item">
+            <div class="pending-content">
+              <el-tag size="small" effect="plain">{{ categoryLabel(f.category) }}</el-tag>
+              <span class="pending-key">{{ f.key }}</span>
+              <span class="pending-value">{{ f.value }}</span>
+            </div>
+            <div class="pending-actions">
+              <el-button size="small" type="success" @click="confirmFact(f)">确认</el-button>
+              <el-button size="small" type="danger" @click="rejectFact(f)">拒绝</el-button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div v-if="summaries.length > 0" class="card">
+        <h3 class="section-title">对话摘要</h3>
+        <div class="summary-list">
+          <div v-for="s in summaries" :key="s.date" class="summary-item">
+            <span class="summary-date num">{{ s.date.slice(5) }}</span>
+            <span class="summary-text">{{ s.text }}</span>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div v-else class="card error-card">
+      <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
+      <p>加载失败：{{ error }}</p>
+      <el-button type="primary" @click="loadData">重试</el-button>
+    </div>
+
+    <el-dialog v-model="showEdit" title="编辑事实" width="440px">
+      <el-form v-if="editForm" label-width="80px">
+        <el-form-item label="类别">
+          <el-select v-model="editForm.category" style="width: 100%">
+            <el-option v-for="c in categories" :key="c" :label="categoryLabel(c)" :value="c" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="键">
+          <el-input v-model="editForm.key" />
+        </el-form-item>
+        <el-form-item label="值">
+          <el-input v-model="editForm.value" type="textarea" :rows="3" />
+        </el-form-item>
+        <el-form-item label="置信度">
+          <el-slider v-model="editForm.confidence" :min="0" :max="1" :step="0.05" show-stops />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showEdit = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveFact">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-// TODO(Qoder): 实现「记忆」页面
+defineOptions({ name: 'MemoryView' })
+import { ref, computed, onMounted } from 'vue'
+import { Search, MagicStick, Collection, WarningFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import { api } from '@/api/client'
+import type { Fact, FactCategory, FactStatus, Page, Summary } from '@/api/types'
+
+const categories: FactCategory[] = ['profile', 'preference', 'relationship', 'event', 'commitment']
+const categoryLabel = (c: string) => ({
+  profile: '档案', preference: '偏好', relationship: '关系', event: '事件', commitment: '约定'
+}[c] ?? c)
+type TagType = 'info' | 'success' | 'warning' | 'danger' | undefined
+const categoryTagType = (c: string): TagType => ({
+  profile: 'info', preference: 'success', relationship: 'warning', event: 'info', commitment: 'danger'
+} as Record<string, TagType>)[c] ?? 'info'
+const statusLabel = (s: string) => ({
+  active: '活跃', outdated: '过时', disputed: '存疑', pending: '待确认'
+}[s] ?? s)
+const statusTagType = (s: string): TagType => ({
+  active: 'success', outdated: 'info', disputed: 'warning', pending: 'warning'
+} as Record<string, TagType>)[s] ?? 'info'
+
+const facts = ref<Fact[]>([])
+const pending = ref<Fact[]>([])
+const summaries = ref<Summary[]>([])
+const search = ref('')
+const activeCategory = ref<string>('all')
+const loading = ref(true)
+const error = ref('')
+const extracting = ref(false)
+const showEdit = ref(false)
+const saving = ref(false)
+const editForm = ref<{ id: string; category: FactCategory; key: string; value: string; confidence: number } | null>(null)
+
+const filteredFacts = computed(() => {
+  let list = facts.value
+  if (activeCategory.value !== 'all') {
+    list = list.filter(f => f.category === activeCategory.value)
+  }
+  if (search.value.trim()) {
+    const q = search.value.trim().toLowerCase()
+    list = list.filter(f => f.key.toLowerCase().includes(q) || f.value.toLowerCase().includes(q))
+  }
+  return list
+})
+
+async function loadData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [factsPage, pendingPage, sums] = await Promise.all([
+      api<Page<Fact>>('/facts?page=1&size=100'),
+      api<{ items: Fact[] }>('/facts/pending'),
+      api<Summary[]>('/summaries?from=&to=')
+    ])
+    facts.value = factsPage.items
+    pending.value = pendingPage.items
+    summaries.value = sums
+  } catch (e: any) {
+    error.value = e?.message ?? '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+function editFact(f: Fact) {
+  editForm.value = { id: f.id, category: f.category, key: f.key, value: f.value, confidence: f.confidence }
+  showEdit.value = true
+}
+
+async function saveFact() {
+  if (!editForm.value) return
+  saving.value = true
+  try {
+    await api(`/facts/${editForm.value.id}`, {
+      method: 'PUT',
+      body: editForm.value
+    })
+    const idx = facts.value.findIndex(f => f.id === editForm.value!.id)
+    if (idx >= 0) {
+      facts.value[idx] = { ...facts.value[idx], ...editForm.value }
+    }
+    showEdit.value = false
+    ElMessage.success('已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function deleteFact(f: Fact) {
+  try {
+    await ElMessageBox.confirm(`确定删除「${f.key}」？`, '删除确认', {
+      confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
+    })
+    await api(`/facts/${f.id}`, { method: 'DELETE' })
+    facts.value = facts.value.filter(x => x.id !== f.id)
+    ElMessage.success('已删除')
+  } catch { /* cancelled */ }
+}
+
+async function confirmFact(f: Fact) {
+  try {
+    await api(`/facts/${f.id}/confirm`, { method: 'POST' })
+    pending.value = pending.value.filter(x => x.id !== f.id)
+    const idx = facts.value.findIndex(x => x.id === f.id)
+    if (idx >= 0) facts.value[idx].status = 'active'
+    ElMessage.success('已确认')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '操作失败')
+  }
+}
+
+async function rejectFact(f: Fact) {
+  try {
+    await api(`/facts/${f.id}/reject`, { method: 'POST' })
+    pending.value = pending.value.filter(x => x.id !== f.id)
+    ElMessage.success('已拒绝')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '操作失败')
+  }
+}
+
+async function extract() {
+  extracting.value = true
+  try {
+    await api('/memory/extract', { method: 'POST' })
+    ElMessage.success('记忆抽取任务已启动')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '抽取失败')
+  } finally {
+    extracting.value = false
+  }
+}
+
+onMounted(() => loadData())
 </script>
 
 <style scoped>
-.placeholder { padding: 40px; color: var(--c-text-2); }
-.placeholder h3 { color: var(--c-text); margin: 0 0 8px; }
-.hint { font-size: 13px; line-height: 1.8; }
-code { background: var(--c-primary-weak); padding: 1px 5px; border-radius: 4px; }
+.memory-page { display: flex; flex-direction: column; gap: 16px; }
+.skeleton-block { }
+.toolbar { display: flex; align-items: center; gap: 12px; }
+.search-input { max-width: 320px; }
+.section-title { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.muted { color: var(--c-text-2); font-size: 12px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; color: var(--c-text-2); font-size: 13px; }
+.fact-tabs :deep(.el-tabs__header) { margin-bottom: 12px; }
+.fact-table { width: 100%; }
+.pending-list { display: flex; flex-direction: column; gap: 10px; }
+.pending-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 14px; background: var(--c-bg); border-radius: 10px;
+}
+.pending-content { display: flex; align-items: center; gap: 10px; }
+.pending-key { font-weight: 600; font-size: 14px; }
+.pending-value { color: var(--c-text-2); font-size: 13px; }
+.pending-actions { display: flex; gap: 6px; }
+.summary-list { display: flex; flex-direction: column; gap: 10px; }
+.summary-item { display: flex; gap: 12px; align-items: flex-start; padding: 8px 0; border-bottom: 1px solid var(--c-border); }
+.summary-item:last-child { border-bottom: none; }
+.summary-date { color: var(--c-primary); font-weight: 600; font-size: 13px; flex-shrink: 0; width: 48px; }
+.summary-text { font-size: 13px; line-height: 1.6; color: var(--c-text); }
+.error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .toolbar { flex-wrap: wrap; }
+  .search-input { max-width: 100%; width: 100%; }
+  .fact-table { display: block; overflow-x: auto; }
+  .pending-item { flex-direction: column; align-items: flex-start; gap: 8px; }
+  .pending-actions { width: 100%; justify-content: flex-end; }
+}
 </style>

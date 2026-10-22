@@ -1,22 +1,278 @@
 <template>
-  <div class="placeholder">
-    <h3>表情包</h3>
-    <p>此页面待实现。</p>
-    <p class="hint">
-      接口见 <code>docs/api-contract.md</code>，类型见 <code>src/api/types.ts</code>，
-      请求统一用 <code>import { api } from '@/api/client'</code>。
-    </p>
-    <p class="hint">Mock 模式下可直接拿到示例数据。</p>
+  <div class="emoji-page">
+    <div v-if="loading" class="skeleton-grid">
+      <el-skeleton v-for="i in 8" :key="i" class="card emoji-skel" :rows="1" animated />
+    </div>
+
+    <template v-else-if="!error">
+      <div class="card upload-card">
+        <el-upload
+          ref="uploadRef"
+          drag
+          multiple
+          accept="image/*"
+          :auto-upload="false"
+          :on-change="handleFileChange"
+          :show-file-list="false"
+          class="upload-area"
+        >
+          <el-icon :size="36" color="var(--c-primary)"><UploadFilled /></el-icon>
+          <div class="upload-text">拖拽图片到这里，或 <em>点击上传</em></div>
+          <div class="upload-hint">支持 jpg / png / gif / webp</div>
+        </el-upload>
+        <div class="upload-tip">
+          <el-icon><InfoFilled /></el-icon>
+          聊天里收到的表情包会自动入库
+        </div>
+      </div>
+
+      <div class="card filter-bar">
+        <el-radio-group v-model="sourceFilter" size="small">
+          <el-radio-button value="all">全部 {{ emojis.length }}</el-radio-button>
+          <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
+          <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
+        </el-radio-group>
+      </div>
+
+      <div v-if="filteredEmojis.length === 0" class="card empty-state">
+        <el-icon :size="48" color="var(--c-text-2)"><PictureRounded /></el-icon>
+        <p>还没有表情包，上传一些吧</p>
+      </div>
+
+      <div v-else class="emoji-grid">
+        <div v-for="em in filteredEmojis" :key="em.id" class="card emoji-card" :class="{ disabled: !em.enabled }">
+          <div class="emoji-img-wrap">
+            <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]" />
+            <div class="emoji-overlay">
+              <el-switch v-model="em.enabled" size="small" @change="toggleEnabled(em)" />
+            </div>
+            <div class="source-badge" :class="'source-' + em.source">
+              {{ em.source === 'upload' ? '手动' : '自动' }}
+            </div>
+          </div>
+          <div class="emoji-info">
+            <div class="emoji-tags">
+              <el-tag v-for="t in em.emoTags" :key="t" size="small" effect="plain" class="tag-emo">{{ t }}</el-tag>
+            </div>
+            <div class="emoji-tags">
+              <el-tag v-for="t in em.sceneTags" :key="t" size="small" type="info" effect="plain" class="tag-scene">{{ t }}</el-tag>
+            </div>
+          </div>
+          <div class="emoji-actions">
+            <el-button text size="small" type="primary" @click="openEdit(em)">编辑</el-button>
+            <el-button text size="small" @click="testSend(em)">试发</el-button>
+            <el-button text size="small" type="danger" @click="removeEmoji(em)">删除</el-button>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div v-else class="card error-card">
+      <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
+      <p>加载失败：{{ error }}</p>
+      <el-button type="primary" @click="loadData">重试</el-button>
+    </div>
+
+    <el-dialog v-model="showEdit" title="编辑标签" width="440px">
+      <el-form v-if="editForm" label-width="90px">
+        <el-form-item label="表情标签">
+          <el-select
+            v-model="editForm.emoTags"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="输入后回车"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="场景标签">
+          <el-select
+            v-model="editForm.sceneTags"
+            multiple
+            filterable
+            allow-create
+            default-first-option
+            placeholder="输入后回车"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="启用">
+          <el-switch v-model="editForm.enabled" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showEdit = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveEdit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
-// TODO(Qoder): 实现「表情包」页面
+defineOptions({ name: 'EmojiView' })
+import { ref, computed, onMounted } from 'vue'
+import { UploadFilled, PictureRounded, WarningFilled, InfoFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
+import type { UploadFile } from 'element-plus'
+import { api } from '@/api/client'
+import type { Emoji, Page } from '@/api/types'
+
+const emojis = ref<Emoji[]>([])
+const loading = ref(true)
+const error = ref('')
+const showEdit = ref(false)
+const saving = ref(false)
+const sourceFilter = ref<'all' | 'upload' | 'auto'>('all')
+const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; enabled: boolean } | null>(null)
+const uploadRef = ref()
+
+const uploadCount = computed(() => emojis.value.filter(e => e.source === 'upload').length)
+const autoCount = computed(() => emojis.value.filter(e => e.source === 'auto').length)
+
+const filteredEmojis = computed(() => {
+  if (sourceFilter.value === 'all') return emojis.value
+  return emojis.value.filter(e => e.source === sourceFilter.value)
+})
+
+async function loadData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const page = await api<Page<Emoji>>('/emoji?page=1&size=100')
+    emojis.value = page.items
+  } catch (e: any) {
+    error.value = e?.message ?? '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function handleFileChange(file: UploadFile) {
+  if (!file.raw) return
+  const formData = new FormData()
+  formData.append('file', file.raw)
+  formData.append('emoTags', '')
+  formData.append('sceneTags', '')
+  try {
+    const created = await api<Emoji>('/emoji', { method: 'POST', formData })
+    emojis.value.unshift(created)
+    ElMessage.success('上传成功')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '上传失败')
+  }
+}
+
+function openEdit(em: Emoji) {
+  editForm.value = { id: em.id, emoTags: [...em.emoTags], sceneTags: [...em.sceneTags], enabled: em.enabled }
+  showEdit.value = true
+}
+
+async function saveEdit() {
+  if (!editForm.value) return
+  saving.value = true
+  try {
+    await api(`/emoji/${editForm.value.id}`, {
+      method: 'PUT',
+      body: editForm.value
+    })
+    const idx = emojis.value.findIndex(e => e.id === editForm.value!.id)
+    if (idx >= 0) {
+      emojis.value[idx] = { ...emojis.value[idx], ...editForm.value }
+    }
+    showEdit.value = false
+    ElMessage.success('已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function toggleEnabled(em: Emoji) {
+  try {
+    await api(`/emoji/${em.id}`, { method: 'PUT', body: { enabled: em.enabled } })
+  } catch {
+    em.enabled = !em.enabled
+    ElMessage.error('更新失败')
+  }
+}
+
+async function testSend(em: Emoji) {
+  try {
+    await api(`/emoji/${em.id}/test-send`, { method: 'POST' })
+    ElMessage.success('试发成功')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '试发失败')
+  }
+}
+
+async function removeEmoji(em: Emoji) {
+  try {
+    await ElMessageBox.confirm('确定删除这个表情包？', '删除确认', {
+      confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
+    })
+    await api(`/emoji/${em.id}`, { method: 'DELETE' })
+    emojis.value = emojis.value.filter(x => x.id !== em.id)
+    ElMessage.success('已删除')
+  } catch { /* cancelled */ }
+}
+
+onMounted(() => loadData())
 </script>
 
 <style scoped>
-.placeholder { padding: 40px; color: var(--c-text-2); }
-.placeholder h3 { color: var(--c-text); margin: 0 0 8px; }
-.hint { font-size: 13px; line-height: 1.8; }
-code { background: var(--c-primary-weak); padding: 1px 5px; border-radius: 4px; }
+.emoji-page { display: flex; flex-direction: column; gap: 16px; }
+.skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.emoji-skel { padding: 16px; }
+.upload-card { padding: 16px; }
+.upload-area { width: 100%; }
+.upload-area :deep(.el-upload) { width: 100%; }
+.upload-area :deep(.el-upload-dragger) {
+  width: 100%; padding: 28px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+  border: 2px dashed var(--c-border); border-radius: var(--radius); background: var(--c-bg);
+  transition: border-color 0.2s;
+}
+.upload-area :deep(.el-upload-dragger:hover) { border-color: var(--c-primary); }
+.upload-text { font-size: 14px; color: var(--c-text); }
+.upload-text em { color: var(--c-primary); font-style: normal; }
+.upload-hint { font-size: 12px; color: var(--c-text-2); }
+.upload-tip {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 12px; padding: 8px 12px;
+  background: var(--c-primary-weak); border-radius: 8px;
+  font-size: 12px; color: var(--c-primary);
+}
+.filter-bar { padding: 12px 16px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px; color: var(--c-text-2); }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+.emoji-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; transition: opacity 0.2s; }
+.emoji-card.disabled { opacity: 0.5; }
+.emoji-img-wrap { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--c-bg); }
+.emoji-img { width: 100%; height: 100%; }
+.emoji-overlay {
+  position: absolute; top: 8px; right: 8px;
+  background: rgba(255,255,255,0.85); border-radius: 8px; padding: 4px 6px;
+}
+.source-badge {
+  position: absolute; bottom: 8px; left: 8px;
+  padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 500;
+  backdrop-filter: blur(4px);
+}
+.source-upload { background: rgba(122, 168, 116, 0.85); color: #fff; }
+.source-auto { background: rgba(107, 154, 196, 0.85); color: #fff; }
+.emoji-info { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
+.emoji-tags { display: flex; flex-wrap: wrap; gap: 4px; }
+.tag-emo { background: var(--c-primary-weak); border-color: transparent; color: var(--c-primary); }
+.tag-scene { border-color: transparent; }
+.emoji-actions { display: flex; gap: 2px; padding: 4px 8px 10px; }
+.error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .emoji-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+}
+@media (max-width: 480px) {
+  .emoji-grid { grid-template-columns: 1fr 1fr; }
+}
 </style>
