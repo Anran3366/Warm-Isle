@@ -1,4 +1,4 @@
-import type { ChatMessage, Settings, StatusResp } from './types'
+import type { ChatMessage, Emoji, Settings, StatusResp } from './types'
 
 /**
  * 后端 /api/status 目前有两种形态：
@@ -70,6 +70,32 @@ export function normalizeSettings(raw: unknown): Settings {
     }
   }
 }
+function splitTags(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map(v => String(v).trim()).filter(Boolean)
+  if (typeof value === 'string') {
+    return value.split(/[,，\s]+/).map(v => v.trim()).filter(Boolean)
+  }
+  return []
+}
+
+/** 后端 emoTags/sceneTags 是逗号字符串，前端统一成数组 */
+export function normalizeEmoji(raw: unknown): Emoji {
+  const value = (raw ?? {}) as Record<string, any>
+  const id = String(value.id ?? '')
+  return {
+    id,
+    url: String(value.url ?? `/api/emoji/${id}/file`),
+    emoTags: splitTags(value.emoTags),
+    sceneTags: splitTags(value.sceneTags),
+    enabled: Boolean(value.enabled),
+    source: value.source === 'auto' ? 'auto' : 'upload'
+  }
+}
+
+export function normalizeEmojis(raw: unknown[]): Emoji[] {
+  return raw.map(normalizeEmoji)
+}
+
 /** 后端 messages.createdAt 是 "yyyy-MM-dd HH:mm:ss"，浏览器解析成 ISO 更稳 */
 export function normalizeMessage(raw: unknown): ChatMessage {
   const value = (raw ?? {}) as Record<string, any>

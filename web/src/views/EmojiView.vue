@@ -10,7 +10,7 @@
           ref="uploadRef"
           drag
           multiple
-          accept="image/*"
+          accept="image/png,image/jpeg,image/gif,image/webp"
           :auto-upload="false"
           :on-change="handleFileChange"
           :show-file-list="false"
@@ -18,20 +18,38 @@
         >
           <el-icon :size="36" color="var(--c-primary)"><UploadFilled /></el-icon>
           <div class="upload-text">拖拽图片到这里，或 <em>点击上传</em></div>
-          <div class="upload-hint">支持 jpg / png / gif / webp</div>
+          <div class="upload-hint">支持 jpg / png / gif / webp，最大 10MB</div>
         </el-upload>
         <div class="upload-tip">
           <el-icon><InfoFilled /></el-icon>
-          聊天里收到的表情包会自动入库
+          {{ mockMode ? '聊天里收到的表情包会自动入库' : '上传后可直接在聊天里使用' }}
         </div>
       </div>
 
       <div class="card filter-bar">
-        <el-radio-group v-model="sourceFilter" size="small">
-          <el-radio-button value="all">全部 {{ emojis.length }}</el-radio-button>
-          <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
-          <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
-        </el-radio-group>
+        <div class="filter-left">
+          <el-radio-group v-if="mockMode" v-model="sourceFilter" size="small">
+            <el-radio-button value="all">全部 {{ emojis.length }}</el-radio-button>
+            <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
+            <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
+          </el-radio-group>
+          <el-select
+            v-if="tagOptions.length"
+            v-model="tagFilter"
+            clearable
+            size="small"
+            placeholder="按标签筛选"
+            class="tag-filter"
+          >
+            <el-option
+              v-for="[tag, count] in tagOptions"
+              :key="tag"
+              :label="`${tag} (${count})`"
+              :value="tag"
+            />
+          </el-select>
+          <span v-if="!mockMode" class="muted">共 {{ emojis.length }} 张</span>
+        </div>
         <div class="filter-right">
           <el-switch v-model="batchMode" active-text="批量操作" size="small" />
         </div>
@@ -47,7 +65,7 @@
       <EmptyState
         v-if="filteredEmojis.length === 0"
         title="还没有表情包"
-        desc="上传一些，或者聊天时收到的会自动入库"
+        :desc="mockMode ? '上传一些，或者聊天时收到的会自动入库' : '上传一些图片，聊天时就能用了'"
         :illustration="emptyEmoji"
       >
         <template #action>
@@ -81,7 +99,7 @@
             <div v-else class="emoji-overlay">
               <el-switch v-model="em.enabled" size="small" :aria-label="'切换' + em.emoTags.join('') + '的启用状态'" @change="toggleEnabled(em)" />
             </div>
-            <div class="source-badge" :class="'source-' + em.source">
+            <div v-if="mockMode" class="source-badge" :class="'source-' + em.source">
               {{ em.source === 'upload' ? '手动' : '自动' }}
             </div>
           </div>
@@ -175,7 +193,8 @@ import { ref, computed, onMounted } from 'vue'
 import { UploadFilled, PictureRounded, WarningFilled, InfoFilled, Select } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile } from 'element-plus'
-import { api } from '@/api/client'
+import { api, isMock } from '@/api/client'
+import { normalizeEmoji, normalizeEmojis } from '@/api/adapters'
 import type { Emoji, Page } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyEmoji from '@/assets/illustrations/empty-emoji.svg'
@@ -186,6 +205,9 @@ const error = ref('')
 const showEdit = ref(false)
 const saving = ref(false)
 const sourceFilter = ref<'all' | 'upload' | 'auto'>('all')
+const mockMode = isMock('/emoji')
+const tagStats = ref<Record<string, number>>({})
+const tagFilter = ref('')
 const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; enabled: boolean } | null>(null)
 const uploadRef = ref()
 const batchMode = ref(false)
@@ -197,18 +219,40 @@ let dragId: string | null = null
 
 const uploadCount = computed(() => emojis.value.filter(e => e.source === 'upload').length)
 const autoCount = computed(() => emojis.value.filter(e => e.source === 'auto').length)
+const tagOptions = computed(() => Object.entries(tagStats.value).sort((a, b) => b[1] - a[1]))
 
 const filteredEmojis = computed(() => {
-  if (sourceFilter.value === 'all') return emojis.value
-  return emojis.value.filter(e => e.source === sourceFilter.value)
+  let list = emojis.value
+  if (mockMode && sourceFilter.value !== 'all') {
+    list = list.filter(e => e.source === sourceFilter.value)
+  }
+  if (tagFilter.value) {
+    list = list.filter(e => e.emoTags.includes(tagFilter.value))
+  }
+  return list
 })
+
+function recomputeTagStats() {
+  const stats: Record<string, number> = {}
+  for (const emoji of emojis.value) {
+    for (const tag of emoji.emoTags) {
+      stats[tag] = (stats[tag] ?? 0) + 1
+    }
+  }
+  tagStats.value = stats
+}
 
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const page = await api<Page<Emoji>>('/emoji?page=1&size=100')
-    emojis.value = page.items
+    const page = await api<Page<unknown> & { tags?: Record<string, number> }>('/emoji?page=1&size=100')
+    emojis.value = normalizeEmojis(page.items)
+    if (page.tags && Object.keys(page.tags).length > 0) {
+      tagStats.value = page.tags
+    } else {
+      recomputeTagStats()
+    }
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -218,13 +262,30 @@ async function loadData() {
 
 async function handleFileChange(file: UploadFile) {
   if (!file.raw) return
+  if (file.raw.size > 10 * 1024 * 1024) {
+    ElMessage.error('文件超过 10MB')
+    return
+  }
+  const allowed = ['image/png', 'image/jpeg', 'image/gif', 'image/webp']
+  if (file.raw.type && !allowed.includes(file.raw.type)) {
+    ElMessage.error('只支持 png / jpg / gif / webp')
+    return
+  }
   const formData = new FormData()
   formData.append('file', file.raw)
   formData.append('emoTags', '')
   formData.append('sceneTags', '')
   try {
-    const created = await api<Emoji>('/emoji', { method: 'POST', formData })
+    const res = await api<{ id?: string; item?: unknown }>('/emoji', { method: 'POST', formData })
+    const created = res.item
+      ? normalizeEmoji(res.item)
+      : normalizeEmoji({ id: res.id, url: res.id ? `/api/emoji/${res.id}/file` : '' })
+    if (!created.id) {
+      ElMessage.error('上传失败：后端没有返回表情 id')
+      return
+    }
     emojis.value.unshift(created)
+    recomputeTagStats()
     ElMessage.success('上传成功')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '上传失败')
@@ -242,12 +303,17 @@ async function saveEdit() {
   try {
     await api(`/emoji/${editForm.value.id}`, {
       method: 'PUT',
-      body: editForm.value
+      body: {
+        emoTags: editForm.value.emoTags.join(','),
+        sceneTags: editForm.value.sceneTags.join(','),
+        enabled: editForm.value.enabled
+      }
     })
     const idx = emojis.value.findIndex(e => e.id === editForm.value!.id)
     if (idx >= 0) {
       emojis.value[idx] = { ...emojis.value[idx], ...editForm.value }
     }
+    recomputeTagStats()
     showEdit.value = false
     ElMessage.success('已保存')
   } catch (e: any) {
@@ -268,8 +334,8 @@ async function toggleEnabled(em: Emoji) {
 
 async function testSend(em: Emoji) {
   try {
-    await api(`/emoji/${em.id}/test-send`, { method: 'POST' })
-    ElMessage.success('试发成功')
+    const res = await api<{ sentTo?: number }>(`/emoji/${em.id}/test-send`, { method: 'POST' })
+    ElMessage.success(res.sentTo ? `已发送到 QQ ${res.sentTo}` : '试发成功')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '试发失败')
   }
@@ -282,6 +348,7 @@ async function removeEmoji(em: Emoji) {
     })
     await api(`/emoji/${em.id}`, { method: 'DELETE' })
     emojis.value = emojis.value.filter(x => x.id !== em.id)
+    recomputeTagStats()
     ElMessage.success('已删除')
   } catch { /* cancelled */ }
 }
@@ -302,6 +369,7 @@ async function batchDelete() {
     await Promise.all(ids.map(id => api(`/emoji/${id}`, { method: 'DELETE' })))
     emojis.value = emojis.value.filter(e => !ids.includes(e.id))
     selectedIds.value = new Set()
+    recomputeTagStats()
     ElMessage.success(`已删除 ${ids.length} 个`)
   } catch { /* cancelled */ }
 }
@@ -322,10 +390,14 @@ async function saveBatchEdit() {
       if (!em) continue
       const newEmoTags = [...new Set([...em.emoTags, ...batchEmoTags.value])]
       const newSceneTags = [...new Set([...em.sceneTags, ...batchSceneTags.value])]
-      await api(`/emoji/${id}`, { method: 'PUT', body: { emoTags: newEmoTags, sceneTags: newSceneTags } })
+      await api(`/emoji/${id}`, {
+        method: 'PUT',
+        body: { emoTags: newEmoTags.join(','), sceneTags: newSceneTags.join(',') }
+      })
       em.emoTags = newEmoTags
       em.sceneTags = newSceneTags
     }
+    recomputeTagStats()
     showBatchEdit.value = false
     ElMessage.success('已更新')
   } catch (e: any) {
@@ -376,8 +448,11 @@ onMounted(() => loadData())
   background: var(--c-primary-weak); border-radius: 8px;
   font-size: 12px; color: var(--c-primary);
 }
-.filter-bar { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+.filter-bar { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.filter-left { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .filter-right { display: flex; align-items: center; gap: 8px; }
+.tag-filter { width: 180px; }
+.muted { color: var(--c-text-2); font-size: 12px; }
 .batch-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--c-primary-weak); }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px; color: var(--c-text-2); }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
@@ -419,6 +494,9 @@ onMounted(() => loadData())
 
 @media (max-width: 768px) {
   .emoji-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+  .filter-bar { flex-wrap: wrap; }
+  .filter-left { width: 100%; }
+  .tag-filter { flex: 1; min-width: 140px; }
 }
 @media (max-width: 480px) {
   .emoji-grid { grid-template-columns: 1fr 1fr; }

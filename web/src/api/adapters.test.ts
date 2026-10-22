@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_SETTINGS, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
+import { DEFAULT_SETTINGS, normalizeEmoji, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
 
 describe('normalizeStatus', () => {
   it('keeps the contract shape unchanged', () => {
@@ -64,6 +64,32 @@ describe('normalizeSettings', () => {
       ...DEFAULT_SETTINGS,
       model: 'qwen-max'
     })
+  })
+})
+
+describe('normalizeEmoji', () => {
+  it('splits backend comma strings and fills the file url', () => {
+    expect(normalizeEmoji({
+      id: '3',
+      emoTags: '开心，无语',
+      sceneTags: '晚安 打招呼',
+      enabled: true,
+      url: '/api/emoji/3/file'
+    })).toEqual({
+      id: '3',
+      url: '/api/emoji/3/file',
+      emoTags: ['开心', '无语'],
+      sceneTags: ['晚安', '打招呼'],
+      enabled: true,
+      source: 'upload'
+    })
+  })
+
+  it('keeps array tags and auto source', () => {
+    const emoji = normalizeEmoji({ id: 4, emoTags: ['a'], sceneTags: ['b'], source: 'auto' })
+    expect(emoji.emoTags).toEqual(['a'])
+    expect(emoji.source).toBe('auto')
+    expect(emoji.url).toBe('/api/emoji/4/file')
   })
 })
 
