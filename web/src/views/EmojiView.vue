@@ -20,19 +20,34 @@
           <div class="upload-text">拖拽图片到这里，或 <em>点击上传</em></div>
           <div class="upload-hint">支持 jpg / png / gif / webp</div>
         </el-upload>
+        <div class="upload-tip">
+          <el-icon><InfoFilled /></el-icon>
+          聊天里收到的表情包会自动入库
+        </div>
       </div>
 
-      <div v-if="emojis.length === 0" class="card empty-state">
+      <div class="card filter-bar">
+        <el-radio-group v-model="sourceFilter" size="small">
+          <el-radio-button value="all">全部 {{ emojis.length }}</el-radio-button>
+          <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
+          <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
+        </el-radio-group>
+      </div>
+
+      <div v-if="filteredEmojis.length === 0" class="card empty-state">
         <el-icon :size="48" color="var(--c-text-2)"><PictureRounded /></el-icon>
         <p>还没有表情包，上传一些吧</p>
       </div>
 
       <div v-else class="emoji-grid">
-        <div v-for="em in emojis" :key="em.id" class="card emoji-card" :class="{ disabled: !em.enabled }">
+        <div v-for="em in filteredEmojis" :key="em.id" class="card emoji-card" :class="{ disabled: !em.enabled }">
           <div class="emoji-img-wrap">
             <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]" />
             <div class="emoji-overlay">
               <el-switch v-model="em.enabled" size="small" @change="toggleEnabled(em)" />
+            </div>
+            <div class="source-badge" :class="'source-' + em.source">
+              {{ em.source === 'upload' ? '手动' : '自动' }}
             </div>
           </div>
           <div class="emoji-info">
@@ -96,8 +111,8 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'EmojiView' })
-import { ref, onMounted } from 'vue'
-import { UploadFilled, PictureRounded, WarningFilled } from '@element-plus/icons-vue'
+import { ref, computed, onMounted } from 'vue'
+import { UploadFilled, PictureRounded, WarningFilled, InfoFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import { api } from '@/api/client'
@@ -108,8 +123,17 @@ const loading = ref(true)
 const error = ref('')
 const showEdit = ref(false)
 const saving = ref(false)
+const sourceFilter = ref<'all' | 'upload' | 'auto'>('all')
 const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; enabled: boolean } | null>(null)
 const uploadRef = ref()
+
+const uploadCount = computed(() => emojis.value.filter(e => e.source === 'upload').length)
+const autoCount = computed(() => emojis.value.filter(e => e.source === 'auto').length)
+
+const filteredEmojis = computed(() => {
+  if (sourceFilter.value === 'all') return emojis.value
+  return emojis.value.filter(e => e.source === sourceFilter.value)
+})
 
 async function loadData() {
   loading.value = true
@@ -213,6 +237,13 @@ onMounted(() => loadData())
 .upload-text { font-size: 14px; color: var(--c-text); }
 .upload-text em { color: var(--c-primary); font-style: normal; }
 .upload-hint { font-size: 12px; color: var(--c-text-2); }
+.upload-tip {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 12px; padding: 8px 12px;
+  background: var(--c-primary-weak); border-radius: 8px;
+  font-size: 12px; color: var(--c-primary);
+}
+.filter-bar { padding: 12px 16px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px; color: var(--c-text-2); }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .emoji-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; transition: opacity 0.2s; }
@@ -223,6 +254,14 @@ onMounted(() => loadData())
   position: absolute; top: 8px; right: 8px;
   background: rgba(255,255,255,0.85); border-radius: 8px; padding: 4px 6px;
 }
+.source-badge {
+  position: absolute; bottom: 8px; left: 8px;
+  padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 500;
+  backdrop-filter: blur(4px);
+}
+.source-upload { background: rgba(122, 168, 116, 0.85); color: #fff; }
+.source-auto { background: rgba(107, 154, 196, 0.85); color: #fff; }
 .emoji-info { padding: 10px 12px 6px; display: flex; flex-direction: column; gap: 4px; }
 .emoji-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .tag-emo { background: var(--c-primary-weak); border-color: transparent; color: var(--c-primary); }

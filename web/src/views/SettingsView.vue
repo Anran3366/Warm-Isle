@@ -27,6 +27,32 @@
             <el-input-number v-model="form.contextRounds" :min="5" :max="50" :step="5" />
             <span class="form-suffix">轮</span>
           </el-form-item>
+        </el-form>
+      </div>
+
+      <div class="card form-card">
+        <h3 class="section-title">图片理解</h3>
+        <el-form :model="form.vision" label-width="140px" class="settings-form">
+          <el-form-item label="启用图片理解">
+            <el-switch v-model="form.vision.enabled" />
+            <span class="form-hint">开启后机器人可识别聊天中的图片</span>
+          </el-form-item>
+          <el-form-item label="每条消息最多图片">
+            <el-input-number v-model="form.vision.maxPerMessage" :min="1" :max="9" />
+            <span class="form-suffix">张</span>
+          </el-form-item>
+          <el-form-item label="图片最大边长">
+            <el-input-number v-model="form.vision.maxSize" :min="512" :max="2048" :step="128" />
+            <span class="form-suffix">px（超过会自动压缩）</span>
+          </el-form-item>
+          <el-form-item label="每日图片上限">
+            <el-input-number v-model="form.vision.dailyLimit" :min="0" :max="200" :step="10" />
+            <span class="form-suffix">张（0 表示不限制）</span>
+          </el-form-item>
+          <el-form-item label="聊天表情自动入库">
+            <el-switch v-model="form.vision.emojiAutoImport" />
+            <span class="form-hint">聊天中收到的表情包自动保存到表情包库</span>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
           </el-form-item>
@@ -50,7 +76,13 @@ import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import type { Settings } from '@/api/types'
 
-const form = ref<Settings>({ model: 'deepseek-flash', temperature: 0.8, dailyBudget: 1.0, contextRounds: 20 })
+const form = ref<Settings>({
+  model: 'deepseek-flash',
+  temperature: 0.8,
+  dailyBudget: 1.0,
+  contextRounds: 20,
+  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
+})
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
