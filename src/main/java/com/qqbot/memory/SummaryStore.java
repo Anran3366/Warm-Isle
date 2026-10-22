@@ -31,6 +31,25 @@ public class SummaryStore {
         }
     }
 
+    /** 按日期区间查询（后台摘要页用） */
+    public List<String[]> range(long qqId, String from, String to) {
+        String sql = "SELECT date, text FROM summaries WHERE qq_id=? AND date >= ? AND date <= ? ORDER BY date DESC";
+        List<String[]> list = new ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setString(2, from);
+            ps.setString(3, to);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new String[]{rs.getString("date"), rs.getString("text")});
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
+
     public List<String[]> recent(long qqId, int limit) {
         String sql = "SELECT date, text FROM summaries WHERE qq_id=? ORDER BY date DESC LIMIT ?";
         List<String[]> list = new ArrayList<>();

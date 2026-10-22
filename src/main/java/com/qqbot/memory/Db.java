@@ -124,6 +124,14 @@ public class Db {
             """
     };
 
+    /** 一次性数据迁移：把早期中文类目对齐到契约里的英文枚举 */
+    private static final String[] MIGRATIONS = {
+            "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
+            "UPDATE facts SET category='preference' WHERE category='偏好'",
+            "UPDATE facts SET category='relationship' WHERE category='关系'",
+            "UPDATE facts SET category='event' WHERE category IN ('日程','其他')"
+    };
+
     private final Path path;
     private final String url;
 
@@ -143,6 +151,13 @@ public class Db {
                 s.execute("PRAGMA synchronous=NORMAL");
                 for (String ddl : SCHEMA) {
                     s.execute(ddl);
+                }
+                for (String sql : MIGRATIONS) {
+                    try {
+                        s.execute(sql);
+                    } catch (Exception ignored) {
+                        // 迁移失败不阻断启动
+                    }
                 }
             }
             log.info("SQLite 就绪: {}", path);

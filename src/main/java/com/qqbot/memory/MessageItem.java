@@ -1,0 +1,10 @@
+package com.qqbot.memory;
+
+import java.util.List;
+
+/** 带 id/kind 的消息行，供后台展示 */
+public record MessageItem(long id, String role, String content, String kind, String createdAt) {
+    public static List<MessageItem> empty() {
+        return List.of();
+    }
+}

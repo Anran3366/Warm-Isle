@@ -62,6 +62,66 @@ public class MessageStore {
         return list;
     }
 
+    /** 后台检索：关键词 + 时间范围 + 分页 */
+    public java.util.List<MessageItem> searchPage(long qqId, String q, String from, String to,
+                                                  int offset, int limit) {
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        String where = searchWhere(qqId, q, from, to, args);
+        args.add(limit);
+        args.add(offset);
+        String sql = "SELECT id, role, content, kind, created_at FROM messages WHERE " + where
+                + " ORDER BY id DESC LIMIT ? OFFSET ?";
+        java.util.List<MessageItem> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new MessageItem(rs.getLong("id"), rs.getString("role"),
+                            rs.getString("content"), rs.getString("kind"), rs.getString("created_at")));
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
+
+    public long countSearch(long qqId, String q, String from, String to) {
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        String where = searchWhere(qqId, q, from, to, args);
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM messages WHERE " + where)) {
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private String searchWhere(long qqId, String q, String from, String to, java.util.List<Object> args) {
+        StringBuilder sb = new StringBuilder("qq_id=?");
+        args.add(qqId);
+        if (q != null && !q.isBlank()) {
+            sb.append(" AND content LIKE ?");
+            args.add("%" + q + "%");
+        }
+        if (from != null && !from.isBlank()) {
+            sb.append(" AND created_at >= ?");
+            args.add(from.length() == 10 ? from + " 00:00:00" : from);
+        }
+        if (to != null && !to.isBlank()) {
+            sb.append(" AND created_at <= ?");
+            args.add(to.length() == 10 ? to + " 23:59:59" : to);
+        }
+        return sb.toString();
+    }
+
     public long countAll() {
         return scalar("SELECT COUNT(*) FROM messages");
     }

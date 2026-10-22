@@ -234,7 +234,7 @@ public class MemoryExtractor {
             {"facts":[{"category":"分类","key":"键","value":"值","confidence":0.9}],"summary":"..."}
 
             规则：
-            1. category 只能是：基本信息、偏好、关系、日程、健康、工作学习、其他。
+            1. category 只能是这五个英文值之一：profile（基本信息/职业/城市/健康）、preference（喜好/习惯/忌口）、relationship（人际/称呼）、event（日程/事件/近况）、commitment（答应过的事）。
             2. key 简短稳定，例如：称呼、城市、职业、生日、爱好、忌口、作息、宠物名。
             3. value 简洁，不带主语。注意表述准确性：
                - 用户说「从 A 转 B」「以前做 A 现在做 B」→ key=职业、value=A转B
