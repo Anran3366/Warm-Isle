@@ -91,6 +91,25 @@ public class ChatService {
         return replyText;
     }
 
+    /** 记录一轮对话（话题拦截等不走模型时用） */
+    public void recordExchange(long userId, String userText, String reply, String kind) {
+        try {
+            messages.add(userId, "user", userText, "text");
+            messages.add(userId, "assistant", reply, kind);
+        } catch (Exception e) {
+            log.warn("记录对话失败: {}", e.getMessage());
+        }
+    }
+
+    /** 只记录用户消息（静默拦截时用） */
+    public void recordUserOnly(long userId, String userText) {
+        try {
+            messages.add(userId, "user", userText, "text");
+        } catch (Exception e) {
+            log.warn("记录消息失败: {}", e.getMessage());
+        }
+    }
+
     public long activeUsers() {
         return messages.countUsers();
     }

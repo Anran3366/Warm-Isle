@@ -32,6 +32,7 @@ public class MessageDispatcher {
     private final ProactiveService proactive;
     private final ImageService imageService;
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
+    private final com.qqbot.topic.TopicBlockService topicBlock;
     private final BotProperties props;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -51,12 +52,14 @@ public class MessageDispatcher {
                              ProactiveService proactive,
                              ImageService imageService,
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
+                             com.qqbot.topic.TopicBlockService topicBlock,
                              BotProperties props) {
         this.chatService = chatService;
         this.clientProvider = clientProvider;
         this.proactive = proactive;
         this.imageService = imageService;
         this.emojiReplier = emojiReplier;
+        this.topicBlock = topicBlock;
         this.props = props;
     }
 
@@ -113,6 +116,22 @@ public class MessageDispatcher {
                     }
                 }
                 if (userText.isBlank()) {
+                    return;
+                }
+
+                // 话题屏蔽优先：命中就不走模型
+                com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.check(userText);
+                if (blocked != null) {
+                    String blockReply = topicBlock.reply(blocked);
+                    OneBotClient blockClient = clientProvider.getIfAvailable();
+                    if (blockReply == null) {
+                        chatService.recordUserOnly(userId, userText);
+                        return;
+                    }
+                    chatService.recordExchange(userId, userText, blockReply, "topic-block");
+                    if (blockClient != null) {
+                        blockClient.sendPrivate(userId, blockReply);
+                    }
                     return;
                 }
 
