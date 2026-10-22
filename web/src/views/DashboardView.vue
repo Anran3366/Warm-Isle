@@ -145,8 +145,6 @@ async function loadData() {
     costCount.target = s.today.cost
     tokensCount.target = s.today.tokens
     factsCount.target = s.memory.facts
-    await nextTick()
-    renderChart()
     messagesCount.start()
     costCount.start()
     tokensCount.start()
@@ -270,9 +268,20 @@ function renderChart() {
       }
     ]
   })
+  // 容器可能刚从 v-show 隐藏变为可见，补一次 resize
+  requestAnimationFrame(() => chart?.resize())
 }
 
 watch(chartRange, () => loadData())
+
+// 首屏 loading 期间模板渲染的是骨架屏，图表容器还不存在；
+// 等 loading 结束、容器挂载后再初始化图表。
+watch(loading, async (visible) => {
+  if (!visible) {
+    await nextTick()
+    renderChart()
+  }
+})
 
 function handleExport(cmd: string) {
   const date = new Date().toISOString().slice(0, 10)
