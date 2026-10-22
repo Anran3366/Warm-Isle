@@ -40,7 +40,18 @@
             </template>
           </el-table-column>
           <el-table-column prop="key" label="键" width="120" />
-          <el-table-column prop="value" label="值" min-width="200" show-overflow-tooltip />
+          <el-table-column prop="value" label="值" min-width="200">
+            <template #default="{ row }">
+              <div class="value-cell">
+                <span class="value-text">{{ (row as Fact).value }}</span>
+                <el-button
+                  text size="small" class="copy-btn"
+                  :aria-label="'复制' + (row as Fact).key"
+                  @click="doCopy((row as Fact).value)"
+                ><el-icon><CopyDocument /></el-icon></el-button>
+              </div>
+            </template>
+          </el-table-column>
           <el-table-column label="置信度" width="90" align="center">
             <template #default="{ row }">
               <span class="num">{{ ((row as Fact).confidence * 100).toFixed(0) }}%</span>
@@ -53,9 +64,9 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="最后确认" width="110">
+          <el-table-column label="最后确认" width="120">
             <template #default="{ row }">
-              <span class="muted">{{ (row as Fact).lastConfirmed?.slice(5, 10) ?? '—' }}</span>
+              <span class="muted">{{ (row as Fact).lastConfirmed ? formatRelativeTime((row as Fact).lastConfirmed!) : '—' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="140" fixed="right">
@@ -129,12 +140,13 @@
 <script setup lang="ts">
 defineOptions({ name: 'MemoryView' })
 import { ref, computed, onMounted } from 'vue'
-import { Search, MagicStick, Collection, WarningFilled } from '@element-plus/icons-vue'
+import { Search, MagicStick, Collection, WarningFilled, CopyDocument } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Fact, FactCategory, FactStatus, Page, Summary } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyMemory from '@/assets/illustrations/empty-memory.svg'
+import { formatRelativeTime, copyToClipboard } from '@/utils/format'
 
 const categories: FactCategory[] = ['profile', 'preference', 'relationship', 'event', 'commitment']
 const categoryLabel = (c: string) => ({
@@ -265,6 +277,11 @@ async function extract() {
   }
 }
 
+async function doCopy(text: string) {
+  const ok = await copyToClipboard(text)
+  ElMessage[ok ? 'success' : 'error'](ok ? '已复制' : '复制失败')
+}
+
 onMounted(() => loadData())
 </script>
 
@@ -293,6 +310,10 @@ onMounted(() => loadData())
 .summary-date { color: var(--c-primary); font-weight: 600; font-size: 13px; flex-shrink: 0; width: 48px; }
 .summary-text { font-size: 13px; line-height: 1.6; color: var(--c-text); }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+.value-cell { display: flex; align-items: center; gap: 4px; }
+.value-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; }
+.copy-btn { opacity: 0; transition: opacity 0.15s; flex-shrink: 0; }
+.fact-table tr:hover .copy-btn { opacity: 1; }
 
 @media (max-width: 768px) {
   .toolbar { flex-wrap: wrap; }

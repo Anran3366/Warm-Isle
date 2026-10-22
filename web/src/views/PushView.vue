@@ -80,7 +80,7 @@
           <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
           <el-table-column label="发送时间" width="160">
             <template #default="{ row }">
-              <span class="muted num">{{ formatTime(row.sentAt) }}</span>
+              <span class="muted num">{{ formatRelativeTime(row.sentAt) }}</span>
             </template>
           </el-table-column>
           <el-table-column label="已回复" width="80" align="center">
@@ -111,6 +111,7 @@ import { api } from '@/api/client'
 import type { PushConfig, PushRecord, Page } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyPush from '@/assets/illustrations/empty-push.svg'
+import { formatRelativeTime } from '@/utils/format'
 
 const form = ref<PushConfig>({
   enabled: true,
@@ -143,11 +144,6 @@ const quietRange = computed({
 const pushTypeLabel = (t: string) => ({ schedule: '定时', followup: '跟进', idle: '空闲' }[t] ?? t)
 const pushTypeTag = (t: string): 'info' | 'success' | 'warning' | 'danger' =>
   ({ schedule: 'info', followup: 'success', idle: 'warning' }[t] ?? 'info') as 'info' | 'success' | 'warning' | 'danger'
-
-function formatTime(iso: string): string {
-  if (!iso) return '—'
-  return iso.replace('T', ' ').slice(0, 16)
-}
 
 async function loadData() {
   loading.value = true
