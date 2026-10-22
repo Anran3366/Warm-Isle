@@ -209,6 +209,34 @@
 
 ### PUT /api/settings
 
+### GET /api/topic-block
+话题屏蔽配置。命中后机器人按 `action` 回避；配置会拼成一段「话题边界」注入 system prompt。
+```json
+{
+  "enabled": true,
+  "action": "deflect",
+  "replyTemplate": "这个话题我不太想聊欸，我们换个别的吧～",
+  "customTopics": ["前任", "体重"],
+  "presets": [
+    {
+      "id": "porn",
+      "label": "色情低俗",
+      "desc": "性行为、裸露、色情资源、擦边挑逗",
+      "enabled": true,
+      "keywords": ["色情", "裸照", "约炮"]
+    }
+  ]
+}
+```
+
+- `action`：`deflect`（委婉转移）| `refuse`（温和拒绝）| `silent`（不作回复）
+- `presets[].keywords`：命中方式为「消息包含关键词」，忽略大小写
+- `customTopics`：用户自定义话题，同样按「消息包含该词」匹配
+- `replyTemplate`：给模型的参考话术，支持 `{topic}` 占位符（替换为命中的话题名）
+
+### PUT /api/topic-block
+请求体同上，返回保存后的完整配置。`enabled=false` 时不注入 prompt。
+
 ### GET /api/logs?level=&tail=200
 ```json
 [{ "ts": "…", "level": "info", "msg": "连接 NapCat 成功" }]
@@ -227,5 +255,6 @@
 | 表情包 | `emoji`（列表/上传/标签/试发） |
 | 语音 | `voice/config`、`voice/test` |
 | 主动消息 | `push/config`、`push/history`、`push/test` |
+| 话题屏蔽 | `topic-block` |
 | 设置 | `settings` |
 | 日志 | `logs` |

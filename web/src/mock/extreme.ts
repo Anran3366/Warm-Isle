@@ -3,8 +3,9 @@
  */
 import type {
   ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
-  PushConfig, PushRecord, Settings, StatusResp, Summary, UsagePoint, VoiceConfig
+  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint, VoiceConfig
 } from '@/api/types'
+import { cloneTopicBlock, defaultTopicBlock } from './topicBlock'
 
 const today = new Date()
 const day = (offset: number) => {
@@ -70,22 +71,43 @@ const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0,
 
 const push: PushConfig = {
   enabled: false,
-  morning: { start: '08:30', end: '09:30' },
-  night: { start: '22:30', end: '23:30' },
-  idleHours: 6, dailyLimit: 3, quietStart: '23:30', quietEnd: '08:00'
+  morning: { enabled: false, from: '08:30', to: '09:30' },
+  evening: { enabled: false, from: '22:30', to: '23:25' },
+  idleHours: 6,
+  nudgeAfterHours: 6,
+  suspendAfterHours: 12,
+  dailyLimit: 3,
+  quiet: { from: '23:30', to: '08:00' },
+  state: {
+    suspended: true,
+    unanswered: 2,
+    grievanceLevel: 1,
+    teaseNext: true,
+    lastUserAt: null,
+    lastProactiveAt: null
+  }
 }
 
 const pushHistory: PushRecord[] = []
 
-const settings: Settings = {
+let settings: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
   dailyBudget: 1.0,
   contextRounds: 20,
+  maxTokens: 400,
   vision: { enabled: false, maxPerMessage: 3, maxSize: 1024, dailyLimit: 0, emojiAutoImport: false }
 }
 
 const logs: LogLine[] = []
+
+// 极端场景：屏蔽关闭、自定义话题很多，用来压一压标签换行
+const extremeTopicBlock: TopicBlockConfig = {
+  ...defaultTopicBlock(),
+  enabled: false,
+  customTopics: Array.from({ length: 12 }, (_, i) => `不想聊的话题${i + 1}`)
+}
+let topicBlock: TopicBlockConfig = extremeTopicBlock
 
 const promptPreview: PromptPreview = {
   persona: longText.slice(0, 500),
@@ -104,7 +126,7 @@ function pageOf<T>(items: T[], path: string): Page<T> {
   return { items: items.slice(start, start + s), total: items.length }
 }
 
-export function mockForExtreme<T>(path: string, method: string, _body?: unknown): T {
+export function mockForExtreme<T>(path: string, method: string, body?: unknown): T {
   const p = path.split('?')[0]
   const w = (v: unknown) => v as T
 
@@ -128,7 +150,21 @@ export function mockForExtreme<T>(path: string, method: string, _body?: unknown)
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
-  if (p === '/settings') return w(settings)
+  if (p === '/settings') {
+    if (method === 'PUT' && body) {
+      const next = body as Partial<Settings>
+      settings = {
+        ...settings,
+        ...next,
+        vision: { ...settings.vision, ...(next.vision ?? {}) }
+      }
+    }
+    return w(settings)
+  }
+  if (p === '/topic-block') {
+    if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
+    return w(cloneTopicBlock(topicBlock))
+  }
   if (p === '/logs') return w(logs)
   return w({})
 }

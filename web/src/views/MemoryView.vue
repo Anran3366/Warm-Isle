@@ -284,7 +284,7 @@ async function loadData() {
   error.value = ''
   try {
     const [factsPage, pendingPage, sums] = await Promise.all([
-      api<Page<Fact>>('/facts?page=1&size=100'),
+      api<Page<Fact>>('/facts?page=1&size=100&status=active'),
       api<{ items: Fact[] }>('/facts/pending'),
       api<Summary[]>('/summaries?from=&to=')
     ])
@@ -360,8 +360,10 @@ async function rejectFact(f: Fact) {
 async function extract() {
   extracting.value = true
   try {
-    await api('/memory/extract', { method: 'POST' })
-    ElMessage.success('记忆抽取任务已启动')
+    const res = await api<{ written?: number }>('/memory/extract', { method: 'POST' })
+    const written = typeof res.written === 'number' ? `，更新 ${res.written} 条` : ''
+    ElMessage.success(`记忆抽取完成${written}`)
+    await loadData()
   } catch (e: any) {
     ElMessage.error(e?.message ?? '抽取失败')
   } finally {

@@ -66,7 +66,7 @@
         </div>
         <div v-if="chartEmpty" class="chart-empty">
           <el-icon :size="32" color="var(--c-text-2)"><DataLine /></el-icon>
-          <span>暂无趋势数据</span>
+          <span>{{ usageError || '暂无趋势数据' }}</span>
         </div>
         <div v-show="!chartEmpty" ref="chartRef" class="chart-body" />
       </div>
@@ -90,8 +90,10 @@ import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/compon
 import { CanvasRenderer } from 'echarts/renderers'
 import { WarningFilled, DataLine, Download, ArrowDown } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
+import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp, UsagePoint } from '@/api/types'
 import { useCountUp } from '@/utils/format'
+import { fillUsageSeries } from '@/utils/usage'
 import { exportCsv, exportJson } from '@/utils/export'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
@@ -100,11 +102,12 @@ const status = ref<StatusResp | null>(null)
 const usage = ref<UsagePoint[]>([])
 const loading = ref(true)
 const error = ref('')
+const usageError = ref('')
 const chartRef = ref<HTMLElement | null>(null)
 const chartRange = ref<'7' | '30'>('7')
 let chart: echarts.ECharts | null = null
 
-const chartEmpty = computed(() => usage.value.length === 0)
+const chartEmpty = computed(() => usage.value.every(u => u.cost === 0 && u.tokens === 0))
 
 const messagesCount = useCountUp(0, 600, 0)
 const costCount = useCountUp(0, 600, 2)
@@ -133,14 +136,11 @@ function getDateRange(): { from: string; to: string } {
 async function loadData() {
   loading.value = true
   error.value = ''
+  usageError.value = ''
   try {
     const { from, to } = getDateRange()
-    const [s, u] = await Promise.all([
-      api<StatusResp>('/status'),
-      api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
-    ])
+    const s = normalizeStatus(await api<unknown>('/status'))
     status.value = s
-    usage.value = u
     messagesCount.target = s.today.messages
     costCount.target = s.today.cost
     tokensCount.target = s.today.tokens
@@ -149,6 +149,16 @@ async function loadData() {
     costCount.start()
     tokensCount.start()
     factsCount.start()
+
+    // 用量接口可能还没交付：失败时保留状态卡片，只让趋势图显示提示
+    try {
+      usage.value = fillUsageSeries(from, to, await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`))
+    } catch (usageErr: any) {
+      usage.value = []
+      usageError.value = usageErr?.code === 'HTTP_404'
+        ? '用量接口暂未就绪，趋势图稍后可用'
+        : (usageErr?.message ?? '趋势数据加载失败')
+    }
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -282,12 +292,17 @@ watch(chartRange, () => { void reloadUsage() })
 // 只刷新趋势数据：不切换 loading，容器保持挂载，图表实例可复用
 async function reloadUsage() {
   try {
+    usageError.value = ''
     const { from, to } = getDateRange()
-    usage.value = await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
+    usage.value = fillUsageSeries(from, to, await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`))
     await nextTick()
     renderChart()
   } catch (e: any) {
-    ElMessage.error(e?.message ?? '趋势数据加载失败')
+    usage.value = []
+    usageError.value = e?.code === 'HTTP_404'
+      ? '用量接口暂未就绪，趋势图稍后可用'
+      : (e?.message ?? '趋势数据加载失败')
+    ElMessage.error(usageError.value)
   }
 }
 

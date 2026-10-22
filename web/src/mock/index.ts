@@ -4,8 +4,9 @@
  */
 import type {
   ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
-  PushConfig, PushRecord, Settings, StatusResp, Summary, UsagePoint, VoiceConfig
+  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint, VoiceConfig
 } from '@/api/types'
+import { cloneTopicBlock, defaultTopicBlock } from './topicBlock'
 
 const today = new Date()
 const day = (offset: number) => {
@@ -75,23 +76,38 @@ const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0,
 
 const push: PushConfig = {
   enabled: true,
-  morning: { start: '08:30', end: '09:30' },
-  night: { start: '22:30', end: '23:30' },
-  idleHours: 6, dailyLimit: 3, quietStart: '23:30', quietEnd: '08:00'
+  morning: { enabled: true, from: '08:30', to: '09:30' },
+  evening: { enabled: true, from: '22:30', to: '23:25' },
+  idleHours: 6,
+  nudgeAfterHours: 6,
+  suspendAfterHours: 12,
+  dailyLimit: 3,
+  quiet: { from: '23:30', to: '08:00' },
+  state: {
+    suspended: false,
+    unanswered: 0,
+    grievanceLevel: 0,
+    teaseNext: false,
+    lastUserAt: `${day(0)}T21:14:10+08:00`,
+    lastProactiveAt: `${day(-1)}T09:12:00+08:00`
+  }
 }
 
 const pushHistory: PushRecord[] = [
-  { id: 'x1', type: 'followup', content: '昨天烧到 38 度，今天好点了吗', sentAt: `${day(-1)}T09:12:00+08:00`, replied: true },
-  { id: 'x2', type: 'idle', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00`, replied: false }
+  { id: 'x1', type: 'nudge', content: '昨天烧到 38 度，今天好点了吗', sentAt: `${day(-1)}T09:12:00+08:00` },
+  { id: 'x2', type: 'silence', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00` }
 ]
 
-const settings: Settings = {
+let settings: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
   dailyBudget: 1.0,
   contextRounds: 20,
+  maxTokens: 400,
   vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
 }
+
+let topicBlock: TopicBlockConfig = defaultTopicBlock()
 
 const logs: LogLine[] = [
   { ts: `${day(0)}T12:00:05+08:00`, level: 'info', msg: '记忆抽取完成：新增 3 条事实' },
@@ -116,7 +132,7 @@ function pageOf<T>(items: T[], path: string): Page<T> {
   return { items: items.slice(start, start + s), total: items.length }
 }
 
-export function mockFor<T>(path: string, method: string, _body?: unknown): T {
+export function mockFor<T>(path: string, method: string, body?: unknown): T {
   const p = path.split('?')[0]
   const w = (v: unknown) => v as T
 
@@ -148,7 +164,21 @@ export function mockFor<T>(path: string, method: string, _body?: unknown): T {
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
-  if (p === '/settings') return w(settings)
+  if (p === '/settings') {
+    if (method === 'PUT' && body) {
+      const next = body as Partial<Settings>
+      settings = {
+        ...settings,
+        ...next,
+        vision: { ...settings.vision, ...(next.vision ?? {}) }
+      }
+    }
+    return w(settings)
+  }
+  if (p === '/topic-block') {
+    if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
+    return w(cloneTopicBlock(topicBlock))
+  }
   if (p === '/logs') return w(logs)
   return w({})
 }

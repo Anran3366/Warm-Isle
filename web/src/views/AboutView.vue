@@ -67,6 +67,10 @@
           <span class="info-value num">{{ status.memory.facts }}</span>
         </div>
       </div>
+      <div v-else-if="statusError" class="status-error">
+        <span>状态加载失败，机器人可能暂时不可达</span>
+        <el-button text size="small" type="primary" @click="loadStatus">重试</el-button>
+      </div>
       <div v-else class="loading-status">
         <el-skeleton :rows="2" animated />
       </div>
@@ -78,6 +82,7 @@
 defineOptions({ name: 'AboutView' })
 import { ref, onMounted } from 'vue'
 import { api } from '@/api/client'
+import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp } from '@/api/types'
 
 const version = __APP_VERSION__
@@ -91,6 +96,7 @@ const techStack = [
 ]
 
 const status = ref<StatusResp | null>(null)
+const statusError = ref(false)
 
 function formatUptime(sec: number): string {
   const d = Math.floor(sec / 86400)
@@ -100,11 +106,16 @@ function formatUptime(sec: number): string {
   return `${h} 小时 ${m} 分`
 }
 
-onMounted(async () => {
+async function loadStatus() {
+  statusError.value = false
   try {
-    status.value = await api<StatusResp>('/status')
-  } catch { /* ignore */ }
-})
+    status.value = normalizeStatus(await api<unknown>('/status'))
+  } catch {
+    statusError.value = true
+  }
+}
+
+onMounted(loadStatus)
 </script>
 
 <style scoped>
@@ -149,6 +160,10 @@ onMounted(async () => {
 .tech-tags { display: flex; flex-wrap: wrap; gap: 8px; }
 .status-card { text-align: left; }
 .loading-status { padding: 12px 0; }
+.status-error {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 12px 0; color: var(--c-text-2); font-size: 13px;
+}
 
 :deep(.el-divider) {
   margin: 20px 0;

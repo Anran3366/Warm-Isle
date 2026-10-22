@@ -2,7 +2,7 @@
 
 export type FactCategory = 'profile' | 'preference' | 'relationship' | 'event' | 'commitment'
 export type FactStatus = 'active' | 'outdated' | 'disputed' | 'pending'
-export type PushType = 'schedule' | 'followup' | 'idle'
+export type PushType = 'morning' | 'evening' | 'silence' | 'followup' | 'nudge'
 
 export interface StatusResp {
   bot: { online: boolean; napcat: boolean; uptimeSec: number }
@@ -48,17 +48,40 @@ export interface Emoji {
 
 export interface VoiceConfig { provider: string; voice: string; speed: number; enabled: boolean }
 
-export interface PushConfig {
+export interface PushWindow {
   enabled: boolean
-  morning: { start: string; end: string }
-  night: { start: string; end: string }
-  idleHours: number
-  dailyLimit: number
-  quietStart: string
-  quietEnd: string
+  from: string
+  to: string
 }
 
-export interface PushRecord { id: string; type: PushType; content: string; sentAt: string; replied: boolean }
+export interface PushState {
+  suspended: boolean
+  unanswered: number
+  grievanceLevel: number
+  teaseNext: boolean
+  lastUserAt: string | null
+  lastProactiveAt: string | null
+}
+
+export interface PushConfig {
+  enabled: boolean
+  morning: PushWindow
+  evening: PushWindow
+  idleHours: number
+  nudgeAfterHours: number
+  suspendAfterHours: number
+  dailyLimit: number
+  quiet: { from: string; to: string }
+  state?: PushState
+}
+
+export interface PushRecord {
+  id: string
+  type: PushType
+  content: string
+  sentAt: string
+  replied?: boolean
+}
 
 export interface VisionConfig {
   enabled: boolean
@@ -73,10 +96,38 @@ export interface Settings {
   temperature: number
   dailyBudget: number
   contextRounds: number
+  maxTokens: number
   vision: VisionConfig
 }
 
-export interface LogLine { ts: string; level: 'info' | 'warn' | 'error'; msg: string }
+/** 话题屏蔽：命中后机器人的处理方式 */
+export type TopicAction = 'deflect' | 'refuse' | 'silent'
+
+/** 预设话题（色情、政治等），关键词可由用户增删 */
+export interface TopicPreset {
+  id: string
+  label: string
+  desc: string
+  keywords: string[]
+  enabled: boolean
+}
+
+export interface TopicBlockConfig {
+  enabled: boolean
+  presets: TopicPreset[]
+  /** 用户自定义的不聊话题（按「消息包含该词」匹配） */
+  customTopics: string[]
+  action: TopicAction
+  /** 命中后的参考话术，支持 {topic} 占位符 */
+  replyTemplate: string
+}
+
+export interface LogLine {
+  ts: string
+  level: 'info' | 'warn' | 'error' | 'debug'
+  logger?: string
+  msg: string
+}
 
 export interface PromptPreview {
   persona: string

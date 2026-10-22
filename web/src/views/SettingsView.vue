@@ -29,6 +29,7 @@
         <el-form :model="form" label-width="120px" class="settings-form">
           <el-form-item label="模型">
             <el-select v-model="form.model" style="width: 240px">
+              <el-option label="DeepSeek Chat" value="deepseek-chat" />
               <el-option label="DeepSeek Flash" value="deepseek-flash" />
               <el-option label="DeepSeek V3" value="deepseek-v3" />
               <el-option label="Qwen Max" value="qwen-max" />
@@ -39,12 +40,16 @@
             <span class="form-hint">越高越有创意，越低越稳定</span>
           </el-form-item>
           <el-form-item label="每日预算">
-            <el-input-number v-model="form.dailyBudget" :min="0.1" :max="10" :step="0.1" :precision="2" />
-            <span class="form-suffix">元/天</span>
+            <el-input-number v-model="form.dailyBudget" :min="0.1" :max="10" :step="0.1" :precision="2" disabled />
+            <span class="form-suffix">元/天（后端暂未支持，只读）</span>
           </el-form-item>
           <el-form-item label="上下文轮数">
             <el-input-number v-model="form.contextRounds" :min="5" :max="50" :step="5" />
             <span class="form-suffix">轮</span>
+          </el-form-item>
+          <el-form-item label="最大回复 tokens">
+            <el-input-number v-model="form.maxTokens" :min="50" :max="2000" :step="50" />
+            <span class="form-suffix">tokens</span>
           </el-form-item>
         </el-form>
       </div>
@@ -61,16 +66,16 @@
             <span class="form-suffix">张</span>
           </el-form-item>
           <el-form-item label="图片最大边长">
-            <el-input-number v-model="form.vision.maxSize" :min="512" :max="2048" :step="128" />
-            <span class="form-suffix">px（超过会自动压缩）</span>
+            <el-input-number v-model="form.vision.maxSize" :min="512" :max="2048" :step="128" disabled />
+            <span class="form-suffix">px（后端暂未支持，只读）</span>
           </el-form-item>
           <el-form-item label="每日图片上限">
             <el-input-number v-model="form.vision.dailyLimit" :min="0" :max="200" :step="10" />
             <span class="form-suffix">张（0 表示不限制）</span>
           </el-form-item>
           <el-form-item label="聊天表情自动入库">
-            <el-switch v-model="form.vision.emojiAutoImport" />
-            <span class="form-hint">聊天中收到的表情包自动保存到表情包库</span>
+            <el-switch v-model="form.vision.emojiAutoImport" disabled />
+            <span class="form-hint">后端暂未支持，只读展示</span>
           </el-form-item>
           <el-form-item label=" ">
             <span class="privacy-hint">
@@ -95,10 +100,11 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'SettingsView' })
-import { ref, watch, onMounted } from 'vue'
+import { nextTick, ref, watch, onMounted } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
+import { DEFAULT_SETTINGS, normalizeSettings } from '@/api/adapters'
 import type { Settings } from '@/api/types'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTheme } from '@/composables/useTheme'
@@ -106,25 +112,25 @@ import { useTheme } from '@/composables/useTheme'
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 const { themeMode, colorTheme, setThemeMode, setColorTheme } = useTheme()
 
-const form = ref<Settings>({
-  model: 'deepseek-flash',
-  temperature: 0.8,
-  dailyBudget: 1.0,
-  contextRounds: 20,
-  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
-})
+const form = ref<Settings>(normalizeSettings(DEFAULT_SETTINGS))
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+let suppressDirty = false
 
-watch(form, () => markDirty(), { deep: true })
+watch(form, () => {
+  if (!suppressDirty) markDirty()
+}, { deep: true })
 
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const cfg = await api<Settings>('/settings')
-    form.value = { ...cfg }
+    const cfg = normalizeSettings(await api<unknown>('/settings'))
+    suppressDirty = true
+    form.value = cfg
+    await nextTick()
+    suppressDirty = false
     markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
@@ -136,9 +142,26 @@ async function loadData() {
 async function save() {
   saving.value = true
   try {
-    await api('/settings', { method: 'PUT', body: form.value })
+    const before = JSON.parse(JSON.stringify(form.value)) as Settings
+    const saved = normalizeSettings(await api<unknown>('/settings', { method: 'PUT', body: form.value }))
+
+    suppressDirty = true
+    form.value = saved
+    await nextTick()
+    suppressDirty = false
     markClean()
-    ElMessage.success('设置已保存')
+
+    // 后端第 2 批只支持部分字段；没被接受的字段会从服务端值恢复，明确告知用户
+    const ignored: string[] = []
+    if (before.dailyBudget !== saved.dailyBudget) ignored.push('每日预算')
+    if (before.vision.maxSize !== saved.vision.maxSize) ignored.push('图片最大边长')
+    if (before.vision.emojiAutoImport !== saved.vision.emojiAutoImport) ignored.push('表情自动入库')
+
+    if (ignored.length > 0) {
+      ElMessage.warning(`已保存；${ignored.join('、')} 后端暂未支持，已恢复服务端值`)
+    } else {
+      ElMessage.success('设置已保存')
+    }
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
   } finally {
