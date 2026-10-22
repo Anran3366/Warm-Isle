@@ -27,6 +27,51 @@ export interface BackendStatus {
   uptimeSeconds?: number
 }
 
+function decodeUtf8Bytes(bytes: number[]): string | null {
+  let out = ''
+  for (let i = 0; i < bytes.length;) {
+    const first = bytes[i]
+    if (first < 0x80) {
+      out += String.fromCharCode(first)
+      i += 1
+      continue
+    }
+    let extra = 0
+    let codePoint = 0
+    if ((first & 0xe0) === 0xc0) {
+      extra = 1
+      codePoint = first & 0x1f
+    } else if ((first & 0xf0) === 0xe0) {
+      extra = 2
+      codePoint = first & 0x0f
+    } else if ((first & 0xf8) === 0xf0) {
+      extra = 3
+      codePoint = first & 0x07
+    } else {
+      return null
+    }
+    if (i + extra >= bytes.length) return null
+    for (let j = 1; j <= extra; j++) {
+      const next = bytes[i + j]
+      if ((next & 0xc0) !== 0x80) return null
+      codePoint = (codePoint << 6) | (next & 0x3f)
+    }
+    out += String.fromCodePoint(codePoint)
+    i += extra + 1
+  }
+  return out
+}
+
+/**
+ * 修复「UTF-8 被当成 Latin-1 读」造成的乱码，例如 å°æ»¡ → 小满。
+ * 只在重新解码后能得到中文时才替换，避免误伤正常的西文名字。
+ */
+export function repairMojibake(value: string): string {
+  if (!value || !/[\u0080-\u00ff]/.test(value)) return value
+  const decoded = decodeUtf8Bytes([...value].map(ch => ch.charCodeAt(0) & 0xff))
+  return decoded && /[\u4e00-\u9fff]/.test(decoded) ? decoded : value
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
@@ -132,9 +177,15 @@ export function normalizeMessages(raw: unknown[]): ChatMessage[] {
 export function normalizeStatus(raw: unknown): StatusResp {
   const value = raw as Record<string, any> | null | undefined
 
-  // 已经是契约形态就直接用
+  // 已经是契约形态就直接用（只修一下可能乱码的人设名）
   if (value && typeof value === 'object' && value.bot && typeof value.bot === 'object') {
-    return value as StatusResp
+    const status = value as StatusResp
+    return {
+      ...status,
+      persona: status.persona
+        ? { ...status.persona, name: repairMojibake(status.persona.name) }
+        : null
+    }
   }
 
   const data = (value ?? {}) as BackendStatus
@@ -142,9 +193,9 @@ export function normalizeStatus(raw: unknown): StatusResp {
 
   let persona: { id: string; name: string } | null = null
   if (typeof data.persona === 'string' && data.persona.trim()) {
-    persona = { id: 'current', name: data.persona }
+    persona = { id: 'current', name: repairMojibake(data.persona) }
   } else if (data.persona && typeof data.persona === 'object' && data.persona.name) {
-    persona = { id: String(data.persona.id ?? 'current'), name: data.persona.name }
+    persona = { id: String(data.persona.id ?? 'current'), name: repairMojibake(data.persona.name) }
   }
 
   return {

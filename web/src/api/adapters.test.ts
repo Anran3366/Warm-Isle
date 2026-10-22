@@ -1,5 +1,28 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_SETTINGS, normalizeEmoji, normalizeLog, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
+import { DEFAULT_SETTINGS, normalizeEmoji, normalizeLog, normalizeMessage, normalizeSettings, normalizeStatus, repairMojibake } from './adapters'
+
+describe('repairMojibake', () => {
+  const mojibake = String.fromCharCode(0xe5, 0xb0, 0x8f, 0xe6, 0xbb, 0xa1) // 小满 被按 Latin-1 读
+
+  it('repairs UTF-8 text read as Latin-1', () => {
+    expect(repairMojibake(mojibake)).toBe('小满')
+  })
+
+  it('keeps normal Chinese and Latin names', () => {
+    expect(repairMojibake('小满')).toBe('小满')
+    expect(repairMojibake('José')).toBe('José')
+  })
+
+  it('repairs the persona name in status', () => {
+    const status = normalizeStatus({
+      bot: { online: true, napcat: true, uptimeSec: 1 },
+      today: { messages: 1, cost: 0, tokens: 1 },
+      persona: { id: 'p0', name: mojibake },
+      memory: { facts: 0, pending: 0, lastExtractedAt: null }
+    })
+    expect(status.persona?.name).toBe('小满')
+  })
+})
 
 describe('normalizeStatus', () => {
   it('keeps the contract shape unchanged', () => {
