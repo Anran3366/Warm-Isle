@@ -4,12 +4,28 @@
 
 ## 环境事实
 
-- 工作副本唯一位置：`E:\qqbot`（项目固定放在 E 盘，不要再改回 `D:\qqbot`）
+- **`E:\qqbot` 是运行时唯一工作副本，归「后端会话」专用**（项目固定放 E 盘，不改回 `D:\qqbot`）
 - 远程：`origin` = `git@gitee.com:menran/ai_companion.git`（SSH，密钥 `~/.ssh/id_ed25519_gitee`）
 - Git：`%LOCALAPPDATA%\Programs\MinGit\cmd\git.exe`，已加入用户 PATH
 - 提交身份：`MenRan <444119999@qq.com>`（已写入全局 git config）
 - 主分支 `main` 必须随时可构建、可启动；功能开发用 `feat/*` 分支
-- 依赖工具目录：`E:\tools`（NapCat、ffmpeg 等）
+- 依赖工具目录：`E:\tools`（NapCat、ffmpeg、Python、模型）
+
+## 多会话并行（重要）
+
+同一个工作目录**只允许一个 Agent 使用**。多个会话同时改 `E:\qqbot` 会互相破坏
+（切分支打断对方、`mvn clean` 删 target、`npm install` 改 node_modules）。
+
+- 前端 / 其他任务 → **必须克隆到独立目录**，例如 `E:\qqbot-web`：
+  `git clone git@gitee.com:menran/ai_companion.git E:\qqbot-web`
+- 文件归属：
+  - `web/` → 前端会话
+  - `src/`、`pom.xml`、`scripts/`、`guard/`、`docs/runbook.md`、`AGENTS.md`、`PLAN.md` → 后端会话
+  - `docs/api-contract.md` → **只读**，改动需双方确认
+- 分支：`main` 只由后端会话合并；前端在 `feat/web`、`feat/topic-*` 等分支开发
+- 禁止在别人的工作目录里执行 `git checkout/reset/clean`、`npm install`、`mvn clean`
+- 提交前先 `git pull --rebase origin <当前分支>`；冲突解决不了就停下来问人，不要强推
+- 运行时资源（`target/`、`node_modules/`、`data/`、`logs/`）各目录独享，不共享、不互删
 
 ## 提交规则（重要）
 
