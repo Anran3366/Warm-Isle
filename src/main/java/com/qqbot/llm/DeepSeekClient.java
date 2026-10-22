@@ -44,6 +44,11 @@ public class DeepSeekClient {
      * @throws RuntimeException      请求或解析失败
      */
     public LlmResult chat(List<Map<String, String>> messages) {
+        return chat(messages, props.getLlm().getTemperature(), props.getLlm().getMaxTokens());
+    }
+
+    /** 指定温度与输出上限（抽取/摘要用低温） */
+    public LlmResult chat(List<Map<String, String>> messages, double temperature, int maxTokens) {
         String apiKey = props.getLlm().getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 DeepSeek API Key（.env 里的 DEEPSEEK_API_KEY）");
@@ -53,8 +58,8 @@ public class DeepSeekClient {
         try {
             ObjectNode body = mapper.createObjectNode();
             body.put("model", model);
-            body.put("temperature", props.getLlm().getTemperature());
-            body.put("max_tokens", props.getLlm().getMaxTokens());
+            body.put("temperature", temperature);
+            body.put("max_tokens", maxTokens);
             body.put("stream", false);
             ArrayNode arr = body.putArray("messages");
             for (Map<String, String> m : messages) {

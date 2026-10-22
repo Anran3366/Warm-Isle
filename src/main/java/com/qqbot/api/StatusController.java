@@ -6,6 +6,7 @@ import com.qqbot.chat.ChatService;
 import com.qqbot.config.BotProperties;
 import com.qqbot.memory.MessageStore;
 import com.qqbot.memory.UsageStore;
+import com.qqbot.memory.FactStore;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -28,6 +29,7 @@ public class StatusController {
     private final MessageDispatcher dispatcher;
     private final MessageStore messages;
     private final UsageStore usage;
+    private final FactStore facts;
     private final BotProperties props;
     private final Instant startedAt = Instant.now();
 
@@ -36,12 +38,14 @@ public class StatusController {
                             MessageDispatcher dispatcher,
                             MessageStore messages,
                             UsageStore usage,
+                            FactStore facts,
                             BotProperties props) {
         this.oneBot = oneBot;
         this.chatService = chatService;
         this.dispatcher = dispatcher;
         this.messages = messages;
         this.usage = usage;
+        this.facts = facts;
         this.props = props;
     }
 
@@ -60,6 +64,7 @@ public class StatusController {
         memory.put("messagesTotal", messages.countAll());
         memory.put("messagesToday", messages.countToday());
         memory.put("users", messages.countUsers());
+        memory.put("factsActive", facts.countAllActive());
         body.put("memory", memory);
 
         Map<String, Object> cost = new LinkedHashMap<>();

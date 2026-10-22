@@ -53,7 +53,7 @@ public class ChatService {
             history = List.of();
         }
 
-        List<Map<String, String>> prompt = promptBuilder.build(history, userText);
+        List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText);
         LlmResult result;
         try {
             result = llm.chat(prompt);

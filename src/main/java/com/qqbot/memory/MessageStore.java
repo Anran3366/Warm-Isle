@@ -66,6 +66,41 @@ public class MessageStore {
         return scalar("SELECT COUNT(*) FROM messages");
     }
 
+    /** 指定时间窗口内的消息（按时间正序），用于事实抽取与摘要 */
+    public List<MessageRow> between(long qqId, String from, String to) {
+        String sql = "SELECT created_at, role, content FROM messages "
+                + "WHERE qq_id=? AND created_at >= ? AND created_at < ? ORDER BY id ASC";
+        List<MessageRow> list = new ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setString(2, from);
+            ps.setString(3, to);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new MessageRow(rs.getString("created_at"), rs.getString("role"), rs.getString("content")));
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("按时间读取消息失败: " + e.getMessage(), e);
+        }
+        return list;
+    }
+
+    /** 所有有聊天记录的用户 */
+    public List<Long> users() {
+        List<Long> ids = new ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT DISTINCT qq_id FROM messages ORDER BY qq_id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getLong(1));
+            }
+        } catch (Exception e) {
+            return ids;
+        }
+        return ids;
+    }
+
     public long countToday() {
         String sql = "SELECT COUNT(*) FROM messages WHERE created_at >= ?";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
