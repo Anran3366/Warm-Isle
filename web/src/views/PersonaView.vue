@@ -43,6 +43,7 @@
             </el-button>
           </div>
           <div v-if="preview" class="token-breakdown">
+            <div ref="pieRef" class="token-pie" />
             <div v-for="seg in tokenSegments" :key="seg.label" class="token-row">
               <span class="token-label">
                 {{ seg.label }}
@@ -75,6 +76,7 @@
                   <el-radio-button value="split">分屏</el-radio-button>
                 </el-radio-group>
                 <el-button type="primary" size="small" :loading="saving" @click="save">保存</el-button>
+                <span v-if="isDirty" class="unsaved-dot" title="有未保存的修改" />
               </div>
             </div>
             <div class="editor-body" :class="'tab-' + editorTab">
@@ -122,12 +124,21 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'PersonaView' })
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, onActivated, nextTick, watch } from 'vue'
+import * as echarts from 'echarts/core'
+import { PieChart } from 'echarts/charts'
+import { TooltipComponent, LegendComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { Plus, User, Refresh, EditPen, WarningFilled, CopyDocument } from '@element-plus/icons-vue'
+
+echarts.use([PieChart, TooltipComponent, LegendComponent, CanvasRenderer])
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Persona, PromptPreview } from '@/api/types'
 import { copyToClipboard } from '@/utils/format'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+
+const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const personas = ref<Persona[]>([])
 const selected = ref<Persona | null>(null)
@@ -142,6 +153,9 @@ const error = ref('')
 const showNewDialog = ref(false)
 const newName = ref('')
 const preview = ref<PromptPreview | null>(null)
+const pieRef = ref<HTMLElement | null>(null)
+let pieChart: echarts.ECharts | null = null
+let themeObserver: MutationObserver | null = null
 
 const selectedPersona = computed(() => personas.value.find(p => p.id === selectedId.value))
 
@@ -166,6 +180,7 @@ function selectPersona(p: Persona) {
   selectedId.value = p.id
   editName.value = p.name
   editContent.value = p.content
+  markClean()
 }
 
 function renderMarkdown(md: string): string {
@@ -216,8 +231,49 @@ async function loadData() {
 async function loadPreview() {
   try {
     preview.value = await api<PromptPreview>('/prompt/preview')
+    await nextTick()
+    renderPieChart()
   } catch { /* ignore */ }
 }
+
+function renderPieChart() {
+  if (!pieRef.value || !preview.value) return
+  if (!pieChart) {
+    pieChart = echarts.init(pieRef.value)
+  }
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
+  const data = tokenSegments.value.map(s => ({
+    name: s.label, value: s.text.length, itemStyle: { color: s.color }
+  }))
+  pieChart.setOption({
+    animationDuration: 600,
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: isDark ? 'rgba(37,34,32,0.96)' : 'rgba(255,255,255,0.96)',
+      borderColor: isDark ? '#3a3530' : '#e8e1d9',
+      textStyle: { color: isDark ? '#e8e1d9' : '#2f2a25', fontSize: 12 },
+      formatter(p: any) {
+        return `${p.name}：<b>${p.percent.toFixed(0)}%</b>`
+      }
+    },
+    series: [{
+      type: 'pie',
+      radius: ['45%', '72%'],
+      center: ['50%', '50%'],
+      data,
+      label: { show: false },
+      emphasis: {
+        scaleSize: 4
+      }
+    }]
+  })
+}
+
+watch(preview, () => {
+  nextTick(() => renderPieChart())
+})
+
+watch([editName, editContent], () => markDirty())
 
 async function save() {
   if (!selected.value) return
@@ -231,6 +287,7 @@ async function save() {
     selected.value.content = editContent.value
     const idx = personas.value.findIndex(p => p.id === selected.value!.id)
     if (idx >= 0) personas.value[idx] = { ...selected.value }
+    markClean()
     ElMessage.success('已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -294,6 +351,26 @@ async function doCopy(text: string) {
 onMounted(() => {
   loadData()
   loadPreview()
+  window.addEventListener('resize', handleResize)
+  themeObserver = new MutationObserver(() => renderPieChart())
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+})
+
+function handleResize() {
+  pieChart?.resize()
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  themeObserver?.disconnect()
+  pieChart?.dispose()
+  pieChart = null
+})
+
+onActivated(() => {
+  if (tokenSegments.value.length > 0) {
+    nextTick(() => renderPieChart())
+  }
 })
 </script>
 
@@ -321,6 +398,10 @@ onMounted(() => {
 .editor-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .name-input { max-width: 200px; }
 .editor-tabs { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.unsaved-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--c-warn); flex-shrink: 0;
+}
 .editor-body { display: grid; gap: 12px; flex: 1; }
 .editor-body.tab-edit { grid-template-columns: 1fr; }
 .editor-body.tab-preview { grid-template-columns: 1fr; }
@@ -343,6 +424,7 @@ onMounted(() => {
 .md-preview :deep(li) { margin: 2px 0; }
 .md-preview :deep(.md-empty) { color: var(--c-text-2); font-style: italic; }
 .token-breakdown { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.token-pie { width: 100%; height: 160px; }
 .token-row { display: flex; align-items: center; gap: 8px; }
 .token-label { font-size: 12px; color: var(--c-text-2); width: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
 .token-label .copy-btn { padding: 2px; opacity: 0.4; transition: opacity 0.15s; min-height: 0; }

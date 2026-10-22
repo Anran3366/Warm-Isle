@@ -66,7 +66,7 @@
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
           <span v-if="!isMobile" class="muted">¥{{ status?.today.cost.toFixed(2) ?? '0.00' }}</span>
-          <el-button text circle @click="toggleTheme" :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'">
+          <el-button text circle @click="toggleDark" :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'">
             <el-icon :size="18">
               <Moon v-if="isDark" />
               <Sunny v-else />
@@ -85,6 +85,18 @@
       </el-main>
     </el-container>
   </el-container>
+
+  <el-dialog v-model="showHelp" title="键盘快捷键" width="400px" class="shortcut-dialog">
+    <div class="shortcut-list">
+      <div v-for="s in shortcuts" :key="s.key" class="shortcut-item">
+        <kbd>{{ s.key === 'g d' ? 'g → d' : s.key === 'g m' ? 'g → m' : s.key === 'g p' ? 'g → p' : s.key === 'g e' ? 'g → e' : s.key === 'g c' ? 'g → c' : s.key }}</kbd>
+        <span>{{ s.description }}</span>
+      </div>
+    </div>
+    <template #footer>
+      <el-button type="primary" @click="showHelp = false">关闭</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -92,16 +104,20 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
-  ChatDotRound, Setting, Document, Moon, Sunny, Expand
+  ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
+import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { useTheme } from '@/composables/useTheme'
+
+const { showHelp, shortcuts } = useKeyboardShortcuts()
+const { isDark, toggleDark } = useTheme()
 
 const route = useRoute()
 const router = useRouter()
 const status = ref<StatusResp | null>(null)
 const title = computed(() => (route.meta.title as string) ?? '')
-const isDark = ref(false)
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
 const drawerVisible = ref(false)
@@ -109,24 +125,28 @@ const isMobile = ref(false)
 
 const menuItems = [
   { path: '/dashboard', icon: 'Odometer', label: '仪表盘' },
+  { path: '/chat', icon: 'ChatLineSquare', label: '聊天记录' },
   { path: '/persona', icon: 'User', label: '人设' },
   { path: '/memory', icon: 'Collection', label: '记忆' },
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
   { path: '/voice', icon: 'Microphone', label: '语音' },
   { path: '/push', icon: 'ChatDotRound', label: '主动消息' },
   { path: '/settings', icon: 'Setting', label: '设置' },
-  { path: '/logs', icon: 'Document', label: '日志' }
+  { path: '/logs', icon: 'Document', label: '日志' },
+  { path: '/about', icon: 'InfoFilled', label: '关于' }
 ]
 
 const routeLoaders: Record<string, () => Promise<any>> = {
   '/dashboard': () => import('@/views/DashboardView.vue'),
+  '/chat': () => import('@/views/ChatView.vue'),
   '/persona': () => import('@/views/PersonaView.vue'),
   '/memory': () => import('@/views/MemoryView.vue'),
   '/emoji': () => import('@/views/EmojiView.vue'),
   '/voice': () => import('@/views/VoiceView.vue'),
   '/push': () => import('@/views/PushView.vue'),
   '/settings': () => import('@/views/SettingsView.vue'),
-  '/logs': () => import('@/views/LogsView.vue')
+  '/logs': () => import('@/views/LogsView.vue'),
+  '/about': () => import('@/views/AboutView.vue')
 }
 
 function preloadRoute(path: string) {
@@ -142,13 +162,15 @@ function checkMobile() {
 
 const routeToComponent: Record<string, string> = {
   dashboard: 'DashboardView',
+  chat: 'ChatView',
   persona: 'PersonaView',
   memory: 'MemoryView',
   emoji: 'EmojiView',
   voice: 'VoiceView',
   push: 'PushView',
   settings: 'SettingsView',
-  logs: 'LogsView'
+  logs: 'LogsView',
+  about: 'AboutView'
 }
 
 watch(() => route.path, (path) => {
@@ -160,33 +182,7 @@ watch(() => route.path, (path) => {
   }
 }, { immediate: true })
 
-function initTheme() {
-  const stored = localStorage.getItem('theme')
-  if (stored) {
-    isDark.value = stored === 'dark'
-  } else {
-    isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
-  }
-  applyTheme()
-}
-
-function toggleTheme() {
-  isDark.value = !isDark.value
-  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-  applyTheme()
-}
-
-function applyTheme() {
-  document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
-  if (isDark.value) {
-    document.documentElement.classList.add('dark')
-  } else {
-    document.documentElement.classList.remove('dark')
-  }
-}
-
 onMounted(async () => {
-  initTheme()
   checkMobile()
   window.addEventListener('resize', checkMobile)
   try { status.value = await api<StatusResp>('/status') } catch { /* 顶栏失败不阻塞页面 */ }
@@ -246,5 +242,17 @@ function logout() {
 
 @media (max-width: 768px) {
   .main { padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+.shortcut-list { display: flex; flex-direction: column; gap: 10px; }
+.shortcut-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 0; font-size: 13px;
+}
+.shortcut-item kbd {
+  display: inline-block; padding: 2px 8px;
+  background: var(--c-bg); border: 1px solid var(--c-border);
+  border-radius: 4px; font-family: monospace; font-size: 12px;
+  color: var(--c-text);
 }
 </style>

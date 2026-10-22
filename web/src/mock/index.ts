@@ -21,8 +21,8 @@ const status: StatusResp = {
   memory: { facts: 42, pending: 3, lastExtractedAt: `${day(0)}T12:00:05+08:00` }
 }
 
-const usage: UsagePoint[] = Array.from({ length: 7 }, (_, i) => ({
-  date: day(i - 6),
+const allUsage: UsagePoint[] = Array.from({ length: 30 }, (_, i) => ({
+  date: day(i - 29),
   cost: Number((0.08 + Math.random() * 0.22).toFixed(2)),
   tokens: 60000 + Math.floor(Math.random() * 90000)
 }))
@@ -48,8 +48,18 @@ const summaries: Summary[] = [
 
 const messages: ChatMessage[] = [
   { id: 'm1', role: 'user', content: '今天好累', kind: 'text', createdAt: `${day(0)}T21:12:00+08:00` },
-  { id: 'm2', role: 'assistant', content: '怎么了，工作上的事吗', kind: 'text', createdAt: `${day(0)}T21:12:20+08:00` },
-  { id: 'm3', role: 'user', content: '嗯，又加班了', kind: 'text', createdAt: `${day(0)}T21:13:00+08:00` }
+  { id: 'm2', role: 'assistant', content: '怎么了，工作上的事吗？', kind: 'text', createdAt: `${day(0)}T21:12:20+08:00` },
+  { id: 'm3', role: 'user', content: '嗯，又加班了，项目赶进度', kind: 'text', createdAt: `${day(0)}T21:13:00+08:00` },
+  { id: 'm4', role: 'assistant', content: '辛苦了，记得吃点东西再休息', kind: 'text', createdAt: `${day(0)}T21:13:30+08:00` },
+  { id: 'm5', role: 'user', content: '好的，你也早点休息', kind: 'text', createdAt: `${day(0)}T21:14:00+08:00` },
+  { id: 'm6', role: 'assistant', content: '嗯嗯，晚安呀', kind: 'text', createdAt: `${day(0)}T21:14:10+08:00` },
+  { id: 'm7', role: 'user', content: '面试准备得怎么样了？', kind: 'text', createdAt: `${day(-1)}T19:00:00+08:00` },
+  { id: 'm8', role: 'assistant', content: '算法题刷了几道，八股文还在背', kind: 'text', createdAt: `${day(-1)}T19:00:30+08:00` },
+  { id: 'm9', role: 'user', content: '加油，你可以的', kind: 'text', createdAt: `${day(-1)}T19:01:00+08:00` },
+  { id: 'm10', role: 'assistant', content: '谢谢你的鼓励！', kind: 'text', createdAt: `${day(-1)}T19:01:10+08:00` },
+  { id: 'm11', role: 'user', content: '最近失眠好严重', kind: 'text', createdAt: `${day(-2)}T23:30:00+08:00` },
+  { id: 'm12', role: 'assistant', content: '是不是压力太大了？试试睡前不看手机', kind: 'text', createdAt: `${day(-2)}T23:30:30+08:00` },
+  { id: 'm13', role: 'user', content: '嗯，我试试', kind: 'text', createdAt: `${day(-2)}T23:31:00+08:00` },
 ]
 
 const emoji: Emoji[] = Array.from({ length: 12 }, (_, i) => ({
@@ -113,7 +123,15 @@ export function mockFor<T>(path: string, method: string, _body?: unknown): T {
   if (p === '/auth/login') return w({ ok: true })
   if (p === '/auth/logout') return w({ ok: true })
   if (p === '/status') return w(status)
-  if (p === '/usage') return w(usage)
+  if (p === '/usage') {
+    const q = new URLSearchParams(path.split('?')[1] ?? '')
+    const from = q.get('from') ?? ''
+    const to = q.get('to') ?? ''
+    let data = allUsage
+    if (from) data = data.filter(u => u.date >= from)
+    if (to) data = data.filter(u => u.date <= to)
+    return w(data)
+  }
   if (p === '/personas' && method === 'GET') return w(personas)
   if (p.startsWith('/personas')) return w({ ok: true })
   if (p === '/prompt/preview') return w(promptPreview)

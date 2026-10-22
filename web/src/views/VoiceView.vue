@@ -29,6 +29,7 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
+            <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
           </el-form-item>
         </el-form>
       </div>
@@ -58,11 +59,14 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'VoiceView' })
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { Microphone, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import type { VoiceConfig } from '@/api/types'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+
+const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const form = ref({ provider: 'mimo', voice: 'female_warm', speed: 1.0, enabled: true })
 const loading = ref(true)
@@ -72,12 +76,15 @@ const testing = ref(false)
 const testText = ref('')
 const testUrl = ref('')
 
+watch(form, () => markDirty(), { deep: true })
+
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
     const cfg = await api<VoiceConfig>('/voice/config')
     form.value = { ...cfg }
+    markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -89,6 +96,7 @@ async function save() {
   saving.value = true
   try {
     await api('/voice/config', { method: 'PUT', body: form.value })
+    markClean()
     ElMessage.success('配置已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -126,6 +134,7 @@ onMounted(() => loadData())
 .test-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .test-result { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .muted { color: var(--c-text-2); font-size: 13px; }
+.unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {

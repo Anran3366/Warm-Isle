@@ -5,10 +5,17 @@ import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
 import { VitePWA } from 'vite-plugin-pwa'
+import pkg from './package.json'
+
+const buildTime = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 
 // base 必须是 './'：产物要被打进 jar 的 static 目录，由 Spring Boot 提供
 export default defineConfig({
   base: './',
+  define: {
+    __APP_VERSION__: JSON.stringify(pkg.version),
+    __BUILD_TIME__: JSON.stringify(buildTime)
+  },
   plugins: [
     vue(),
     AutoImport({

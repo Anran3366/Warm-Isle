@@ -45,13 +45,30 @@
 
       <div class="card chart-card">
         <div class="chart-header">
-          <h3 class="chart-title">近 7 天趋势</h3>
-          <el-radio-group v-model="chartMode" size="small">
-            <el-radio-button value="cost">花费</el-radio-button>
-            <el-radio-button value="tokens">Token</el-radio-button>
-          </el-radio-group>
+          <h3 class="chart-title">趋势</h3>
+          <div class="chart-controls">
+            <el-dropdown trigger="click" @command="handleExport">
+              <el-button size="small">
+                <el-icon><Download /></el-icon>导出<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="csv">用量 CSV</el-dropdown-item>
+                  <el-dropdown-item command="json">用量 JSON</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
+            <el-radio-group v-model="chartRange" size="small">
+              <el-radio-button value="7">7 天</el-radio-button>
+              <el-radio-button value="30">30 天</el-radio-button>
+            </el-radio-group>
+          </div>
         </div>
-        <div ref="chartRef" class="chart-body" />
+        <div v-if="chartEmpty" class="chart-empty">
+          <el-icon :size="32" color="var(--c-text-2)"><DataLine /></el-icon>
+          <span>暂无趋势数据</span>
+        </div>
+        <div v-show="!chartEmpty" ref="chartRef" class="chart-body" />
       </div>
     </template>
 
@@ -65,15 +82,17 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'DashboardView' })
-import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, onActivated, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { WarningFilled } from '@element-plus/icons-vue'
+import { WarningFilled, DataLine, Download, ArrowDown } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp, UsagePoint } from '@/api/types'
 import { useCountUp } from '@/utils/format'
+import { exportCsv, exportJson } from '@/utils/export'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
@@ -82,8 +101,10 @@ const usage = ref<UsagePoint[]>([])
 const loading = ref(true)
 const error = ref('')
 const chartRef = ref<HTMLElement | null>(null)
-const chartMode = ref<'cost' | 'tokens'>('cost')
+const chartRange = ref<'7' | '30'>('7')
 let chart: echarts.ECharts | null = null
+
+const chartEmpty = computed(() => usage.value.length === 0)
 
 const messagesCount = useCountUp(0, 600, 0)
 const costCount = useCountUp(0, 600, 2)
@@ -98,24 +119,32 @@ function formatUptime(sec: number): string {
   return `${h} 小时 ${m} 分`
 }
 
+function getDateRange(): { from: string; to: string } {
+  const days = Number(chartRange.value)
+  const to = new Date()
+  const from = new Date()
+  from.setDate(from.getDate() - days + 1)
+  return {
+    from: from.toISOString().slice(0, 10),
+    to: to.toISOString().slice(0, 10)
+  }
+}
+
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
+    const { from, to } = getDateRange()
     const [s, u] = await Promise.all([
       api<StatusResp>('/status'),
-      api<UsagePoint[]>('/usage?from=&to=')
+      api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
     ])
     status.value = s
     usage.value = u
-    // Set countUp targets
     messagesCount.target = s.today.messages
     costCount.target = s.today.cost
     tokensCount.target = s.today.tokens
     factsCount.target = s.memory.facts
-    await nextTick()
-    renderChart()
-    // Trigger number animations
     messagesCount.start()
     costCount.start()
     tokensCount.start()
@@ -141,12 +170,16 @@ function getChartColors() {
 
 function renderChart() {
   if (!chartRef.value || !usage.value.length) return
+  // 容器可能因 v-if 切换被重建，旧实例指向已卸载的 DOM，需重建
+  if (chart && chart.getDom() !== chartRef.value) {
+    chart.dispose()
+    chart = null
+  }
   if (!chart) {
     chart = echarts.init(chartRef.value)
   }
   const colors = getChartColors()
   const dates = usage.value.map(u => u.date.slice(5))
-  const isCost = chartMode.value === 'cost'
   chart.setOption({
     animationDuration: 800,
     animationEasing: 'cubicOut',
@@ -156,11 +189,22 @@ function renderChart() {
       borderColor: colors.tooltipBorder,
       textStyle: { color: colors.tooltipText, fontSize: 12 },
       formatter(params: any) {
-        const p = params[0]
-        return `${p.name}<br/>${isCost ? '花费' : 'Token'}：<b>${isCost ? '¥' + p.value.toFixed(2) : p.value.toLocaleString()}</b>`
+        if (!Array.isArray(params)) return ''
+        let html = params[0].name
+        for (const p of params) {
+          const val = p.seriesName === '花费' ? `¥${p.value.toFixed(2)}` : `${(p.value / 1000).toFixed(1)}k`
+          html += `<br/>${p.marker}${p.seriesName}：<b>${val}</b>`
+        }
+        return html
       }
     },
-    grid: { left: 48, right: 20, top: 16, bottom: 28 },
+    legend: {
+      data: ['花费', 'Token'],
+      bottom: 0,
+      textStyle: { color: colors.axisLabel, fontSize: 11 },
+      itemWidth: 16, itemHeight: 8
+    },
+    grid: { left: 52, right: 52, top: 16, bottom: 36 },
     xAxis: {
       type: 'category',
       data: dates,
@@ -168,34 +212,107 @@ function renderChart() {
       axisLabel: { color: colors.axisLabel, fontSize: 11 },
       axisTick: { show: false }
     },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: colors.splitLine } },
-      axisLabel: {
-        color: colors.axisLabel,
-        fontSize: 11,
-        formatter: (v: number) => isCost ? `¥${v}` : v >= 1000 ? `${v / 1000}k` : String(v)
+    yAxis: [
+      {
+        type: 'value',
+        name: '花费 (¥)',
+        nameTextStyle: { color: colors.axisLabel, fontSize: 10, padding: [0, 40, 0, 0] },
+        splitLine: { lineStyle: { color: colors.splitLine } },
+        axisLabel: {
+          color: colors.axisLabel,
+          fontSize: 11,
+          formatter: (v: number) => `¥${v}`
+        }
+      },
+      {
+        type: 'value',
+        name: 'Token',
+        nameTextStyle: { color: colors.axisLabel, fontSize: 10, padding: [0, 0, 0, 40] },
+        splitLine: { show: false },
+        axisLabel: {
+          color: colors.axisLabel,
+          fontSize: 11,
+          formatter: (v: number) => v >= 1000 ? `${v / 1000}k` : String(v)
+        }
       }
-    },
-    series: [{
-      type: 'line',
-      data: usage.value.map(u => isCost ? u.cost : u.tokens),
-      smooth: true,
-      symbol: 'circle',
-      symbolSize: 6,
-      lineStyle: { color: '#e8927c', width: 2.5 },
-      itemStyle: { color: '#e8927c' },
-      areaStyle: {
-        color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-          { offset: 0, color: 'rgba(232,146,124,0.18)' },
-          { offset: 1, color: 'rgba(232,146,124,0.01)' }
-        ])
+    ],
+    series: [
+      {
+        name: '花费',
+        type: 'line',
+        yAxisIndex: 0,
+        data: usage.value.map(u => u.cost),
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 5,
+        lineStyle: { color: '#e8927c', width: 2.5 },
+        itemStyle: { color: '#e8927c' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(232,146,124,0.15)' },
+            { offset: 1, color: 'rgba(232,146,124,0.01)' }
+          ])
+        }
+      },
+      {
+        name: 'Token',
+        type: 'line',
+        yAxisIndex: 1,
+        data: usage.value.map(u => u.tokens),
+        smooth: true,
+        symbol: 'circle',
+        symbolSize: 5,
+        lineStyle: { color: '#6b9ac4', width: 2.5 },
+        itemStyle: { color: '#6b9ac4' },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: 'rgba(107,154,196,0.12)' },
+            { offset: 1, color: 'rgba(107,154,196,0.01)' }
+          ])
+        }
       }
-    }]
+    ]
   })
+  // 容器可能刚从 v-show 隐藏变为可见，补一次 resize
+  requestAnimationFrame(() => chart?.resize())
 }
 
-watch(chartMode, () => renderChart())
+watch(chartRange, () => { void reloadUsage() })
+
+// 只刷新趋势数据：不切换 loading，容器保持挂载，图表实例可复用
+async function reloadUsage() {
+  try {
+    const { from, to } = getDateRange()
+    usage.value = await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
+    await nextTick()
+    renderChart()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '趋势数据加载失败')
+  }
+}
+
+// 首屏 loading 期间模板渲染的是骨架屏，图表容器还不存在；
+// 等 loading 结束、容器挂载后再初始化图表。
+watch(loading, async (visible) => {
+  if (!visible) {
+    await nextTick()
+    renderChart()
+  }
+})
+
+function handleExport(cmd: string) {
+  const date = new Date().toISOString().slice(0, 10)
+  if (cmd === 'csv') {
+    exportCsv(`usage-${date}.csv`,
+      ['日期', '花费(¥)', 'Token'],
+      usage.value.map(u => [u.date, u.cost, u.tokens])
+    )
+    ElMessage.success('已导出用量 CSV')
+  } else if (cmd === 'json') {
+    exportJson(`usage-${date}.json`, usage.value)
+    ElMessage.success('已导出用量 JSON')
+  }
+}
 
 function handleResize() {
   chart?.resize()
@@ -210,10 +327,18 @@ onMounted(() => {
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 })
 
+onActivated(() => {
+  // keep-alive 缓存激活后重新渲染图表
+  if (usage.value.length > 0) {
+    nextTick(() => renderChart())
+  }
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
   themeObserver?.disconnect()
   chart?.dispose()
+  chart = null
 })
 </script>
 
@@ -229,7 +354,13 @@ onBeforeUnmount(() => {
 .chart-card { padding: 20px; }
 .chart-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .chart-title { margin: 0; font-size: 15px; font-weight: 600; }
+.chart-controls { display: flex; gap: 8px; }
 .chart-body { height: 280px; }
+.chart-empty {
+  height: 280px; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; gap: 8px;
+  color: var(--c-text-2); font-size: 13px;
+}
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {
