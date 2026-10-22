@@ -60,6 +60,7 @@
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
+            <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
           </el-form-item>
         </el-form>
       </div>
@@ -75,11 +76,14 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'SettingsView' })
-import { ref, onMounted } from 'vue'
+import { ref, watch, onMounted } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import type { Settings } from '@/api/types'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+
+const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const form = ref<Settings>({
   model: 'deepseek-flash',
@@ -92,12 +96,15 @@ const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
 
+watch(form, () => markDirty(), { deep: true })
+
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
     const cfg = await api<Settings>('/settings')
     form.value = { ...cfg }
+    markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -109,6 +116,7 @@ async function save() {
   saving.value = true
   try {
     await api('/settings', { method: 'PUT', body: form.value })
+    markClean()
     ElMessage.success('设置已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -127,6 +135,7 @@ onMounted(() => loadData())
 .settings-form { display: flex; flex-direction: column; gap: 4px; }
 .form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
 .form-hint { margin-left: 12px; color: var(--c-text-2); font-size: 12px; }
+.unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {

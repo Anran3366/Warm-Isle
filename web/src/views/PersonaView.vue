@@ -76,6 +76,7 @@
                   <el-radio-button value="split">分屏</el-radio-button>
                 </el-radio-group>
                 <el-button type="primary" size="small" :loading="saving" @click="save">保存</el-button>
+                <span v-if="isDirty" class="unsaved-dot" title="有未保存的修改" />
               </div>
             </div>
             <div class="editor-body" :class="'tab-' + editorTab">
@@ -135,6 +136,9 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Persona, PromptPreview } from '@/api/types'
 import { copyToClipboard } from '@/utils/format'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+
+const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const personas = ref<Persona[]>([])
 const selected = ref<Persona | null>(null)
@@ -176,6 +180,7 @@ function selectPersona(p: Persona) {
   selectedId.value = p.id
   editName.value = p.name
   editContent.value = p.content
+  markClean()
 }
 
 function renderMarkdown(md: string): string {
@@ -268,6 +273,8 @@ watch(preview, () => {
   nextTick(() => renderPieChart())
 })
 
+watch([editName, editContent], () => markDirty())
+
 async function save() {
   if (!selected.value) return
   saving.value = true
@@ -280,6 +287,7 @@ async function save() {
     selected.value.content = editContent.value
     const idx = personas.value.findIndex(p => p.id === selected.value!.id)
     if (idx >= 0) personas.value[idx] = { ...selected.value }
+    markClean()
     ElMessage.success('已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -383,6 +391,10 @@ onBeforeUnmount(() => {
 .editor-head { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
 .name-input { max-width: 200px; }
 .editor-tabs { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.unsaved-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--c-warn); flex-shrink: 0;
+}
 .editor-body { display: grid; gap: 12px; flex: 1; }
 .editor-body.tab-edit { grid-template-columns: 1fr; }
 .editor-body.tab-preview { grid-template-columns: 1fr; }

@@ -59,6 +59,7 @@
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
             <el-button :loading="testing" @click="testPush">测试发送</el-button>
+            <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
           </el-form-item>
         </el-form>
       </div>
@@ -110,7 +111,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'PushView' })
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { ChatDotRound, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
@@ -118,6 +119,9 @@ import type { PushConfig, PushRecord, Page } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyPush from '@/assets/illustrations/empty-push.svg'
 import { formatRelativeTime } from '@/utils/format'
+import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+
+const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const form = ref<PushConfig>({
   enabled: true,
@@ -134,6 +138,8 @@ const saving = ref(false)
 const testing = ref(false)
 const error = ref('')
 const density = ref<'standard' | 'compact'>('standard')
+
+watch(form, () => markDirty(), { deep: true })
 
 const morningRange = computed({
   get: () => [form.value.morning.start, form.value.morning.end],
@@ -162,6 +168,7 @@ async function loadData() {
     ])
     form.value = { ...cfg }
     history.value = page.items
+    markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -173,6 +180,7 @@ async function save() {
   saving.value = true
   try {
     await api('/push/config', { method: 'PUT', body: form.value })
+    markClean()
     ElMessage.success('配置已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -208,6 +216,7 @@ onMounted(() => loadData())
 .density-compact :deep(.el-table__cell) { padding: 4px 0; }
 .push-form { display: flex; flex-direction: column; gap: 4px; }
 .form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
+.unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .muted { color: var(--c-text-2); font-size: 12px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px; color: var(--c-text-2); font-size: 13px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
