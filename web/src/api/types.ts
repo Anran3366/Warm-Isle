@@ -76,6 +76,28 @@ export interface Settings {
   vision: VisionConfig
 }
 
+/** 话题屏蔽：命中后机器人的处理方式 */
+export type TopicAction = 'deflect' | 'refuse' | 'silent'
+
+/** 预设话题（色情、政治等），关键词可由用户增删 */
+export interface TopicPreset {
+  id: string
+  label: string
+  desc: string
+  keywords: string[]
+  enabled: boolean
+}
+
+export interface TopicBlockConfig {
+  enabled: boolean
+  presets: TopicPreset[]
+  /** 用户自定义的不聊话题（按「消息包含该词」匹配） */
+  customTopics: string[]
+  action: TopicAction
+  /** 命中后的参考话术，支持 {topic} 占位符 */
+  replyTemplate: string
+}
+
 export interface LogLine { ts: string; level: 'info' | 'warn' | 'error'; msg: string }
 
 export interface PromptPreview {

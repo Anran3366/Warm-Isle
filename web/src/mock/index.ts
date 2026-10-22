@@ -4,8 +4,9 @@
  */
 import type {
   ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
-  PushConfig, PushRecord, Settings, StatusResp, Summary, UsagePoint, VoiceConfig
+  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint, VoiceConfig
 } from '@/api/types'
+import { cloneTopicBlock, defaultTopicBlock } from './topicBlock'
 
 const today = new Date()
 const day = (offset: number) => {
@@ -93,6 +94,8 @@ const settings: Settings = {
   vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
 }
 
+let topicBlock: TopicBlockConfig = defaultTopicBlock()
+
 const logs: LogLine[] = [
   { ts: `${day(0)}T12:00:05+08:00`, level: 'info', msg: '记忆抽取完成：新增 3 条事实' },
   { ts: `${day(0)}T09:12:00+08:00`, level: 'info', msg: '主动消息已发送（followup）' },
@@ -116,7 +119,7 @@ function pageOf<T>(items: T[], path: string): Page<T> {
   return { items: items.slice(start, start + s), total: items.length }
 }
 
-export function mockFor<T>(path: string, method: string, _body?: unknown): T {
+export function mockFor<T>(path: string, method: string, body?: unknown): T {
   const p = path.split('?')[0]
   const w = (v: unknown) => v as T
 
@@ -149,6 +152,10 @@ export function mockFor<T>(path: string, method: string, _body?: unknown): T {
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
   if (p === '/settings') return w(settings)
+  if (p === '/topic-block') {
+    if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
+    return w(cloneTopicBlock(topicBlock))
+  }
   if (p === '/logs') return w(logs)
   return w({})
 }

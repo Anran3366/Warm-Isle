@@ -3,8 +3,9 @@
  */
 import type {
   ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
-  PushConfig, PushRecord, Settings, StatusResp, Summary, UsagePoint, VoiceConfig
+  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint, VoiceConfig
 } from '@/api/types'
+import { cloneTopicBlock, defaultTopicBlock } from './topicBlock'
 
 const today = new Date()
 const day = (offset: number) => {
@@ -87,6 +88,14 @@ const settings: Settings = {
 
 const logs: LogLine[] = []
 
+// 极端场景：屏蔽关闭、自定义话题很多，用来压一压标签换行
+const extremeTopicBlock: TopicBlockConfig = {
+  ...defaultTopicBlock(),
+  enabled: false,
+  customTopics: Array.from({ length: 12 }, (_, i) => `不想聊的话题${i + 1}`)
+}
+let topicBlock: TopicBlockConfig = extremeTopicBlock
+
 const promptPreview: PromptPreview = {
   persona: longText.slice(0, 500),
   facts: longText.slice(0, 300),
@@ -104,7 +113,7 @@ function pageOf<T>(items: T[], path: string): Page<T> {
   return { items: items.slice(start, start + s), total: items.length }
 }
 
-export function mockForExtreme<T>(path: string, method: string, _body?: unknown): T {
+export function mockForExtreme<T>(path: string, method: string, body?: unknown): T {
   const p = path.split('?')[0]
   const w = (v: unknown) => v as T
 
@@ -129,6 +138,10 @@ export function mockForExtreme<T>(path: string, method: string, _body?: unknown)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
   if (p === '/settings') return w(settings)
+  if (p === '/topic-block') {
+    if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
+    return w(cloneTopicBlock(topicBlock))
+  }
   if (p === '/logs') return w(logs)
   return w({})
 }
