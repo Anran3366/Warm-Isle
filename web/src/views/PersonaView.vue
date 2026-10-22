@@ -43,6 +43,7 @@
             </el-button>
           </div>
           <div v-if="preview" class="token-breakdown">
+            <div ref="pieRef" class="token-pie" />
             <div v-for="seg in tokenSegments" :key="seg.label" class="token-row">
               <span class="token-label">
                 {{ seg.label }}
@@ -122,8 +123,14 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'PersonaView' })
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import * as echarts from 'echarts/core'
+import { PieChart } from 'echarts/charts'
+import { TooltipComponent, LegendComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
 import { Plus, User, Refresh, EditPen, WarningFilled, CopyDocument } from '@element-plus/icons-vue'
+
+echarts.use([PieChart, TooltipComponent, LegendComponent, CanvasRenderer])
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Persona, PromptPreview } from '@/api/types'
@@ -142,6 +149,9 @@ const error = ref('')
 const showNewDialog = ref(false)
 const newName = ref('')
 const preview = ref<PromptPreview | null>(null)
+const pieRef = ref<HTMLElement | null>(null)
+let pieChart: echarts.ECharts | null = null
+let themeObserver: MutationObserver | null = null
 
 const selectedPersona = computed(() => personas.value.find(p => p.id === selectedId.value))
 
@@ -216,8 +226,47 @@ async function loadData() {
 async function loadPreview() {
   try {
     preview.value = await api<PromptPreview>('/prompt/preview')
+    await nextTick()
+    renderPieChart()
   } catch { /* ignore */ }
 }
+
+function renderPieChart() {
+  if (!pieRef.value || !preview.value) return
+  if (!pieChart) {
+    pieChart = echarts.init(pieRef.value)
+  }
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
+  const data = tokenSegments.value.map(s => ({
+    name: s.label, value: s.text.length, itemStyle: { color: s.color }
+  }))
+  pieChart.setOption({
+    animationDuration: 600,
+    tooltip: {
+      trigger: 'item',
+      backgroundColor: isDark ? 'rgba(37,34,32,0.96)' : 'rgba(255,255,255,0.96)',
+      borderColor: isDark ? '#3a3530' : '#e8e1d9',
+      textStyle: { color: isDark ? '#e8e1d9' : '#2f2a25', fontSize: 12 },
+      formatter(p: any) {
+        return `${p.name}：<b>${p.percent.toFixed(0)}%</b>`
+      }
+    },
+    series: [{
+      type: 'pie',
+      radius: ['45%', '72%'],
+      center: ['50%', '50%'],
+      data,
+      label: { show: false },
+      emphasis: {
+        scaleSize: 4
+      }
+    }]
+  })
+}
+
+watch(preview, () => {
+  nextTick(() => renderPieChart())
+})
 
 async function save() {
   if (!selected.value) return
@@ -294,6 +343,19 @@ async function doCopy(text: string) {
 onMounted(() => {
   loadData()
   loadPreview()
+  window.addEventListener('resize', handleResize)
+  themeObserver = new MutationObserver(() => renderPieChart())
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
+})
+
+function handleResize() {
+  pieChart?.resize()
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleResize)
+  themeObserver?.disconnect()
+  pieChart?.dispose()
 })
 </script>
 
@@ -343,6 +405,7 @@ onMounted(() => {
 .md-preview :deep(li) { margin: 2px 0; }
 .md-preview :deep(.md-empty) { color: var(--c-text-2); font-style: italic; }
 .token-breakdown { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
+.token-pie { width: 100%; height: 160px; }
 .token-row { display: flex; align-items: center; gap: 8px; }
 .token-label { font-size: 12px; color: var(--c-text-2); width: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
 .token-label .copy-btn { padding: 2px; opacity: 0.4; transition: opacity 0.15s; min-height: 0; }
