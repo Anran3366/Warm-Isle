@@ -31,10 +31,16 @@
       </div>
 
       <div class="card">
-        <el-tabs v-model="activeCategory" class="fact-tabs">
-          <el-tab-pane label="全部" name="all" />
-          <el-tab-pane v-for="c in categories" :key="c" :label="categoryLabel(c)" :name="c" />
-        </el-tabs>
+        <div class="table-toolbar">
+          <el-tabs v-model="activeCategory" class="fact-tabs">
+            <el-tab-pane label="全部" name="all" />
+            <el-tab-pane v-for="c in categories" :key="c" :label="categoryLabel(c)" :name="c" />
+          </el-tabs>
+          <el-button-group size="small" class="density-toggle">
+            <el-button :type="density === 'standard' ? 'primary' : 'default'" @click="density = 'standard'">标准</el-button>
+            <el-button :type="density === 'compact' ? 'primary' : 'default'" @click="density = 'compact'">紧凑</el-button>
+          </el-button-group>
+        </div>
 
         <EmptyState
           v-if="filteredFacts.length === 0"
@@ -44,7 +50,7 @@
         />
 
         <!-- Table view -->
-        <el-table v-else-if="viewMode === 'table'" :data="filteredFacts" stripe class="fact-table" @selection-change="onSelectionChange">
+        <el-table v-else-if="viewMode === 'table'" :data="filteredFacts" stripe class="fact-table" :class="'density-' + density" max-height="520" @selection-change="onSelectionChange">
           <el-table-column type="selection" width="42" />
           <el-table-column label="类别" width="90">
             <template #default="{ row }">
@@ -53,7 +59,7 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column prop="key" label="键" width="120" />
+          <el-table-column prop="key" label="键" width="120" sortable />
           <el-table-column prop="value" label="值" min-width="200">
             <template #default="{ row }">
               <div class="value-cell">
@@ -66,19 +72,19 @@
               </div>
             </template>
           </el-table-column>
-          <el-table-column label="置信度" width="90" align="center">
+          <el-table-column label="置信度" width="90" align="center" sortable sort-by="confidence">
             <template #default="{ row }">
               <span class="num">{{ ((row as Fact).confidence * 100).toFixed(0) }}%</span>
             </template>
           </el-table-column>
-          <el-table-column label="状态" width="90" align="center">
+          <el-table-column label="状态" width="90" align="center" sortable sort-by="status">
             <template #default="{ row }">
               <el-tag size="small" :type="statusTagType((row as Fact).status)" effect="plain" round>
                 {{ statusLabel((row as Fact).status) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column label="最后确认" width="120">
+          <el-table-column label="最后确认" width="120" sortable sort-by="lastConfirmed">
             <template #default="{ row }">
               <span class="muted">{{ (row as Fact).lastConfirmed ? formatRelativeTime((row as Fact).lastConfirmed!) : '—' }}</span>
             </template>
@@ -201,6 +207,7 @@ const summaries = ref<Summary[]>([])
 const search = ref('')
 const activeCategory = ref<string>('all')
 const viewMode = ref<'table' | 'timeline'>('table')
+const density = ref<'standard' | 'compact'>('standard')
 const selectedIds = ref<Set<string>>(new Set())
 const loading = ref(true)
 const error = ref('')
@@ -366,8 +373,13 @@ onMounted(() => loadData())
 .section-title { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .muted { color: var(--c-text-2); font-size: 12px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; color: var(--c-text-2); font-size: 13px; }
-.fact-tabs :deep(.el-tabs__header) { margin-bottom: 12px; }
+.fact-tabs :deep(.el-tabs__header) { margin-bottom: 0; flex: 1; }
+.table-toolbar { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 12px; gap: 12px; }
+.density-toggle { flex-shrink: 0; margin-top: 4px; }
 .fact-table { width: 100%; }
+.fact-table.density-standard :deep(.el-table__row) { height: 48px; }
+.fact-table.density-compact :deep(.el-table__row) { height: 34px; }
+.fact-table.density-compact :deep(.el-table__cell) { padding: 4px 0; }
 .pending-list { display: flex; flex-direction: column; gap: 10px; }
 .pending-item {
   display: flex; align-items: center; justify-content: space-between;

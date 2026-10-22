@@ -64,26 +64,32 @@
       </div>
 
       <div class="card">
-        <h3 class="section-title">发送历史</h3>
+        <div class="table-toolbar">
+          <h3 class="section-title">发送历史</h3>
+          <el-button-group size="small" class="density-toggle">
+            <el-button :type="density === 'standard' ? 'primary' : 'default'" @click="density = 'standard'">标准</el-button>
+            <el-button :type="density === 'compact' ? 'primary' : 'default'" @click="density = 'compact'">紧凑</el-button>
+          </el-button-group>
+        </div>
         <EmptyState
           v-if="history.length === 0"
           title="还没有主动消息记录"
           desc="配置好推送规则后，机器人会主动找你聊天"
           :illustration="emptyPush"
         />
-        <el-table v-else :data="history" stripe>
-          <el-table-column label="类型" width="90">
+        <el-table v-else :data="history" stripe :class="'density-' + density" max-height="400">
+          <el-table-column label="类型" width="90" sortable sort-by="type">
             <template #default="{ row }">
               <el-tag size="small" effect="plain" :type="pushTypeTag(row.type)">{{ pushTypeLabel(row.type) }}</el-tag>
             </template>
           </el-table-column>
           <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
-          <el-table-column label="发送时间" width="160">
+          <el-table-column label="发送时间" width="160" sortable sort-by="sentAt">
             <template #default="{ row }">
               <span class="muted num">{{ formatRelativeTime(row.sentAt) }}</span>
             </template>
           </el-table-column>
-          <el-table-column label="已回复" width="80" align="center">
+          <el-table-column label="已回复" width="80" align="center" sortable sort-by="replied">
             <template #default="{ row }">
               <el-tag :type="row.replied ? 'success' : 'info'" size="small" effect="plain" round>
                 {{ row.replied ? '是' : '否' }}
@@ -127,6 +133,7 @@ const loading = ref(true)
 const saving = ref(false)
 const testing = ref(false)
 const error = ref('')
+const density = ref<'standard' | 'compact'>('standard')
 
 const morningRange = computed({
   get: () => [form.value.morning.start, form.value.morning.end],
@@ -194,6 +201,11 @@ onMounted(() => loadData())
 .config-card { max-width: 640px; }
 .config-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
 .section-title { margin: 0; font-size: 15px; font-weight: 600; }
+.table-toolbar { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.density-toggle { flex-shrink: 0; }
+.density-standard :deep(.el-table__row) { height: 48px; }
+.density-compact :deep(.el-table__row) { height: 34px; }
+.density-compact :deep(.el-table__cell) { padding: 4px 0; }
 .push-form { display: flex; flex-direction: column; gap: 4px; }
 .form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
 .muted { color: var(--c-text-2); font-size: 12px; }
