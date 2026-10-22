@@ -1,5 +1,7 @@
 package com.qqbot.memory;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.sql.Connection;
@@ -20,6 +22,8 @@ public class FactStore {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     /** 每个用户的事实卡上限，超出后淘汰置信度最低的 */
     private static final int MAX_PER_USER = 200;
+
+    private static final Logger log = LoggerFactory.getLogger(FactStore.class);
 
     private final Db db;
 
@@ -79,6 +83,19 @@ public class FactStore {
 
         Fact existing = find(qqId, category, key);
         if (existing != null) {
+            // 已有的高置信活跃事实，不被低置信度结果覆盖（只刷新确认时间）
+            boolean keep = "active".equals(existing.status()) && confidence + 0.15 < existing.confidence();
+            if (keep) {
+                try (Connection c = db.open();
+                     PreparedStatement ps = c.prepareStatement("UPDATE facts SET last_confirmed=? WHERE id=?")) {
+                    ps.setString(1, now);
+                    ps.setLong(2, existing.id());
+                    ps.executeUpdate();
+                } catch (Exception e) {
+                    log.warn("刷新事实时间失败: {}", e.getMessage());
+                }
+                return false;
+            }
             String sql = "UPDATE facts SET value=?, confidence=?, status=?, last_confirmed=? WHERE id=?";
             try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, value);

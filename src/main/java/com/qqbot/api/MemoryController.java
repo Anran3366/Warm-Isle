@@ -3,6 +3,7 @@ package com.qqbot.api;
 import com.qqbot.memory.Fact;
 import com.qqbot.memory.FactStore;
 import com.qqbot.memory.MemoryExtractor;
+import com.qqbot.memory.SummaryStore;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,10 +24,12 @@ import java.util.Map;
 public class MemoryController {
 
     private final FactStore facts;
+    private final SummaryStore summaries;
     private final MemoryExtractor extractor;
 
-    public MemoryController(FactStore facts, MemoryExtractor extractor) {
+    public MemoryController(FactStore facts, SummaryStore summaries, MemoryExtractor extractor) {
         this.facts = facts;
+        this.summaries = summaries;
         this.extractor = extractor;
     }
 
@@ -46,12 +49,28 @@ public class MemoryController {
     }
 
     @PostMapping("/memory/extract")
-    public Map<String, Object> extract(@RequestParam long qqId) {
-        int written = extractor.extract(qqId, LocalDateTime.now());
+    public Map<String, Object> extract(@RequestParam long qqId,
+                                       @RequestParam(defaultValue = "false") boolean full) {
+        int written = extractor.extract(qqId, LocalDateTime.now(), full);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("qqId", qqId);
         body.put("written", written);
         body.put("active", facts.countActive(qqId));
+        return body;
+    }
+
+    @GetMapping("/summaries")
+    public Map<String, Object> summaries(@RequestParam long qqId,
+                                         @RequestParam(defaultValue = "7") int limit) {
+        var list = summaries.recent(qqId, limit);
+        var items = new java.util.ArrayList<Map<String, String>>();
+        for (String[] row : list) {
+            items.add(Map.of("date", row[0], "text", row[1]));
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("qqId", qqId);
+        body.put("count", items.size());
+        body.put("summaries", items);
         return body;
     }
 }
