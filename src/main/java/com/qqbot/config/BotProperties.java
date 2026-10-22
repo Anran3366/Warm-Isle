@@ -18,6 +18,7 @@ public class BotProperties {
     private final Db db = new Db();
     private final Image image = new Image();
     private final Admin admin = new Admin();
+    private final Voice voice = new Voice();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -46,6 +47,34 @@ public class BotProperties {
         return admin;
     }
 
+    public Voice getVoice() {
+        return voice;
+    }
+
+    /** 聊天中发语音的策略 */
+    public static class Voice {
+        /** 夜间触发概率（0~1），0 表示从不主动发 */
+        private double chatProbability = 0.2;
+        /** 从几点开始算夜间 */
+        private int nightFromHour = 21;
+
+        public double getChatProbability() {
+            return chatProbability;
+        }
+
+        public void setChatProbability(double chatProbability) {
+            this.chatProbability = chatProbability;
+        }
+
+        public int getNightFromHour() {
+            return nightFromHour;
+        }
+
+        public void setNightFromHour(int nightFromHour) {
+            this.nightFromHour = nightFromHour;
+        }
+    }
+
     /** 管理后台认证配置 */
     public static class Admin {
         /** 后台登录密码，来自 .env 的 ADMIN_PASSWORD；为空则不做鉴权（仅本机调试） */
@@ -53,7 +82,8 @@ public class BotProperties {
         /** 会话有效期（天） */
         private int sessionTtlDays = 7;
         /** 每日预算（元），超过后只提示不阻断 */
-        private double dailyBudget = 1.0;
+        /** 每日预算（元），0 表示不限制 */
+        private double dailyBudget = 0;
 
         public String getPassword() {
             return password;

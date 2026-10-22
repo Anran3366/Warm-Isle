@@ -36,6 +36,12 @@ public class SettingsService {
                     props.getLlm().getTemperature()));
             props.getLlm().setMaxTokens(parseInt(store.get(PREFIX + "maxTokens", null),
                     props.getLlm().getMaxTokens()));
+            props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
+                    props.getVoice().getChatProbability()));
+            props.getVoice().setNightFromHour(parseInt(store.get("voice.nightFromHour", null),
+                    props.getVoice().getNightFromHour()));
+            props.getAdmin().setDailyBudget(parseDouble(store.get(PREFIX + "dailyBudget", null),
+                    props.getAdmin().getDailyBudget()));
             props.getLlm().setHistoryRounds(parseInt(store.get(PREFIX + "contextRounds", null),
                     props.getLlm().getHistoryRounds()));
             log.info("运行时设置已加载");

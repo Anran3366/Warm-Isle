@@ -32,14 +32,20 @@ public class VoiceController {
     private final UserResolver users;
     private final MessageStore messages;
     private final VoiceCloneService clone;
+    private final com.qqbot.config.BotProperties props;
+    private final com.qqbot.memory.SettingStore settingsRef;
 
     public VoiceController(VoiceService voice, OneBotClient oneBot, UserResolver users,
-                           MessageStore messages, VoiceCloneService clone) {
+                           MessageStore messages, VoiceCloneService clone,
+                           com.qqbot.config.BotProperties props,
+                           com.qqbot.memory.SettingStore settingsRef) {
         this.voice = voice;
         this.oneBot = oneBot;
         this.users = users;
         this.messages = messages;
         this.clone = clone;
+        this.props = props;
+        this.settingsRef = settingsRef;
     }
 
     @GetMapping("/config")
@@ -53,6 +59,8 @@ public class VoiceController {
         body.put("model", voice.model());
         body.put("format", "wav");
         body.put("voices", VOICES);
+        body.put("chatProbability", props.getVoice().getChatProbability());
+        body.put("nightFromHour", props.getVoice().getNightFromHour());
         Map<String, Object> cloneInfo = new LinkedHashMap<>();
         cloneInfo.put("enabled", clone.enabled());
         cloneInfo.put("hasRef", clone.hasRef());
@@ -66,6 +74,15 @@ public class VoiceController {
         voice.update(body);
         if (body.get("cloneEnabled") instanceof Boolean b) {
             clone.setEnabled(b);
+        }
+        if (body.get("chatProbability") instanceof Number n) {
+            double p = Math.max(0, Math.min(1, n.doubleValue()));
+            props.getVoice().setChatProbability(p);
+            settingsRef.set("voice.chatProbability", String.valueOf(p));
+        }
+        if (body.get("nightFromHour") instanceof Number n) {
+            props.getVoice().setNightFromHour(n.intValue());
+            settingsRef.set("voice.nightFromHour", String.valueOf(n.intValue()));
         }
         return config();
     }

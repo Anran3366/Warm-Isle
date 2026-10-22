@@ -1,6 +1,7 @@
 package com.qqbot.voice;
 
 import com.qqbot.bot.OneBotClient;
+import com.qqbot.config.BotProperties;
 import com.qqbot.memory.MessageStore;
 import com.qqbot.memory.SettingStore;
 import org.slf4j.Logger;
@@ -14,7 +15,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 聊天里偶尔用语音回：你明确要语音时一定发；晚上有小概率；其余发文字。
+ * 聊天里偶尔用语音回：你明确要语音时一定发；夜间按可配置概率发；其余发文字。
  * 频控：两次语音至少 4 小时，每天最多 3 条。
  */
 @Service
@@ -27,11 +28,14 @@ public class ChatVoiceReplier {
     private final VoiceService voice;
     private final SettingStore settings;
     private final MessageStore messages;
+    private final BotProperties props;
 
-    public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages) {
+    public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
+                            BotProperties props) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
+        this.props = props;
     }
 
     /**
@@ -81,13 +85,17 @@ public class ChatVoiceReplier {
         return false;
     }
 
-    /** 晚上 21 点后 20% 概率用语音 */
+    /** 夜间按配置概率用语音（0 表示从不主动用语音） */
     private boolean rollChance() {
         int hour = LocalDateTime.now().getHour();
-        if (hour < 21) {
+        if (hour < props.getVoice().getNightFromHour()) {
             return false;
         }
-        return ThreadLocalRandom.current().nextDouble() < 0.2;
+        double probability = props.getVoice().getChatProbability();
+        if (probability <= 0) {
+            return false;
+        }
+        return ThreadLocalRandom.current().nextDouble() < probability;
     }
 
     private boolean withinLimits() {

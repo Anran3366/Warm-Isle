@@ -102,7 +102,8 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
-const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true })
+const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2 })
+const chatProbability = ref(20)
 const voices = ref<string[]>([])
 const clone = ref({ enabled: false, hasRef: false, name: '' })
 const useClone = ref(false)
@@ -130,8 +131,10 @@ async function loadData() {
       provider: cfg.provider ?? 'mimo',
       voice: cfg.voice ?? '茉莉',
       speed: cfg.speed ?? 1.0,
-      enabled: cfg.enabled ?? true
+      enabled: cfg.enabled ?? true,
+      chatProbability: cfg.chatProbability ?? 0.2
     }
+    chatProbability.value = Math.round((cfg.chatProbability ?? 0.2) * 100)
     voices.value = cfg.voices?.length ? cfg.voices : [form.value.voice]
     clone.value = cfg.clone ?? { enabled: false, hasRef: false, name: '' }
     useClone.value = clone.value.enabled && clone.value.hasRef

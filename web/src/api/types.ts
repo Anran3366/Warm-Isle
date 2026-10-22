@@ -61,6 +61,8 @@ export interface VoiceConfig {
   model?: string
   format?: string
   voices?: string[]
+  chatProbability?: number
+  nightFromHour?: number
   clone?: VoiceCloneInfo
 }
 
