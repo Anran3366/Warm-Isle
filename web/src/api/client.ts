@@ -1,7 +1,14 @@
 import { mockFor } from '@/mock'
+import { mockForExtreme } from '@/mock/extreme'
 
 /** 默认走 Mock；联调时在 .env.local 里设 VITE_USE_MOCK=false */
 const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false'
+
+function getMockScenario(): string {
+  const url = new URL(window.location.href)
+  if (url.searchParams.get('mock') === 'extreme') return 'extreme'
+  return localStorage.getItem('mock-scenario') ?? 'normal'
+}
 
 export class ApiError extends Error {
   code: string
@@ -25,6 +32,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (USE_MOCK) {
     // 模拟网络延迟，让加载态能看出来
     await new Promise((r) => setTimeout(r, 60 + Math.random() * 60))
+    const scenario = getMockScenario()
+    if (scenario === 'extreme') {
+      return mockForExtreme<T>(path, method, body)
+    }
     return mockFor<T>(path, method, body)
   }
 
