@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_SETTINGS, normalizeEmoji, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
+import { DEFAULT_SETTINGS, normalizeEmoji, normalizeLog, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
 
 describe('normalizeStatus', () => {
   it('keeps the contract shape unchanged', () => {
@@ -90,6 +90,27 @@ describe('normalizeEmoji', () => {
     expect(emoji.emoTags).toEqual(['a'])
     expect(emoji.source).toBe('auto')
     expect(emoji.url).toBe('/api/emoji/4/file')
+  })
+})
+
+describe('normalizeLog', () => {
+  it('lowercases levels and keeps logger', () => {
+    expect(normalizeLog({
+      ts: '22:06:36.123',
+      level: 'WARN',
+      logger: 'c.q.bot.OneBotClient',
+      msg: '重连中'
+    })).toEqual({
+      ts: '22:06:36.123',
+      level: 'warn',
+      logger: 'c.q.bot.OneBotClient',
+      msg: '重连中'
+    })
+  })
+
+  it('maps DEBUG and unknown levels to supported values', () => {
+    expect(normalizeLog({ level: 'DEBUG' }).level).toBe('debug')
+    expect(normalizeLog({ level: 'TRACE' }).level).toBe('info')
   })
 })
 

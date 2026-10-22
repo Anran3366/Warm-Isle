@@ -99,7 +99,12 @@ export interface TopicBlockConfig {
   replyTemplate: string
 }
 
-export interface LogLine { ts: string; level: 'info' | 'warn' | 'error'; msg: string }
+export interface LogLine {
+  ts: string
+  level: 'info' | 'warn' | 'error' | 'debug'
+  logger?: string
+  msg: string
+}
 
 export interface PromptPreview {
   persona: string

@@ -1,4 +1,4 @@
-import type { ChatMessage, Emoji, Settings, StatusResp } from './types'
+import type { ChatMessage, Emoji, LogLine, Settings, StatusResp } from './types'
 
 /**
  * 后端 /api/status 目前有两种形态：
@@ -94,6 +94,22 @@ export function normalizeEmoji(raw: unknown): Emoji {
 
 export function normalizeEmojis(raw: unknown[]): Emoji[] {
   return raw.map(normalizeEmoji)
+}
+
+/** 后端日志级别是大写，前端统一成小写并保留 logger */
+export function normalizeLog(raw: unknown): LogLine {
+  const value = (raw ?? {}) as Record<string, any>
+  const level = String(value.level ?? '').toLowerCase()
+  return {
+    ts: String(value.ts ?? ''),
+    level: level === 'warn' || level === 'error' || level === 'debug' ? level : 'info',
+    logger: value.logger ? String(value.logger) : undefined,
+    msg: String(value.msg ?? '')
+  }
+}
+
+export function normalizeLogs(raw: unknown[]): LogLine[] {
+  return raw.map(normalizeLog)
 }
 
 /** 后端 messages.createdAt 是 "yyyy-MM-dd HH:mm:ss"，浏览器解析成 ISO 更稳 */
