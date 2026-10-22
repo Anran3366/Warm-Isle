@@ -50,7 +50,7 @@
           <div class="emoji-img-wrap">
             <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]" />
             <div class="emoji-overlay">
-              <el-switch v-model="em.enabled" size="small" @change="toggleEnabled(em)" />
+              <el-switch v-model="em.enabled" size="small" :aria-label="'切换' + em.emoTags.join('') + '的启用状态'" @change="toggleEnabled(em)" />
             </div>
             <div class="source-badge" :class="'source-' + em.source">
               {{ em.source === 'upload' ? '手动' : '自动' }}
