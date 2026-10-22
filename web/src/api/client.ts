@@ -75,6 +75,10 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     init.headers = { 'Content-Type': 'application/json' }
     init.body = JSON.stringify(body)
   }
+  const activeQq = localStorage.getItem('activeQq')
+  if (activeQq) {
+    ;(init.headers as Record<string, string>)['X-QQ-Id'] = activeQq
+  }
 
   let res: Response
   try {
