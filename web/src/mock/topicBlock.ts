@@ -27,7 +27,7 @@ export function defaultTopicBlock(): TopicBlockConfig {
         label: '暴力血腥',
         desc: '打斗、虐待、血腥画面、恐怖袭击',
         enabled: true,
-        keywords: ['杀人', '血腥', '虐待', '分尸', '恐怖袭击', '爆炸', '枪杀', '自杀']
+        keywords: ['杀人', '血腥', '虐待', '分尸', '恐怖袭击', '爆炸', '枪杀']
       },
       {
         id: 'illegal',

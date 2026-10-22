@@ -57,9 +57,13 @@
               <el-tag v-if="!form.enabled" type="info" effect="plain" size="small" round>总开关关闭中</el-tag>
             </div>
 
-            <div class="preset-grid">
+            <div v-if="form.presets.length === 0" class="preset-empty">
+              <el-icon :size="18"><InfoFilled /></el-icon>
+              <span>没有可用的预设话题，可以通过「导入」恢复一份配置。</span>
+            </div>
+            <div v-else class="preset-grid">
               <div
-                v-for="preset in form.presets"
+                v-for="(preset, presetIndex) in form.presets"
                 :key="preset.id"
                 class="preset-card"
                 :class="{ on: preset.enabled && form.enabled, dim: !form.enabled }"
@@ -72,7 +76,13 @@
                 </div>
                 <h4 class="preset-name">{{ preset.label }}</h4>
                 <p class="preset-desc">{{ preset.desc }}</p>
-                <button type="button" class="preset-more" @click="togglePreset(preset.id)">
+                <button
+                  type="button"
+                  class="preset-more"
+                  :aria-expanded="expandedPreset === preset.id"
+                  :aria-controls="'preset-kw-' + presetIndex"
+                  @click="togglePreset(preset.id)"
+                >
                   {{ expandedPreset === preset.id ? '收起关键词' : `${preset.keywords.length} 个关键词` }}
                   <el-icon :size="12">
                     <ArrowUp v-if="expandedPreset === preset.id" />
@@ -80,7 +90,11 @@
                   </el-icon>
                 </button>
 
-                <div v-if="expandedPreset === preset.id" class="keywords">
+                <div
+                  v-if="expandedPreset === preset.id"
+                  :id="'preset-kw-' + presetIndex"
+                  class="keywords"
+                >
                   <el-tag
                     v-for="(keyword, index) in preset.keywords"
                     :key="keyword + index"
@@ -166,6 +180,11 @@
               </button>
             </div>
 
+            <div class="crisis-hint">
+              <el-icon :size="14"><WarningFilled /></el-icon>
+              <span>自伤/自杀等危机话题不建议用「不作回复」；遇到时更需要先关心对方并引导求助。</span>
+            </div>
+
             <div v-if="form.action !== 'silent'" class="reply-box">
               <div class="reply-head">
                 <span class="reply-label">参考话术</span>
@@ -199,7 +218,21 @@
               <span v-if="isDirty" class="unsaved">有未保存的修改</span>
               <span v-else class="saved">配置已同步</span>
             </div>
-            <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
+            <div class="save-actions">
+              <el-button text size="small" :disabled="!isDirty" @click="discardChanges">放弃修改</el-button>
+              <el-button text size="small" @click="exportConfig">导出</el-button>
+              <el-button text size="small" @click="triggerImport">导入</el-button>
+              <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
+            </div>
+            <input
+              ref="importInput"
+              type="file"
+              accept=".json,application/json"
+              class="visually-hidden"
+              tabindex="-1"
+              aria-hidden="true"
+              @change="onImportFile"
+            />
           </div>
         </div>
 
@@ -250,15 +283,22 @@
               <el-button type="primary" :disabled="!testText.trim()" @click="runTest">检测</el-button>
             </div>
 
-            <div v-if="testResult" class="test-result" :class="'tone-' + testTone">
+            <div v-if="testResult" class="test-result" :class="'tone-' + testTone" aria-live="polite">
               <div class="result-head">
                 <el-icon :size="16">
-                  <WarningFilled v-if="testTone === 'blocked'" />
+                  <WarningFilled v-if="testTone === 'blocked' || testTone === 'crisis'" />
                   <CircleCheck v-else-if="testTone === 'safe'" />
                   <InfoFilled v-else />
                 </el-icon>
                 <b>{{ testTitle }}</b>
               </div>
+              <p class="test-quote">
+                <span
+                  v-for="(segment, index) in highlightedTest"
+                  :key="index"
+                  :class="{ hit: segment.hit }"
+                >{{ segment.text }}</span>
+              </p>
               <p class="result-desc">{{ testDesc }}</p>
               <div v-if="testResult.matches.length" class="match-list">
                 <span
@@ -296,9 +336,10 @@ import type { TopicAction, TopicBlockConfig, TopicPreset } from '@/api/types'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { copyToClipboard } from '@/utils/format'
 import {
-  DEFAULT_REPLY_TEMPLATES, TOPIC_ACTIONS, actionLabel,
-  buildTopicBlockPrompt, defaultReplyTemplate, matchTopicBlock, presetIcon,
-  type TopicMatch
+  CRISIS_ADVICE, DEFAULT_REPLY_TEMPLATES, TOPIC_ACTIONS, actionLabel,
+  buildTopicBlockPrompt, cloneTopicBlockConfig, defaultReplyTemplate, detectCrisis,
+  highlightMatches, matchTopicBlock, parseTopicBlockConfig, presetIcon,
+  serializeTopicBlockConfig, type TopicMatch
 } from '@/utils/topicBlock'
 
 interface TestResult {
@@ -326,6 +367,8 @@ const keywordDraft = ref<Record<string, string>>({})
 const customDraft = ref('')
 const testText = ref('')
 const testResult = ref<TestResult | null>(null)
+const initialConfig = ref<TopicBlockConfig | null>(null)
+const importInput = ref<HTMLInputElement | null>(null)
 
 let suppressDirty = false
 
@@ -344,14 +387,21 @@ watch(form, () => {
   testResult.value = null
 }, { deep: true })
 
+const crisisKeyword = computed(() => (testResult.value ? detectCrisis(testResult.value.text) : null))
+const highlightedTest = computed(() => (
+  testResult.value ? highlightMatches(testResult.value.text, testResult.value.matches) : []
+))
+
 const testTone = computed(() => {
   if (!testResult.value) return 'muted'
+  if (crisisKeyword.value) return 'crisis'
   if (!form.value.enabled) return 'muted'
   return testResult.value.matches.length > 0 ? 'blocked' : 'safe'
 })
 
 const testTitle = computed(() => {
   if (!testResult.value) return ''
+  if (crisisKeyword.value) return '安全提醒'
   if (!form.value.enabled) return '屏蔽未启用'
   return testResult.value.matches.length > 0 ? '会被拦截' : '不会拦截'
 })
@@ -359,6 +409,7 @@ const testTitle = computed(() => {
 const testDesc = computed(() => {
   const result = testResult.value
   if (!result) return ''
+  if (crisisKeyword.value) return CRISIS_ADVICE
   const count = result.matches.length
   if (!form.value.enabled) {
     return count > 0
@@ -376,6 +427,7 @@ async function loadData() {
     const config = await api<TopicBlockConfig>('/topic-block')
     suppressDirty = true
     form.value = config
+    initialConfig.value = cloneTopicBlockConfig(config)
     keywordDraft.value = Object.fromEntries(config.presets.map(p => [p.id, '']))
     await nextTick()
     suppressDirty = false
@@ -404,6 +456,7 @@ async function save() {
     const saved = await api<TopicBlockConfig>('/topic-block', { method: 'PUT', body: form.value })
     suppressDirty = true
     form.value = saved
+    initialConfig.value = cloneTopicBlockConfig(saved)
     keywordDraft.value = Object.fromEntries(saved.presets.map(p => [p.id, '']))
     await nextTick()
     suppressDirty = false
@@ -414,6 +467,58 @@ async function save() {
     ElMessage.error(e?.message ?? '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+async function discardChanges() {
+  if (!initialConfig.value) return
+  suppressDirty = true
+  form.value = cloneTopicBlockConfig(initialConfig.value)
+  keywordDraft.value = Object.fromEntries(form.value.presets.map(p => [p.id, '']))
+  expandedPreset.value = ''
+  testResult.value = null
+  await nextTick()
+  suppressDirty = false
+  markClean()
+  ElMessage.success('已恢复为上次保存的配置')
+}
+
+function exportConfig() {
+  const blob = new Blob([serializeTopicBlockConfig(form.value)], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  const stamp = new Date().toISOString().slice(0, 10)
+  link.href = url
+  link.download = `topic-block-${stamp}.json`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  URL.revokeObjectURL(url)
+  ElMessage.success('配置已导出')
+}
+
+function triggerImport() {
+  importInput.value?.click()
+}
+
+async function onImportFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  if (!file) return
+  if (file.size > 512 * 1024) {
+    ElMessage.error('配置文件不能超过 512KB')
+    return
+  }
+  try {
+    const imported = parseTopicBlockConfig(await file.text())
+    form.value = imported
+    keywordDraft.value = Object.fromEntries(imported.presets.map(p => [p.id, '']))
+    expandedPreset.value = ''
+    testResult.value = null
+    ElMessage.success('配置已导入，记得保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '导入失败')
   }
 }
 
@@ -534,6 +639,11 @@ onMounted(() => loadData())
 .section-desc { margin: 0; color: var(--c-text-2); font-size: 12.5px; line-height: 1.6; }
 
 .preset-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.preset-empty {
+  display: flex; align-items: center; gap: 8px;
+  padding: 18px; border: 1px dashed var(--c-border); border-radius: 12px;
+  color: var(--c-text-2); font-size: 13px;
+}
 .preset-card {
   display: flex; flex-direction: column;
   padding: 14px; border: 1px solid var(--c-border);
@@ -593,12 +703,29 @@ onMounted(() => loadData())
   margin-top: 14px; padding: 11px 12px; border-radius: 10px;
   background: var(--c-bg); color: var(--c-text-2); font-size: 12.5px; line-height: 1.6;
 }
+.crisis-hint {
+  display: flex; align-items: flex-start; gap: 8px;
+  margin-top: 14px; padding: 10px 12px; border-radius: 10px;
+  border: 1px dashed var(--c-danger); background: var(--c-bg);
+  color: var(--c-text-2); font-size: 12.5px; line-height: 1.6;
+}
+.crisis-hint :deep(.el-icon) { color: var(--c-danger); flex-shrink: 0; margin-top: 2px; }
 
-.save-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.save-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  position: sticky; bottom: 12px; z-index: 20;
+  box-shadow: 0 8px 24px rgba(47, 42, 37, 0.12);
+}
+.save-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .save-info { display: flex; align-items: center; gap: 7px; font-size: 12.5px; }
 .save-info .unsaved { color: var(--c-warn); }
 .save-info .saved { color: var(--c-text-2); }
 .save-info :deep(.el-icon) { color: currentColor; }
+.visually-hidden {
+  position: absolute !important; width: 1px; height: 1px;
+  padding: 0; margin: -1px; overflow: hidden;
+  clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
 
 .prompt-preview {
   margin: 0; padding: 14px; max-height: 380px; overflow: auto;
@@ -629,10 +756,23 @@ onMounted(() => loadData())
 .test-result.tone-blocked { border-left-color: var(--c-danger); }
 .test-result.tone-safe { border-left-color: var(--c-success); }
 .test-result.tone-muted { border-left-color: var(--c-text-2); }
+.test-result.tone-crisis { border-left-color: var(--c-danger); background: var(--c-surface); }
 .result-head { display: flex; align-items: center; gap: 6px; font-size: 13px; }
 .tone-blocked .result-head { color: var(--c-danger); }
 .tone-safe .result-head { color: var(--c-success); }
 .tone-muted .result-head { color: var(--c-text-2); }
+.tone-crisis .result-head { color: var(--c-danger); }
+.test-quote {
+  margin: 9px 0 0; padding: 8px 10px; border-radius: 8px;
+  background: var(--c-bg); border: 1px solid var(--c-border);
+  color: var(--c-text); font-size: 0; line-height: 1.7;
+  word-break: break-word; white-space: pre-wrap;
+}
+.test-quote span { font-size: 12.5px; }
+.test-quote .hit {
+  padding: 0 1px; border-radius: 3px;
+  background: var(--c-primary-weak); color: var(--c-danger); font-weight: 600;
+}
 .result-desc { margin: 6px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--c-text-2); }
 .match-list { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .match-chip {
@@ -659,8 +799,10 @@ onMounted(() => loadData())
   .action-card { flex-direction: row; align-items: center; flex-wrap: wrap; }
   .action-desc { width: 100%; }
   .aside-col { grid-template-columns: 1fr; }
-  .save-bar { flex-direction: column; align-items: stretch; }
+  .save-bar { flex-direction: column; align-items: stretch; bottom: 8px; }
   .save-bar .el-button { width: 100%; }
+  .save-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; width: 100%; }
+  .save-actions .el-button { margin: 0; }
   .custom-add { flex-direction: column; }
   .custom-add .el-button { width: 100%; }
 }
