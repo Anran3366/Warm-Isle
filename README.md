@@ -16,12 +16,20 @@
 ## 快速开始（Windows）
 
 ```bat
-git clone <仓库地址> D:\qqbot
-cd /d D:\qqbot
-scripts\check-env.bat      :: 环境自检
+:: 1. 克隆（需要 Gitee 账号）
+git clone https://gitee.com/menran/ai_companion.git D:\qqbot
+
+:: 2. 双击运行，自动装环境并生成报告
+D:\qqbot\scripts\setup.bat
+
+:: 3. 之后
+scripts\check-env.bat      :: 复查环境
 scripts\build.bat          :: 构建
 scripts\start.bat          :: 启动
 ```
+
+> `setup.bat` 会自动请求管理员权限，用 winget 安装 Git / JDK 21 / Maven / Node / ffmpeg，
+> 然后克隆代码，并把结果写到桌面 `env-report.txt`。
 
 ## 目录
 
