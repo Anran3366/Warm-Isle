@@ -8,21 +8,13 @@
       <div class="card form-card">
         <h3 class="section-title">语音配置</h3>
         <el-form :model="form" label-width="100px" class="voice-form">
-          <el-form-item label="语音引擎">
-            <el-select v-model="form.provider" style="width: 200px">
-              <el-option label="Mimo" value="mimo" />
-              <el-option label="Edge TTS" value="edge" />
-            </el-select>
-          </el-form-item>
           <el-form-item label="音色">
-            <el-select v-model="form.voice" style="width: 200px">
-              <el-option label="温暖女声" value="female_warm" />
-              <el-option label="甜美女声" value="female_sweet" />
-              <el-option label="沉稳男声" value="male_calm" />
+            <el-select v-model="form.voice" style="width: 220px" filterable>
+              <el-option v-for="v in voices" :key="v" :label="v" :value="v" />
             </el-select>
           </el-form-item>
           <el-form-item label="语速">
-            <el-slider v-model="form.speed" :min="0.5" :max="2.0" :step="0.1" show-stops style="max-width: 320px" />
+            <el-slider v-model="form.speed" :min="0.5" :max="1.5" :step="0.1" show-stops style="max-width: 320px" />
           </el-form-item>
           <el-form-item label="启用语音">
             <el-switch v-model="form.enabled" />
@@ -32,6 +24,41 @@
             <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
           </el-form-item>
         </el-form>
+      </div>
+
+      <div class="card clone-card">
+        <h3 class="section-title">音色克隆</h3>
+        <p class="desc">上传一段你自己的录音（建议 5–20 秒、安静环境、正常语速），之后它会用这个音色说话。</p>
+
+        <div v-if="clone.hasRef" class="clone-current">
+          <el-tag type="success" effect="plain" round>已学习：{{ clone.name }}</el-tag>
+          <el-switch v-model="useClone" active-text="使用克隆音色" @change="toggleClone" />
+          <el-button text type="danger" size="small" @click="removeClone">删除音色</el-button>
+        </div>
+
+        <div class="clone-upload">
+          <el-upload
+            drag
+            :auto-upload="false"
+            :limit="1"
+            accept="audio/*"
+            :on-change="onFileChange"
+            :on-remove="() => (file = null)"
+            :file-list="fileList"
+          >
+            <el-icon class="el-icon--upload"><UploadFilled /></el-icon>
+            <div class="el-upload__text">拖入音频文件，或 <em>点击选择</em></div>
+            <template #tip>
+              <div class="el-upload__tip">支持 wav / mp3 / m4a，≤ 10MB</div>
+            </template>
+          </el-upload>
+          <div class="clone-actions">
+            <el-input v-model="cloneName" placeholder="给这个音色起个名字" style="max-width: 220px" />
+            <el-button type="primary" :loading="cloning" :disabled="!file" @click="uploadClone">
+              学习音色
+            </el-button>
+          </div>
+        </div>
       </div>
 
       <div class="card test-card">
@@ -44,7 +71,7 @@
         </div>
         <div v-if="testUrl" class="test-result">
           <el-tag type="success" effect="plain" round>生成成功</el-tag>
-          <span class="muted">{{ testUrl }}</span>
+          <audio :src="testUrl" controls style="height: 34px" />
         </div>
         <div v-else-if="testError" class="test-placeholder error">
           <span>生成失败：{{ testError }}</span>
@@ -67,15 +94,23 @@
 <script setup lang="ts">
 defineOptions({ name: 'VoiceView' })
 import { ref, watch, onMounted } from 'vue'
-import { Microphone, WarningFilled } from '@element-plus/icons-vue'
-import { ElMessage } from 'element-plus'
+import { Microphone, WarningFilled, UploadFilled } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { VoiceConfig } from '@/api/types'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
-const form = ref({ provider: 'mimo', voice: 'female_warm', speed: 1.0, enabled: true })
+const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true })
+const voices = ref<string[]>([])
+const clone = ref({ enabled: false, hasRef: false, name: '' })
+const useClone = ref(false)
+const cloneName = ref('我的音色')
+const file = ref<File | null>(null)
+const fileList = ref<any[]>([])
+const cloning = ref(false)
+
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
@@ -91,7 +126,16 @@ async function loadData() {
   error.value = ''
   try {
     const cfg = await api<VoiceConfig>('/voice/config')
-    form.value = { ...cfg }
+    form.value = {
+      provider: cfg.provider ?? 'mimo',
+      voice: cfg.voice ?? '茉莉',
+      speed: cfg.speed ?? 1.0,
+      enabled: cfg.enabled ?? true
+    }
+    voices.value = cfg.voices?.length ? cfg.voices : [form.value.voice]
+    clone.value = cfg.clone ?? { enabled: false, hasRef: false, name: '' }
+    useClone.value = clone.value.enabled && clone.value.hasRef
+    cloneName.value = clone.value.name || '我的音色'
     markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
@@ -110,6 +154,57 @@ async function save() {
     ElMessage.error(e?.message ?? '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+function onFileChange(f: any) {
+  file.value = f.raw as File
+  fileList.value = [f]
+}
+
+async function uploadClone() {
+  if (!file.value) return
+  cloning.value = true
+  try {
+    const fd = new FormData()
+    fd.append('file', file.value)
+    fd.append('name', cloneName.value || '我的音色')
+    const res = await api<{ ok: boolean; seconds: number; name: string }>('/voice/clone', {
+      method: 'POST',
+      formData: fd
+    })
+    ElMessage.success(`学习完成，样本 ${res.seconds} 秒`)
+    file.value = null
+    fileList.value = []
+    await loadData()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '学习失败')
+  } finally {
+    cloning.value = false
+  }
+}
+
+async function toggleClone(val: string | number | boolean) {
+  try {
+    await api('/voice/config', { method: 'PUT', body: { cloneEnabled: Boolean(val) } })
+    ElMessage.success(val ? '已切换到克隆音色' : '已切回内置音色')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '切换失败')
+  }
+}
+
+async function removeClone() {
+  try {
+    await ElMessageBox.confirm('删除后需要重新上传样本，确定吗？', '删除音色', { type: 'warning' })
+  } catch {
+    return
+  }
+  try {
+    await api('/voice/clone', { method: 'DELETE' })
+    ElMessage.success('已删除')
+    await loadData()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '删除失败')
   }
 }
 
@@ -138,11 +233,14 @@ onMounted(() => loadData())
 
 <style scoped>
 .voice-page { display: flex; flex-direction: column; gap: 16px; }
-.form-card, .test-card { max-width: 600px; }
+.form-card, .clone-card, .test-card { max-width: 640px; }
 .section-title { margin: 0 0 16px; font-size: 15px; font-weight: 600; }
 .voice-form { display: flex; flex-direction: column; gap: 4px; }
+.desc { margin: -6px 0 14px; color: var(--c-text-2); font-size: 12.5px; line-height: 1.6; }
+.clone-current { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; flex-wrap: wrap; }
+.clone-actions { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .test-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.test-result { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.test-result { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
 .test-placeholder {
   display: flex; align-items: center; justify-content: space-between; gap: 10px;
   margin-top: 12px; padding: 11px 12px; border-radius: 10px;
@@ -150,12 +248,11 @@ onMounted(() => loadData())
   font-size: 12.5px; line-height: 1.6;
 }
 .test-placeholder.error { border-color: var(--c-danger); }
-.muted { color: var(--c-text-2); font-size: 13px; }
 .unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {
-  .form-card, .test-card { max-width: 100%; }
+  .form-card, .clone-card, .test-card { max-width: 100%; }
   .test-row { flex-direction: column; align-items: stretch; }
   .test-row :deep(.el-input), .test-row :deep(.el-button) { width: 100%; }
 }

@@ -2,6 +2,7 @@ package com.qqbot.api;
 
 import com.qqbot.bot.OneBotClient;
 import com.qqbot.memory.MessageStore;
+import com.qqbot.voice.VoiceCloneService;
 import com.qqbot.voice.VoiceService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -30,13 +31,15 @@ public class VoiceController {
     private final OneBotClient oneBot;
     private final UserResolver users;
     private final MessageStore messages;
+    private final VoiceCloneService clone;
 
     public VoiceController(VoiceService voice, OneBotClient oneBot, UserResolver users,
-                           MessageStore messages) {
+                           MessageStore messages, VoiceCloneService clone) {
         this.voice = voice;
         this.oneBot = oneBot;
         this.users = users;
         this.messages = messages;
+        this.clone = clone;
     }
 
     @GetMapping("/config")
@@ -50,12 +53,20 @@ public class VoiceController {
         body.put("model", voice.model());
         body.put("format", "wav");
         body.put("voices", VOICES);
+        Map<String, Object> cloneInfo = new LinkedHashMap<>();
+        cloneInfo.put("enabled", clone.enabled());
+        cloneInfo.put("hasRef", clone.hasRef());
+        cloneInfo.put("name", clone.name());
+        body.put("clone", cloneInfo);
         return body;
     }
 
     @PutMapping("/config")
     public Map<String, Object> update(@RequestBody Map<String, Object> body) {
         voice.update(body);
+        if (body.get("cloneEnabled") instanceof Boolean b) {
+            clone.setEnabled(b);
+        }
         return config();
     }
 
@@ -115,6 +126,33 @@ public class VoiceController {
         } catch (Exception e) {
             return Map.of("code", "TTS_FAILED", "message", String.valueOf(e.getMessage()));
         }
+    }
+
+    /** 上传音色样本，学习音色 */
+    @PostMapping("/clone")
+    public Map<String, Object> uploadClone(@org.springframework.web.bind.annotation.RequestParam("file")
+                                               org.springframework.web.multipart.MultipartFile file,
+                                           @org.springframework.web.bind.annotation.RequestParam(required = false)
+                                               String name) {
+        try {
+            double seconds = clone.save(file, name);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", true);
+            out.put("seconds", seconds);
+            out.put("name", clone.name());
+            out.put("hasRef", clone.hasRef());
+            return out;
+        } catch (IllegalArgumentException e) {
+            return Map.of("code", "INVALID_AUDIO", "message", e.getMessage());
+        } catch (Exception e) {
+            return Map.of("code", "CLONE_FAILED", "message", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @org.springframework.web.bind.annotation.DeleteMapping("/clone")
+    public Map<String, Object> clearClone() {
+        clone.clear();
+        return Map.of("ok", true);
     }
 
     @GetMapping("/audio/{name}")

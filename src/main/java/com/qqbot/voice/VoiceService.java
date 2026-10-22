@@ -34,14 +34,17 @@ public class VoiceService {
     private final SettingStore settings;
     private final ObjectMapper mapper;
     private final Environment env;
+    private final VoiceCloneService clone;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public VoiceService(SettingStore settings, ObjectMapper mapper, Environment env) {
+    public VoiceService(SettingStore settings, ObjectMapper mapper, Environment env,
+                        VoiceCloneService clone) {
         this.settings = settings;
         this.mapper = mapper;
         this.env = env;
+        this.clone = clone;
     }
 
     private String prop(String key, String fallback) {
@@ -104,13 +107,15 @@ public class VoiceService {
         }
 
         ObjectNode body = mapper.createObjectNode();
-        body.put("model", model());
+        String cloneRef = clone.enabled() ? clone.refDataUrl() : null;
+        body.put("model", cloneRef != null ? "mimo-v2.5-tts-voiceclone" : model());
         ArrayNode messages = body.putArray("messages");
         ObjectNode msg = messages.addObject();
         msg.put("role", "assistant");
         msg.put("content", text);
         body.putArray("modalities").add("audio");
-        body.putObject("audio").put("format", "wav").put("voice", voice());
+        ObjectNode audio = body.putObject("audio").put("format", "wav");
+        audio.put("voice", cloneRef != null ? cloneRef : voice());
 
         HttpRequest request = HttpRequest.newBuilder(URI.create(baseUrl() + "/v1/chat/completions"))
                 .timeout(Duration.ofSeconds(90))

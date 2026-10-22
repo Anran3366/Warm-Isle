@@ -46,7 +46,23 @@ export interface Emoji {
   source: 'upload' | 'auto'
 }
 
-export interface VoiceConfig { provider: string; voice: string; speed: number; enabled: boolean }
+export interface VoiceCloneInfo {
+  enabled: boolean
+  hasRef: boolean
+  name: string
+}
+
+export interface VoiceConfig {
+  provider: string
+  voice: string
+  speed: number
+  enabled: boolean
+  configured?: boolean
+  model?: string
+  format?: string
+  voices?: string[]
+  clone?: VoiceCloneInfo
+}
 
 export interface PushWindow {
   enabled: boolean
