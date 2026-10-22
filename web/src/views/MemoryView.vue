@@ -14,6 +14,19 @@
           :prefix-icon="Search"
         />
         <div class="toolbar-right">
+          <el-dropdown trigger="click" @command="handleExport">
+            <el-button size="small">
+              <el-icon><Download /></el-icon>导出<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+            </el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="facts-csv">事实卡 CSV</el-dropdown-item>
+                <el-dropdown-item command="facts-json">事实卡 JSON</el-dropdown-item>
+                <el-dropdown-item divided command="summaries-csv">摘要 CSV</el-dropdown-item>
+                <el-dropdown-item command="summaries-json">摘要 JSON</el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-radio-group v-model="viewMode" size="small">
             <el-radio-button value="table">表格</el-radio-button>
             <el-radio-button value="timeline">时间线</el-radio-button>
@@ -178,13 +191,14 @@
 <script setup lang="ts">
 defineOptions({ name: 'MemoryView' })
 import { ref, computed, onMounted } from 'vue'
-import { Search, MagicStick, Collection, WarningFilled, CopyDocument } from '@element-plus/icons-vue'
+import { Search, MagicStick, Collection, WarningFilled, CopyDocument, Download, ArrowDown } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Fact, FactCategory, FactStatus, Page, Summary } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyMemory from '@/assets/illustrations/empty-memory.svg'
 import { formatRelativeTime, copyToClipboard } from '@/utils/format'
+import { exportCsv, exportJson } from '@/utils/export'
 
 const categories: FactCategory[] = ['profile', 'preference', 'relationship', 'event', 'commitment']
 const categoryLabel = (c: string) => ({
@@ -358,6 +372,29 @@ async function extract() {
 async function doCopy(text: string) {
   const ok = await copyToClipboard(text)
   ElMessage[ok ? 'success' : 'error'](ok ? '已复制' : '复制失败')
+}
+
+function handleExport(cmd: string) {
+  const date = new Date().toISOString().slice(0, 10)
+  if (cmd === 'facts-csv') {
+    exportCsv(`facts-${date}.csv`,
+      ['类别', '键', '值', '置信度', '状态', '首次发现', '最后确认'],
+      facts.value.map(f => [f.category, f.key, f.value, f.confidence, f.status, f.firstSeen, f.lastConfirmed])
+    )
+    ElMessage.success('已导出事实卡 CSV')
+  } else if (cmd === 'facts-json') {
+    exportJson(`facts-${date}.json`, facts.value)
+    ElMessage.success('已导出事实卡 JSON')
+  } else if (cmd === 'summaries-csv') {
+    exportCsv(`summaries-${date}.csv`,
+      ['日期', '摘要'],
+      summaries.value.map(s => [s.date, s.text])
+    )
+    ElMessage.success('已导出摘要 CSV')
+  } else if (cmd === 'summaries-json') {
+    exportJson(`summaries-${date}.json`, summaries.value)
+    ElMessage.success('已导出摘要 JSON')
+  }
 }
 
 onMounted(() => loadData())

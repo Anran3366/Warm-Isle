@@ -47,6 +47,17 @@
         <div class="chart-header">
           <h3 class="chart-title">趋势</h3>
           <div class="chart-controls">
+            <el-dropdown trigger="click" @command="handleExport">
+              <el-button size="small">
+                <el-icon><Download /></el-icon>导出<el-icon class="el-icon--right"><ArrowDown /></el-icon>
+              </el-button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="csv">用量 CSV</el-dropdown-item>
+                  <el-dropdown-item command="json">用量 JSON</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
             <el-radio-group v-model="chartRange" size="small">
               <el-radio-button value="7">7 天</el-radio-button>
               <el-radio-button value="30">30 天</el-radio-button>
@@ -72,14 +83,16 @@
 <script setup lang="ts">
 defineOptions({ name: 'DashboardView' })
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
 import { GridComponent, TooltipComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
-import { WarningFilled, DataLine } from '@element-plus/icons-vue'
+import { WarningFilled, DataLine, Download, ArrowDown } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp, UsagePoint } from '@/api/types'
 import { useCountUp } from '@/utils/format'
+import { exportCsv, exportJson } from '@/utils/export'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
@@ -260,6 +273,20 @@ function renderChart() {
 }
 
 watch(chartRange, () => loadData())
+
+function handleExport(cmd: string) {
+  const date = new Date().toISOString().slice(0, 10)
+  if (cmd === 'csv') {
+    exportCsv(`usage-${date}.csv`,
+      ['日期', '花费(¥)', 'Token'],
+      usage.value.map(u => [u.date, u.cost, u.tokens])
+    )
+    ElMessage.success('已导出用量 CSV')
+  } else if (cmd === 'json') {
+    exportJson(`usage-${date}.json`, usage.value)
+    ElMessage.success('已导出用量 JSON')
+  }
+}
 
 function handleResize() {
   chart?.resize()
