@@ -129,6 +129,25 @@ public class OneBotClient {
         }
     }
 
+    /** 发送私聊语音（NapCat 会自行转码为 silk） */
+    public void sendPrivateRecord(long userId, byte[] audio) {
+        try {
+            ObjectNode root = mapper.createObjectNode();
+            root.put("action", "send_private_msg");
+            ObjectNode params = root.putObject("params");
+            params.put("user_id", userId);
+            ArrayNode message = params.putArray("message");
+            ObjectNode seg = message.addObject();
+            seg.put("type", "record");
+            String b64 = java.util.Base64.getEncoder().encodeToString(audio);
+            seg.putObject("data").put("file", "base64://" + b64);
+            root.put("echo", "rec_" + System.nanoTime());
+            send(root);
+        } catch (Exception e) {
+            log.error("发送语音给 {} 失败", userId, e);
+        }
+    }
+
     private synchronized void send(ObjectNode node) throws Exception {
         WebSocketSession s = session;
         if (s == null || !s.isOpen()) {
