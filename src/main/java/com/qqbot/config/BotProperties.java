@@ -1,0 +1,158 @@
+package com.qqbot.config;
+
+import org.springframework.boot.context.properties.ConfigurationProperties;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * 机器人配置，对应 application.yml 中的 qqbot.* 段。
+ * 敏感值（DeepSeek Key、NapCat Token）来自 .env 或环境变量，不入库。
+ */
+@ConfigurationProperties(prefix = "qqbot")
+public class BotProperties {
+
+    private final Napcat napcat = new Napcat();
+    private final Llm llm = new Llm();
+    private final Persona persona = new Persona();
+
+    /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
+    private List<Long> whitelist = new ArrayList<>();
+
+    public Napcat getNapcat() {
+        return napcat;
+    }
+
+    public Llm getLlm() {
+        return llm;
+    }
+
+    public Persona getPersona() {
+        return persona;
+    }
+
+    public List<Long> getWhitelist() {
+        return whitelist;
+    }
+
+    public void setWhitelist(List<Long> whitelist) {
+        this.whitelist = whitelist;
+    }
+
+    public static class Napcat {
+        /** OneBot 正向 WebSocket 地址 */
+        private String wsUrl = "ws://127.0.0.1:3001";
+        /** NapCat 访问令牌，为空表示不鉴权 */
+        private String accessToken = "";
+        /** 机器人自身 QQ 号，0 表示从事件里自动学习 */
+        private long selfId = 0L;
+
+        public String getWsUrl() {
+            return wsUrl;
+        }
+
+        public void setWsUrl(String wsUrl) {
+            this.wsUrl = wsUrl;
+        }
+
+        public String getAccessToken() {
+            return accessToken;
+        }
+
+        public void setAccessToken(String accessToken) {
+            this.accessToken = accessToken;
+        }
+
+        public long getSelfId() {
+            return selfId;
+        }
+
+        public void setSelfId(long selfId) {
+            this.selfId = selfId;
+        }
+    }
+
+    public static class Llm {
+        private String baseUrl = "https://api.deepseek.com";
+        private String apiKey = "";
+        private String model = "deepseek-chat";
+        private double temperature = 1.2;
+        private int maxTokens = 400;
+        private int historyRounds = 10;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getApiKey() {
+            return apiKey;
+        }
+
+        public void setApiKey(String apiKey) {
+            this.apiKey = apiKey;
+        }
+
+        public String getModel() {
+            return model;
+        }
+
+        public void setModel(String model) {
+            this.model = model;
+        }
+
+        public double getTemperature() {
+            return temperature;
+        }
+
+        public void setTemperature(double temperature) {
+            this.temperature = temperature;
+        }
+
+        public int getMaxTokens() {
+            return maxTokens;
+        }
+
+        public void setMaxTokens(int maxTokens) {
+            this.maxTokens = maxTokens;
+        }
+
+        public int getHistoryRounds() {
+            return historyRounds;
+        }
+
+        public void setHistoryRounds(int historyRounds) {
+            this.historyRounds = historyRounds;
+        }
+    }
+
+    public static class Persona {
+        private String name = "小满";
+        private String prompt = """
+                你是「小满」，一个 22 岁的女生，正在和认识很久的朋友聊天。
+                说话自然、口语化，像微信聊天一样短句，不写小作文，不用「首先/其次/总之」这类书面语。
+                语气温和略带俏皮，会关心对方，但不说教、不灌鸡汤、不追问隐私。
+                每次回复控制在 1-3 句；对方情绪低落时先说感受，再聊别的。
+                不使用颜文字堆砌，不主动提自己是 AI 或机器人。
+                """;
+
+        public String getName() {
+            return name;
+        }
+
+        public void setName(String name) {
+            this.name = name;
+        }
+
+        public String getPrompt() {
+            return prompt;
+        }
+
+        public void setPrompt(String prompt) {
+            this.prompt = prompt;
+        }
+    }
+}

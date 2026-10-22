@@ -1,0 +1,182 @@
+package com.qqbot.bot;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
+import com.fasterxml.jackson.databind.node.ObjectNode;
+import com.qqbot.config.BotProperties;
+import jakarta.annotation.PreDestroy;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.context.event.EventListener;
+import org.springframework.stereotype.Component;
+import org.springframework.boot.context.event.ApplicationReadyEvent;
+import org.springframework.web.socket.CloseStatus;
+import org.springframework.web.socket.TextMessage;
+import org.springframework.web.socket.WebSocketHttpHeaders;
+import org.springframework.web.socket.WebSocketSession;
+import org.springframework.web.socket.client.standard.StandardWebSocketClient;
+import org.springframework.web.socket.handler.TextWebSocketHandler;
+
+import java.net.URI;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.concurrent.*;
+
+/**
+ * OneBot v11 正向 WebSocket 客户端：连接 NapCat、收发事件与动作。
+ * 断线后每 5 秒重连一次。
+ */
+@Component
+public class OneBotClient {
+
+    private static final Logger log = LoggerFactory.getLogger(OneBotClient.class);
+
+    private final BotProperties props;
+    private final MessageDispatcher dispatcher;
+    private final ObjectMapper mapper;
+    private final StandardWebSocketClient client = new StandardWebSocketClient();
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "onebot-reconnect");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private volatile WebSocketSession session;
+    private volatile long selfId;
+    private volatile long connectedAt;
+
+    public OneBotClient(BotProperties props, MessageDispatcher dispatcher, ObjectMapper mapper) {
+        this.props = props;
+        this.dispatcher = dispatcher;
+        this.mapper = mapper;
+        this.selfId = props.getNapcat().getSelfId();
+    }
+
+    @EventListener(ApplicationReadyEvent.class)
+    public void start() {
+        scheduler.scheduleWithFixedDelay(this::ensureConnected, 0, 5, TimeUnit.SECONDS);
+    }
+
+    private void ensureConnected() {
+        WebSocketSession current = session;
+        if (current != null && current.isOpen()) {
+            return;
+        }
+        try {
+            WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
+            String token = props.getNapcat().getAccessToken();
+            if (token != null && !token.isBlank()) {
+                headers.add("Authorization", "Bearer " + token);
+            }
+            String url = props.getNapcat().getWsUrl();
+            WebSocketSession s = client.execute(new Handler(), headers, URI.create(url))
+                    .get(10, TimeUnit.SECONDS);
+            session = s;
+            connectedAt = System.currentTimeMillis();
+            log.info("已连接 NapCat: {}", url);
+            requestLoginInfo();
+        } catch (Exception e) {
+            log.warn("连接 NapCat 失败（5 秒后重试）: {}", e.getMessage());
+        }
+    }
+
+    private void requestLoginInfo() {
+        try {
+            ObjectNode root = mapper.createObjectNode();
+            root.put("action", "get_login_info");
+            root.put("echo", "login_info");
+            send(root);
+        } catch (Exception e) {
+            log.debug("请求 login_info 失败: {}", e.getMessage());
+        }
+    }
+
+    /** 发送私聊文本消息 */
+    public void sendPrivate(long userId, String text) {
+        try {
+            ObjectNode root = mapper.createObjectNode();
+            root.put("action", "send_private_msg");
+            ObjectNode params = root.putObject("params");
+            params.put("user_id", userId);
+            ArrayNode message = params.putArray("message");
+            ObjectNode seg = message.addObject();
+            seg.put("type", "text");
+            seg.putObject("data").put("text", text);
+            root.put("echo", "send_" + System.nanoTime());
+            send(root);
+        } catch (Exception e) {
+            log.error("发送消息给 {} 失败", userId, e);
+        }
+    }
+
+    private synchronized void send(ObjectNode node) throws Exception {
+        WebSocketSession s = session;
+        if (s == null || !s.isOpen()) {
+            throw new IllegalStateException("WebSocket 未连接");
+        }
+        s.sendMessage(new TextMessage(mapper.writeValueAsString(node)));
+    }
+
+    public boolean isConnected() {
+        WebSocketSession s = session;
+        return s != null && s.isOpen();
+    }
+
+    public long getSelfId() {
+        return selfId;
+    }
+
+    public long getConnectedAt() {
+        return connectedAt;
+    }
+
+    private class Handler extends TextWebSocketHandler {
+        @Override
+        public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
+            log.warn("NapCat 连接关闭: {}", status);
+        }
+
+        @Override
+        protected void handleTextMessage(WebSocketSession s, TextMessage message) {
+            String payload = message.getPayload();
+            try {
+                JsonNode node = mapper.readTree(payload);
+                if (node.has("post_type")) {
+                    dispatcher.onEvent(node);
+                } else if ("login_info".equals(node.path("echo").asText())) {
+                    long id = node.path("data").path("user_id").asLong(0);
+                    if (id > 0) {
+                        selfId = id;
+                        log.info("机器人 QQ 号: {}", id);
+                    }
+                }
+            } catch (Exception e) {
+                log.warn("解析事件失败: {}", e.getMessage());
+            }
+        }
+    }
+
+    @PreDestroy
+    public void shutdown() {
+        scheduler.shutdownNow();
+        WebSocketSession s = session;
+        if (s != null) {
+            try {
+                s.close(CloseStatus.NORMAL);
+            } catch (Exception ignored) {
+                // 关闭失败不影响退出
+            }
+        }
+    }
+
+    /** 供状态接口使用 */
+    public Map<String, Object> status() {
+        Map<String, Object> m = new HashMap<>();
+        m.put("connected", isConnected());
+        m.put("wsUrl", props.getNapcat().getWsUrl());
+        m.put("selfId", selfId);
+        m.put("connectedAt", connectedAt);
+        return m;
+    }
+}
