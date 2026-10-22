@@ -76,10 +76,16 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     init.body = JSON.stringify(body)
   }
 
-  const res = await fetch(`/api${path}`, init)
+  let res: Response
+  try {
+    res = await fetch(`/api${path}`, init)
+  } catch {
+    throw new ApiError('NETWORK_ERROR', '无法连接后端，请确认 8080 服务已启动')
+  }
   if (!res.ok) {
+    const raw = await res.text()
     let payload: any = {}
-    try { payload = await res.json() } catch { /* ignore */ }
+    try { payload = raw ? JSON.parse(raw) : {} } catch { /* 非 JSON 错误页 */ }
 
     // 会话过期：清掉页面登录标记，回到登录页。登录接口本身的 401 不跳转。
     if (res.status === 401 && !path.startsWith('/auth/')) {
@@ -89,9 +95,13 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
       }
     }
 
+    const fallbackMessage = res.status >= 500
+      ? `后端服务异常（${res.status}），可能正在重启`
+      : (res.statusText || `HTTP_${res.status}`)
+
     throw new ApiError(
       payload.code ?? `HTTP_${res.status}`,
-      payload.message ?? res.statusText,
+      payload.message ?? fallbackMessage,
       payload.traceId
     )
   }
