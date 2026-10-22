@@ -70,6 +70,23 @@ public class VoiceService {
         return Boolean.parseBoolean(settings.get("voice.enabled", "true"));
     }
 
+    public double speed() {
+        try {
+            return Double.parseDouble(settings.get("voice.speed", "1.0"));
+        } catch (Exception e) {
+            return 1.0;
+        }
+    }
+
+    /** 把合成结果存到 data/voice，返回文件名 */
+    public String saveAudio(byte[] wav) throws java.io.IOException {
+        java.nio.file.Path dir = java.nio.file.Path.of("data/voice").toAbsolutePath();
+        java.nio.file.Files.createDirectories(dir);
+        String name = java.util.UUID.randomUUID().toString().replace("-", "") + ".wav";
+        java.nio.file.Files.write(dir.resolve(name), wav);
+        return name;
+    }
+
     public void update(Map<String, Object> body) {
         if (body.get("enabled") instanceof Boolean b) {
             settings.set("voice.enabled", String.valueOf(b));

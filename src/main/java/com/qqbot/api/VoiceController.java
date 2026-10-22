@@ -2,20 +2,28 @@ package com.qqbot.api;
 
 import com.qqbot.bot.OneBotClient;
 import com.qqbot.voice.VoiceService;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
-/** 语音：配置与试听 */
+/** 语音：配置、试听（合成后返回可直接播放的 URL，同时发到 QQ） */
 @RestController
 @RequestMapping("/api/voice")
 public class VoiceController {
+
+    private static final java.util.List<String> VOICES = java.util.List.of(
+            "mimo_default", "冰糖", "茉莉", "苏打", "白桦", "Mia", "Chloe", "Milo", "Dean");
 
     private final VoiceService voice;
     private final OneBotClient oneBot;
@@ -30,13 +38,14 @@ public class VoiceController {
     @GetMapping("/config")
     public Map<String, Object> config() {
         Map<String, Object> body = new LinkedHashMap<>();
+        body.put("provider", "mimo");
         body.put("configured", voice.configured());
         body.put("enabled", voice.enabled());
         body.put("voice", voice.voice());
+        body.put("speed", voice.speed());
         body.put("model", voice.model());
         body.put("format", "wav");
-        body.put("voices", java.util.List.of("mimo_default", "冰糖", "茉莉", "苏打", "白桦",
-                "Mia", "Chloe", "Milo", "Dean"));
+        body.put("voices", VOICES);
         return body;
     }
 
@@ -46,7 +55,7 @@ public class VoiceController {
         return config();
     }
 
-    /** 合成一段并真的发到用户 QQ（record 消息段） */
+    /** 合成 → 返回 fileUrl 供页面播放 → 同时发一条语音到你 QQ */
     @PostMapping("/test")
     public Map<String, Object> test(@RequestBody(required = false) Map<String, Object> body) {
         String text = body != null && body.get("text") != null
@@ -55,23 +64,44 @@ public class VoiceController {
         if (!voice.configured()) {
             return Map.of("code", "TTS_NOT_CONFIGURED", "message", "未配置 MIMO_API_KEY");
         }
-        if (!oneBot.isConnected()) {
-            return Map.of("code", "NAPCAT_OFFLINE", "message", "NapCat 未连接");
-        }
         try {
             byte[] wav = voice.synthesize(text);
+            String file = voice.saveAudio(wav);
+            boolean sent = false;
             long uid = users.resolve(null);
-            oneBot.sendPrivateRecord(uid, wav);
+            if (oneBot.isConnected()) {
+                oneBot.sendPrivateRecord(uid, wav);
+                sent = true;
+            }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", true);
+            result.put("fileUrl", "/api/voice/audio/" + file);
             result.put("bytes", wav.length);
-            result.put("sentTo", uid);
             result.put("text", text);
+            result.put("sentTo", sent ? uid : null);
             return result;
         } catch (IllegalStateException e) {
             return Map.of("code", "TTS_FAILED", "message", e.getMessage());
         } catch (Exception e) {
             return Map.of("code", "TTS_FAILED", "message", String.valueOf(e.getMessage()));
+        }
+    }
+
+    @GetMapping("/audio/{name}")
+    public ResponseEntity<byte[]> audio(@PathVariable String name) {
+        if (!name.matches("[a-f0-9]{32}\\.wav")) {
+            return ResponseEntity.badRequest().build();
+        }
+        Path path = Path.of("data/voice").toAbsolutePath().resolve(name);
+        try {
+            if (!Files.exists(path)) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok()
+                    .contentType(MediaType.parseMediaType("audio/wav"))
+                    .body(Files.readAllBytes(path));
+        } catch (Exception e) {
+            return ResponseEntity.internalServerError().build();
         }
     }
 }
