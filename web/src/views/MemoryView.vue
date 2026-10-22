@@ -24,10 +24,12 @@
           <el-tab-pane v-for="c in categories" :key="c" :label="categoryLabel(c)" :name="c" />
         </el-tabs>
 
-        <div v-if="filteredFacts.length === 0" class="empty-state">
-          <el-icon :size="40" color="var(--c-text-2)"><Collection /></el-icon>
-          <p>还没有记忆，聊几句她就会记住你了</p>
-        </div>
+        <EmptyState
+          v-if="filteredFacts.length === 0"
+          title="还没有记忆"
+          desc="聊几句她就会记住你了"
+          :illustration="emptyMemory"
+        />
 
         <el-table v-else :data="filteredFacts" stripe class="fact-table">
           <el-table-column label="类别" width="90">
@@ -131,6 +133,8 @@ import { Search, MagicStick, Collection, WarningFilled } from '@element-plus/ico
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Fact, FactCategory, FactStatus, Page, Summary } from '@/api/types'
+import EmptyState from '@/components/EmptyState.vue'
+import emptyMemory from '@/assets/illustrations/empty-memory.svg'
 
 const categories: FactCategory[] = ['profile', 'preference', 'relationship', 'event', 'commitment']
 const categoryLabel = (c: string) => ({

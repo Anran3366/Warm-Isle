@@ -34,10 +34,16 @@
         </el-radio-group>
       </div>
 
-      <div v-if="filteredEmojis.length === 0" class="card empty-state">
-        <el-icon :size="48" color="var(--c-text-2)"><PictureRounded /></el-icon>
-        <p>还没有表情包，上传一些吧</p>
-      </div>
+      <EmptyState
+        v-if="filteredEmojis.length === 0"
+        title="还没有表情包"
+        desc="上传一些，或者聊天时收到的会自动入库"
+        :illustration="emptyEmoji"
+      >
+        <template #action>
+          <el-button type="primary" @click="uploadRef?.$el?.querySelector('input')?.click()">上传表情</el-button>
+        </template>
+      </EmptyState>
 
       <div v-else class="emoji-grid">
         <div v-for="em in filteredEmojis" :key="em.id" class="card emoji-card" :class="{ disabled: !em.enabled }">
@@ -117,6 +123,8 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import { api } from '@/api/client'
 import type { Emoji, Page } from '@/api/types'
+import EmptyState from '@/components/EmptyState.vue'
+import emptyEmoji from '@/assets/illustrations/empty-emoji.svg'
 
 const emojis = ref<Emoji[]>([])
 const loading = ref(true)

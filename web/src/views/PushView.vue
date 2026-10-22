@@ -65,10 +65,12 @@
 
       <div class="card">
         <h3 class="section-title">发送历史</h3>
-        <div v-if="history.length === 0" class="empty-state">
-          <el-icon :size="36" color="var(--c-text-2)"><ChatDotRound /></el-icon>
-          <p>还没有主动消息记录</p>
-        </div>
+        <EmptyState
+          v-if="history.length === 0"
+          title="还没有主动消息记录"
+          desc="配置好推送规则后，机器人会主动找你聊天"
+          :illustration="emptyPush"
+        />
         <el-table v-else :data="history" stripe>
           <el-table-column label="类型" width="90">
             <template #default="{ row }">
@@ -107,6 +109,8 @@ import { ChatDotRound, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import type { PushConfig, PushRecord, Page } from '@/api/types'
+import EmptyState from '@/components/EmptyState.vue'
+import emptyPush from '@/assets/illustrations/empty-push.svg'
 
 const form = ref<PushConfig>({
   enabled: true,
