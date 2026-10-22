@@ -113,8 +113,10 @@ onBeforeUnmount(() => { if (timer) clearInterval(timer) })
   font-size: 13px; font-family: 'SF Mono', 'Fira Code', 'Consolas', monospace;
 }
 .log-row:last-child { border-bottom: none; }
-.log-row.level-error { background: rgba(201, 106, 99, 0.06); }
-.log-row.level-warn { background: rgba(217, 164, 65, 0.06); }
+.log-row.level-error { background: rgba(201, 106, 99, 0.08); }
+.log-row.level-warn { background: rgba(217, 164, 65, 0.08); }
+[data-theme="dark"] .log-row.level-error { background: rgba(201, 106, 99, 0.15); }
+[data-theme="dark"] .log-row.level-warn { background: rgba(217, 164, 65, 0.12); }
 .log-time { color: var(--c-text-2); flex-shrink: 0; width: 160px; font-size: 12px; }
 .log-level { flex-shrink: 0; width: 52px; text-align: center; }
 .log-msg { color: var(--c-text); line-height: 1.5; word-break: break-all; }

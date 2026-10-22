@@ -110,19 +110,32 @@ async function loadData() {
   }
 }
 
+function getChartColors() {
+  const isDark = document.documentElement.getAttribute('data-theme') === 'dark'
+  return {
+    tooltipBg: isDark ? 'rgba(37,34,32,0.96)' : 'rgba(255,255,255,0.96)',
+    tooltipBorder: isDark ? '#3a3530' : '#e8e1d9',
+    tooltipText: isDark ? '#e8e1d9' : '#2f2a25',
+    axisLine: isDark ? '#3a3530' : '#e8e1d9',
+    axisLabel: isDark ? '#9a9189' : '#7a7169',
+    splitLine: isDark ? '#2a2520' : '#f0ebe5'
+  }
+}
+
 function renderChart() {
   if (!chartRef.value || !usage.value.length) return
   if (!chart) {
     chart = echarts.init(chartRef.value)
   }
+  const colors = getChartColors()
   const dates = usage.value.map(u => u.date.slice(5))
   const isCost = chartMode.value === 'cost'
   chart.setOption({
     tooltip: {
       trigger: 'axis',
-      backgroundColor: 'rgba(255,255,255,0.96)',
-      borderColor: 'var(--c-border)',
-      textStyle: { color: '#2f2a25', fontSize: 12 },
+      backgroundColor: colors.tooltipBg,
+      borderColor: colors.tooltipBorder,
+      textStyle: { color: colors.tooltipText, fontSize: 12 },
       formatter(params: any) {
         const p = params[0]
         return `${p.name}<br/>${isCost ? '花费' : 'Token'}：<b>${isCost ? '¥' + p.value.toFixed(2) : p.value.toLocaleString()}</b>`
@@ -132,15 +145,15 @@ function renderChart() {
     xAxis: {
       type: 'category',
       data: dates,
-      axisLine: { lineStyle: { color: '#e8e1d9' } },
-      axisLabel: { color: '#7a7169', fontSize: 11 },
+      axisLine: { lineStyle: { color: colors.axisLine } },
+      axisLabel: { color: colors.axisLabel, fontSize: 11 },
       axisTick: { show: false }
     },
     yAxis: {
       type: 'value',
-      splitLine: { lineStyle: { color: '#f0ebe5' } },
+      splitLine: { lineStyle: { color: colors.splitLine } },
       axisLabel: {
-        color: '#7a7169',
+        color: colors.axisLabel,
         fontSize: 11,
         formatter: (v: number) => isCost ? `¥${v}` : v >= 1000 ? `${v / 1000}k` : String(v)
       }
@@ -169,13 +182,18 @@ function handleResize() {
   chart?.resize()
 }
 
+let themeObserver: MutationObserver | null = null
+
 onMounted(() => {
   loadData()
   window.addEventListener('resize', handleResize)
+  themeObserver = new MutationObserver(() => renderChart())
+  themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
+  themeObserver?.disconnect()
   chart?.dispose()
 })
 </script>
