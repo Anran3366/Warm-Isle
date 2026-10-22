@@ -1,22 +1,93 @@
 <template>
-  <div class="placeholder">
-    <h3>设置</h3>
-    <p>此页面待实现。</p>
-    <p class="hint">
-      接口见 <code>docs/api-contract.md</code>，类型见 <code>src/api/types.ts</code>，
-      请求统一用 <code>import { api } from '@/api/client'</code>。
-    </p>
-    <p class="hint">Mock 模式下可直接拿到示例数据。</p>
+  <div class="settings-page">
+    <div v-if="loading" class="card">
+      <el-skeleton :rows="6" animated />
+    </div>
+
+    <template v-else-if="!error">
+      <div class="card form-card">
+        <h3 class="section-title">模型设置</h3>
+        <el-form :model="form" label-width="120px" class="settings-form">
+          <el-form-item label="模型">
+            <el-select v-model="form.model" style="width: 240px">
+              <el-option label="DeepSeek Flash" value="deepseek-flash" />
+              <el-option label="DeepSeek V3" value="deepseek-v3" />
+              <el-option label="Qwen Max" value="qwen-max" />
+            </el-select>
+          </el-form-item>
+          <el-form-item label="温度">
+            <el-slider v-model="form.temperature" :min="0" :max="1.5" :step="0.1" show-stops style="max-width: 320px" />
+            <span class="form-hint">越高越有创意，越低越稳定</span>
+          </el-form-item>
+          <el-form-item label="每日预算">
+            <el-input-number v-model="form.dailyBudget" :min="0.1" :max="10" :step="0.1" :precision="2" />
+            <span class="form-suffix">元/天</span>
+          </el-form-item>
+          <el-form-item label="上下文轮数">
+            <el-input-number v-model="form.contextRounds" :min="5" :max="50" :step="5" />
+            <span class="form-suffix">轮</span>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+    </template>
+
+    <div v-else class="card error-card">
+      <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
+      <p>加载失败：{{ error }}</p>
+      <el-button type="primary" @click="loadData">重试</el-button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// TODO(Qoder): 实现「设置」页面
+import { ref, onMounted } from 'vue'
+import { WarningFilled } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { api } from '@/api/client'
+import type { Settings } from '@/api/types'
+
+const form = ref<Settings>({ model: 'deepseek-flash', temperature: 0.8, dailyBudget: 1.0, contextRounds: 20 })
+const loading = ref(true)
+const saving = ref(false)
+const error = ref('')
+
+async function loadData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const cfg = await api<Settings>('/settings')
+    form.value = { ...cfg }
+  } catch (e: any) {
+    error.value = e?.message ?? '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function save() {
+  saving.value = true
+  try {
+    await api('/settings', { method: 'PUT', body: form.value })
+    ElMessage.success('设置已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+onMounted(() => loadData())
 </script>
 
 <style scoped>
-.placeholder { padding: 40px; color: var(--c-text-2); }
-.placeholder h3 { color: var(--c-text); margin: 0 0 8px; }
-.hint { font-size: 13px; line-height: 1.8; }
-code { background: var(--c-primary-weak); padding: 1px 5px; border-radius: 4px; }
+.settings-page { display: flex; flex-direction: column; gap: 16px; }
+.form-card { max-width: 600px; }
+.section-title { margin: 0 0 16px; font-size: 15px; font-weight: 600; }
+.settings-form { display: flex; flex-direction: column; gap: 4px; }
+.form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
+.form-hint { margin-left: 12px; color: var(--c-text-2); font-size: 12px; }
+.error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 </style>

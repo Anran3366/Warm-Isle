@@ -1,22 +1,201 @@
 <template>
-  <div class="placeholder">
-    <h3>主动消息</h3>
-    <p>此页面待实现。</p>
-    <p class="hint">
-      接口见 <code>docs/api-contract.md</code>，类型见 <code>src/api/types.ts</code>，
-      请求统一用 <code>import { api } from '@/api/client'</code>。
-    </p>
-    <p class="hint">Mock 模式下可直接拿到示例数据。</p>
+  <div class="push-page">
+    <div v-if="loading" class="skeleton-block">
+      <el-skeleton class="card" :rows="8" animated />
+    </div>
+
+    <template v-else-if="!error">
+      <div class="card config-card">
+        <div class="config-head">
+          <h3 class="section-title">推送配置</h3>
+          <el-switch v-model="form.enabled" active-text="启用" inactive-text="关闭" />
+        </div>
+
+        <el-form :model="form" label-width="100px" class="push-form">
+          <el-form-item label="早安时段">
+            <el-time-picker
+              v-model="morningRange"
+              is-range
+              format="HH:mm"
+              value-format="HH:mm"
+              range-separator="至"
+              start-placeholder="开始"
+              end-placeholder="结束"
+              style="width: 260px"
+            />
+          </el-form-item>
+          <el-form-item label="晚安时段">
+            <el-time-picker
+              v-model="nightRange"
+              is-range
+              format="HH:mm"
+              value-format="HH:mm"
+              range-separator="至"
+              start-placeholder="开始"
+              end-placeholder="结束"
+              style="width: 260px"
+            />
+          </el-form-item>
+          <el-form-item label="空闲触发">
+            <el-input-number v-model="form.idleHours" :min="1" :max="24" />
+            <span class="form-suffix">小时无消息后触发</span>
+          </el-form-item>
+          <el-form-item label="每日上限">
+            <el-input-number v-model="form.dailyLimit" :min="1" :max="10" />
+            <span class="form-suffix">条/天</span>
+          </el-form-item>
+          <el-form-item label="免打扰">
+            <el-time-picker
+              v-model="quietRange"
+              is-range
+              format="HH:mm"
+              value-format="HH:mm"
+              range-separator="至"
+              start-placeholder="开始"
+              end-placeholder="结束"
+              style="width: 260px"
+            />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
+            <el-button :loading="testing" @click="testPush">测试发送</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <div class="card">
+        <h3 class="section-title">发送历史</h3>
+        <div v-if="history.length === 0" class="empty-state">
+          <el-icon :size="36" color="var(--c-text-2)"><ChatDotRound /></el-icon>
+          <p>还没有主动消息记录</p>
+        </div>
+        <el-table v-else :data="history" stripe>
+          <el-table-column label="类型" width="90">
+            <template #default="{ row }">
+              <el-tag size="small" effect="plain" :type="pushTypeTag(row.type)">{{ pushTypeLabel(row.type) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column prop="content" label="内容" min-width="200" show-overflow-tooltip />
+          <el-table-column label="发送时间" width="160">
+            <template #default="{ row }">
+              <span class="muted num">{{ formatTime(row.sentAt) }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="已回复" width="80" align="center">
+            <template #default="{ row }">
+              <el-tag :type="row.replied ? 'success' : 'info'" size="small" effect="plain" round>
+                {{ row.replied ? '是' : '否' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+      </div>
+    </template>
+
+    <div v-else class="card error-card">
+      <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
+      <p>加载失败：{{ error }}</p>
+      <el-button type="primary" @click="loadData">重试</el-button>
+    </div>
   </div>
 </template>
 
 <script setup lang="ts">
-// TODO(Qoder): 实现「主动消息」页面
+import { ref, computed, onMounted } from 'vue'
+import { ChatDotRound, WarningFilled } from '@element-plus/icons-vue'
+import { ElMessage } from 'element-plus'
+import { api } from '@/api/client'
+import type { PushConfig, PushRecord, Page } from '@/api/types'
+
+const form = ref<PushConfig>({
+  enabled: true,
+  morning: { start: '08:30', end: '09:30' },
+  night: { start: '22:30', end: '23:30' },
+  idleHours: 6,
+  dailyLimit: 3,
+  quietStart: '23:30',
+  quietEnd: '08:00'
+})
+const history = ref<PushRecord[]>([])
+const loading = ref(true)
+const saving = ref(false)
+const testing = ref(false)
+const error = ref('')
+
+const morningRange = computed({
+  get: () => [form.value.morning.start, form.value.morning.end],
+  set: (v: string[]) => { form.value.morning.start = v[0]; form.value.morning.end = v[1] }
+})
+const nightRange = computed({
+  get: () => [form.value.night.start, form.value.night.end],
+  set: (v: string[]) => { form.value.night.start = v[0]; form.value.night.end = v[1] }
+})
+const quietRange = computed({
+  get: () => [form.value.quietStart, form.value.quietEnd],
+  set: (v: string[]) => { form.value.quietStart = v[0]; form.value.quietEnd = v[1] }
+})
+
+const pushTypeLabel = (t: string) => ({ schedule: '定时', followup: '跟进', idle: '空闲' }[t] ?? t)
+const pushTypeTag = (t: string): '' | 'success' | 'warning' | 'info' | 'danger' =>
+  ({ schedule: '', followup: 'success', idle: 'warning' }[t] ?? 'info') as any
+
+function formatTime(iso: string): string {
+  if (!iso) return '—'
+  return iso.replace('T', ' ').slice(0, 16)
+}
+
+async function loadData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const [cfg, page] = await Promise.all([
+      api<PushConfig>('/push/config'),
+      api<Page<PushRecord>>('/push/history?page=1&size=50')
+    ])
+    form.value = { ...cfg }
+    history.value = page.items
+  } catch (e: any) {
+    error.value = e?.message ?? '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+async function save() {
+  saving.value = true
+  try {
+    await api('/push/config', { method: 'PUT', body: form.value })
+    ElMessage.success('配置已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function testPush() {
+  testing.value = true
+  try {
+    await api('/push/test', { method: 'POST', body: { type: 'followup' } })
+    ElMessage.success('测试消息已发送')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '发送失败')
+  } finally {
+    testing.value = false
+  }
+}
+
+onMounted(() => loadData())
 </script>
 
 <style scoped>
-.placeholder { padding: 40px; color: var(--c-text-2); }
-.placeholder h3 { color: var(--c-text); margin: 0 0 8px; }
-.hint { font-size: 13px; line-height: 1.8; }
-code { background: var(--c-primary-weak); padding: 1px 5px; border-radius: 4px; }
+.push-page { display: flex; flex-direction: column; gap: 16px; }
+.config-card { max-width: 640px; }
+.config-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.section-title { margin: 0; font-size: 15px; font-weight: 600; }
+.push-form { display: flex; flex-direction: column; gap: 4px; }
+.form-suffix { margin-left: 8px; color: var(--c-text-2); font-size: 12px; }
+.muted { color: var(--c-text-2); font-size: 12px; }
+.empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 36px; color: var(--c-text-2); font-size: 13px; }
+.error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 </style>
