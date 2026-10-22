@@ -66,7 +66,7 @@
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
           <span v-if="!isMobile" class="muted">¥{{ status?.today.cost.toFixed(2) ?? '0.00' }}</span>
-          <el-button text circle @click="toggleTheme" :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'">
+          <el-button text circle @click="toggleDark" :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'">
             <el-icon :size="18">
               <Moon v-if="isDark" />
               <Sunny v-else />
@@ -109,14 +109,15 @@ import {
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+import { useTheme } from '@/composables/useTheme'
 
 const { showHelp, shortcuts } = useKeyboardShortcuts()
+const { isDark, toggleDark } = useTheme()
 
 const route = useRoute()
 const router = useRouter()
 const status = ref<StatusResp | null>(null)
 const title = computed(() => (route.meta.title as string) ?? '')
-const isDark = ref(false)
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
 const drawerVisible = ref(false)
@@ -178,33 +179,7 @@ watch(() => route.path, (path) => {
   }
 }, { immediate: true })
 
-function initTheme() {
-  const stored = localStorage.getItem('theme')
-  if (stored) {
-    isDark.value = stored === 'dark'
-  } else {
-    isDark.value = window.matchMedia('(prefers-color-scheme: dark)').matches
-  }
-  applyTheme()
-}
-
-function toggleTheme() {
-  isDark.value = !isDark.value
-  localStorage.setItem('theme', isDark.value ? 'dark' : 'light')
-  applyTheme()
-}
-
-function applyTheme() {
-  document.documentElement.setAttribute('data-theme', isDark.value ? 'dark' : 'light')
-  if (isDark.value) {
-    document.documentElement.classList.add('dark')
-  } else {
-    document.documentElement.classList.remove('dark')
-  }
-}
-
 onMounted(async () => {
-  initTheme()
   checkMobile()
   window.addEventListener('resize', checkMobile)
   try { status.value = await api<StatusResp>('/status') } catch { /* 顶栏失败不阻塞页面 */ }

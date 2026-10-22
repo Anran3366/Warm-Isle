@@ -6,6 +6,25 @@
 
     <template v-else-if="!error">
       <div class="card form-card">
+        <h3 class="section-title">外观设置</h3>
+        <el-form label-width="120px" class="settings-form">
+          <el-form-item label="主题模式">
+            <el-radio-group v-model="themeMode" @change="(v) => setThemeMode(v as any)">
+              <el-radio-button value="system">跟随系统</el-radio-button>
+              <el-radio-button value="light">浅色</el-radio-button>
+              <el-radio-button value="dark">深色</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="主题色">
+            <el-radio-group v-model="colorTheme" @change="(v) => setColorTheme(v as any)">
+              <el-radio-button value="warm">暖色</el-radio-button>
+              <el-radio-button value="cool">冷色</el-radio-button>
+            </el-radio-group>
+          </el-form-item>
+        </el-form>
+      </div>
+
+      <div class="card form-card">
         <h3 class="section-title">模型设置</h3>
         <el-form :model="form" label-width="120px" class="settings-form">
           <el-form-item label="模型">
@@ -82,8 +101,10 @@ import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 import type { Settings } from '@/api/types'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
+import { useTheme } from '@/composables/useTheme'
 
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
+const { themeMode, colorTheme, setThemeMode, setColorTheme } = useTheme()
 
 const form = ref<Settings>({
   model: 'deepseek-flash',

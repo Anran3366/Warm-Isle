@@ -31,6 +31,35 @@
   --shadow: 0 1px 2px rgba(0, 0, 0, 0.2), 0 8px 24px rgba(0, 0, 0, 0.3);
 }
 
+/* 冷色主题 */
+[data-color="cool"] {
+  --c-bg: #f4f6f8;
+  --c-surface: #ffffff;
+  --c-border: #dce3ea;
+  --c-text: #1e2a35;
+  --c-text-2: #5a6b7a;
+  --c-primary: #5b8db8;
+  --c-primary-dark: #3d6d94;
+  --c-primary-weak: #dfe9f2;
+  --c-success: #5a9e6f;
+  --c-warn: #c49a3c;
+  --c-danger: #b85a5a;
+}
+
+[data-theme="dark"][data-color="cool"] {
+  --c-bg: #161a1e;
+  --c-surface: #1e2428;
+  --c-border: #2e363e;
+  --c-text: #d4dce4;
+  --c-text-2: #8a96a2;
+  --c-primary: #6b9ac4;
+  --c-primary-dark: #8ab4d8;
+  --c-primary-weak: #1e2e3a;
+  --c-success: #6aaa7e;
+  --c-warn: #d4aa50;
+  --c-danger: #c87070;
+}
+
 * { box-sizing: border-box; }
 
 html, body, #app { height: 100%; margin: 0; }
