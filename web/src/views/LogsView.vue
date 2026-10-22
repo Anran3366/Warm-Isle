@@ -46,6 +46,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'LogsView' })
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Refresh, Document, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
@@ -64,7 +65,7 @@ const filteredLogs = computed(() => {
   return logs.value.filter(l => l.level === levelFilter.value)
 })
 
-const levelTag = (level: string): '' | 'success' | 'warning' | 'danger' | 'info' => {
+const levelTag = (level: string): 'info' | 'success' | 'warning' | 'danger' => {
   if (level === 'error') return 'danger'
   if (level === 'warn') return 'warning'
   return 'info'

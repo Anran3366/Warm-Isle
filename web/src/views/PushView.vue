@@ -101,6 +101,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'PushView' })
 import { ref, computed, onMounted } from 'vue'
 import { ChatDotRound, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
@@ -136,8 +137,8 @@ const quietRange = computed({
 })
 
 const pushTypeLabel = (t: string) => ({ schedule: '定时', followup: '跟进', idle: '空闲' }[t] ?? t)
-const pushTypeTag = (t: string): '' | 'success' | 'warning' | 'info' | 'danger' =>
-  ({ schedule: '', followup: 'success', idle: 'warning' }[t] ?? 'info') as any
+const pushTypeTag = (t: string): 'info' | 'success' | 'warning' | 'danger' =>
+  ({ schedule: 'info', followup: 'success', idle: 'warning' }[t] ?? 'info') as 'info' | 'success' | 'warning' | 'danger'
 
 function formatTime(iso: string): string {
   if (!iso) return '—'

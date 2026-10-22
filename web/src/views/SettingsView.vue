@@ -43,6 +43,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'SettingsView' })
 import { ref, onMounted } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'

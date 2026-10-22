@@ -95,6 +95,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'EmojiView' })
 import { ref, onMounted } from 'vue'
 import { UploadFilled, PictureRounded, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

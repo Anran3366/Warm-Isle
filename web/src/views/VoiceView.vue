@@ -57,6 +57,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'VoiceView' })
 import { ref, onMounted } from 'vue'
 import { Microphone, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'

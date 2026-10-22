@@ -77,7 +77,7 @@
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <keep-alive :include="cachedViews">
-              <component :is="Component" :key="route.path" />
+              <component :is="Component" />
             </keep-alive>
           </transition>
         </router-view>
@@ -139,11 +139,23 @@ function checkMobile() {
   isMobile.value = window.innerWidth <= 768
 }
 
+const routeToComponent: Record<string, string> = {
+  dashboard: 'DashboardView',
+  persona: 'PersonaView',
+  memory: 'MemoryView',
+  emoji: 'EmojiView',
+  voice: 'VoiceView',
+  push: 'PushView',
+  settings: 'SettingsView',
+  logs: 'LogsView'
+}
+
 watch(() => route.path, (path) => {
   visitedRoutes.value.add(path)
-  const name = route.name as string
-  if (name && !cachedViews.value.includes(name)) {
-    cachedViews.value.push(name)
+  const routeName = route.name as string
+  const componentName = routeToComponent[routeName]
+  if (componentName && !cachedViews.value.includes(componentName)) {
+    cachedViews.value.push(componentName)
   }
 }, { immediate: true })
 

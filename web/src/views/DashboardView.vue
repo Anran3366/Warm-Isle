@@ -64,6 +64,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'DashboardView' })
 import { ref, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'

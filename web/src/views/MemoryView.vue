@@ -32,8 +32,8 @@
         <el-table v-else :data="filteredFacts" stripe class="fact-table">
           <el-table-column label="类别" width="90">
             <template #default="{ row }">
-              <el-tag size="small" effect="plain" :type="categoryTagType(row.category)">
-                {{ categoryLabel(row.category) }}
+              <el-tag size="small" effect="plain" :type="categoryTagType((row as Fact).category)">
+                {{ categoryLabel((row as Fact).category) }}
               </el-tag>
             </template>
           </el-table-column>
@@ -41,32 +41,32 @@
           <el-table-column prop="value" label="值" min-width="200" show-overflow-tooltip />
           <el-table-column label="置信度" width="90" align="center">
             <template #default="{ row }">
-              <span class="num">{{ (row.confidence * 100).toFixed(0) }}%</span>
+              <span class="num">{{ ((row as Fact).confidence * 100).toFixed(0) }}%</span>
             </template>
           </el-table-column>
           <el-table-column label="状态" width="90" align="center">
             <template #default="{ row }">
-              <el-tag size="small" :type="statusTagType(row.status)" effect="plain" round>
-                {{ statusLabel(row.status) }}
+              <el-tag size="small" :type="statusTagType((row as Fact).status)" effect="plain" round>
+                {{ statusLabel((row as Fact).status) }}
               </el-tag>
             </template>
           </el-table-column>
           <el-table-column label="最后确认" width="110">
             <template #default="{ row }">
-              <span class="muted">{{ row.lastConfirmed?.slice(5, 10) ?? '—' }}</span>
+              <span class="muted">{{ (row as Fact).lastConfirmed?.slice(5, 10) ?? '—' }}</span>
             </template>
           </el-table-column>
           <el-table-column label="操作" width="140" fixed="right">
             <template #default="{ row }">
-              <el-button text size="small" type="primary" @click="editFact(row)">编辑</el-button>
-              <el-button text size="small" type="danger" @click="deleteFact(row)">删除</el-button>
+              <el-button text size="small" type="primary" @click="editFact(row as Fact)">编辑</el-button>
+              <el-button text size="small" type="danger" @click="deleteFact(row as Fact)">删除</el-button>
             </template>
           </el-table-column>
         </el-table>
       </div>
 
       <div v-if="pending.length > 0" class="card">
-        <h3 class="section-title">待确认 <el-tag type="warn" size="small" round>{{ pending.length }}</el-tag></h3>
+        <h3 class="section-title">待确认 <el-tag type="warning" size="small" round>{{ pending.length }}</el-tag></h3>
         <div class="pending-list">
           <div v-for="f in pending" :key="f.id" class="pending-item">
             <div class="pending-content">
@@ -125,6 +125,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'MemoryView' })
 import { ref, computed, onMounted } from 'vue'
 import { Search, MagicStick, Collection, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -135,16 +136,16 @@ const categories: FactCategory[] = ['profile', 'preference', 'relationship', 'ev
 const categoryLabel = (c: string) => ({
   profile: '档案', preference: '偏好', relationship: '关系', event: '事件', commitment: '约定'
 }[c] ?? c)
-type TagType = '' | 'success' | 'warning' | 'info' | 'danger'
+type TagType = 'info' | 'success' | 'warning' | 'danger' | undefined
 const categoryTagType = (c: string): TagType => ({
-  profile: '', preference: 'success', relationship: 'warning', event: 'info', commitment: 'danger'
-} as Record<string, TagType>)[c] ?? ''
+  profile: 'info', preference: 'success', relationship: 'warning', event: 'info', commitment: 'danger'
+} as Record<string, TagType>)[c] ?? 'info'
 const statusLabel = (s: string) => ({
   active: '活跃', outdated: '过时', disputed: '存疑', pending: '待确认'
 }[s] ?? s)
 const statusTagType = (s: string): TagType => ({
   active: 'success', outdated: 'info', disputed: 'warning', pending: 'warning'
-} as Record<string, TagType>)[s] ?? ''
+} as Record<string, TagType>)[s] ?? 'info'
 
 const facts = ref<Fact[]>([])
 const pending = ref<Fact[]>([])

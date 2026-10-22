@@ -114,6 +114,7 @@
 </template>
 
 <script setup lang="ts">
+defineOptions({ name: 'PersonaView' })
 import { ref, computed, onMounted } from 'vue'
 import { Plus, User, Refresh, EditPen, WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
