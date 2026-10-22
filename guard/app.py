@@ -1,35 +1,32 @@
 """
-图片安全预筛服务（本地 sidecar）。
+图片安全预筛服务（本地 sidecar，GPU 版）。
+
+推理走 ONNX Runtime + DirectML（RTX 5070 通过 D3D12 使用 GPU，不需要 CUDA）。
+OCR 仍用 rapidocr（CPU，模型很小，几十毫秒）。
 
 启动： uvicorn app:app --host 127.0.0.1 --port 8081
 接口：
-  GET  /health   -> {"ok": true, "models": {...}}
-  POST /check    -> body 可以是 multipart 的 file，或 JSON {"image_base64": "..."}
-                   返回 {"sensitive": bool, "reason": str, "score": float, "detail": {...}}
-
-三层判定（任一命中即拦截）：
-  1. NSFW 分类器（Falconsai/nsfw_image_detection）
-  2. CLIP zero-shot（证件 / 银行卡 / 护照 / 私密照 等提示词）
-  3. PaddleOCR（rapidocr）识别证件类关键词 + 卡片长宽比启发式
-
-设计原则：fail-closed。模型不可用时返回 503，由调用方决定不解析图片。
+  GET  /health     -> 模型与 provider 状态
+  POST /check      -> multipart file
+  POST /check_json -> {"image_base64": "..."}
 """
 
 import base64
 import io
 import os
+import time
 from typing import Any
 
 import numpy as np
+import onnxruntime as ort
 from fastapi import FastAPI, File, UploadFile
-from pydantic import BaseModel
 from fastapi.responses import JSONResponse
 from PIL import Image
+from pydantic import BaseModel
 
 MODEL_DIR = os.environ.get("GUARD_MODEL_DIR", r"E:\tools\models\hf")
+ONNX_DIR = os.environ.get("GUARD_ONNX_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"))
 os.environ.setdefault("HF_HOME", MODEL_DIR)
-os.environ.setdefault("HF_ENDPOINT", "https://hf-mirror.com")
-# 模型已离线缓存时避免联网检查，防止加载被网络拖住
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
 
 NSFW_MODEL = os.environ.get("GUARD_NSFW_MODEL", "Falconsai/nsfw_image_detection")
@@ -38,12 +35,14 @@ CLIP_MODEL = os.environ.get("GUARD_CLIP_MODEL", "openai/clip-vit-base-patch32")
 NSFW_THRESHOLD = float(os.environ.get("GUARD_NSFW_THRESHOLD", "0.85"))
 CLIP_THRESHOLD = float(os.environ.get("GUARD_CLIP_THRESHOLD", "0.90"))
 OCR_ENABLED = os.environ.get("GUARD_OCR_ENABLED", "1") == "1"
+USE_GPU = os.environ.get("GUARD_USE_GPU", "1") == "1"
+
+PROVIDERS = ["DmlExecutionProvider", "CPUExecutionProvider"] if USE_GPU else ["CPUExecutionProvider"]
 
 DOC_KEYWORDS = [
     "身份证", "居民身份证", "公民身份号码", "银行卡", "信用卡", "储蓄卡", "有效期",
     "卡号", "护照", "驾驶证", "行驶证", "社会保障卡", "医保卡", "证件号码",
 ]
-
 SENSITIVE_PROMPTS = [
     "a photo of an ID card",
     "a photo of a bank card or credit card",
@@ -62,69 +61,64 @@ BENIGN_PROMPTS = [
 ]
 
 app = FastAPI(title="image-guard")
-
-_state: dict[str, Any] = {
-    "nsfw": None,
-    "nsfw_processor": None,
-    "clip": None,
-    "clip_processor": None,
-    "clip_text_features": None,
-    "ocr": None,
-    "errors": [],
-}
+_state: dict[str, Any] = {"ready": False, "errors": [], "providers": {}, "ocr": None, "nsfw_labels": {}}
 
 
-def _as_tensor(out):
-    """transformers 5 的 get_*_features 可能返回 ModelOutput，这里统一成张量。"""
-    import torch
+def _session(path: str, name: str):
+    if not os.path.exists(path):
+        raise FileNotFoundError(f"{name} 模型不存在: {path}（先跑 export_onnx.py）")
+    sess = ort.InferenceSession(path, providers=PROVIDERS)
+    _state["providers"][name] = sess.get_providers()[0]
+    return sess
 
-    if torch.is_tensor(out):
-        return out
-    for attr in ("text_embeds", "image_embeds", "pooler_output", "last_hidden_state"):
-        if hasattr(out, attr):
-            value = getattr(out, attr)
-            if torch.is_tensor(value) and value.dim() == 2:
-                return value
-    raise RuntimeError("unexpected CLIP feature output")
+
+def _softmax(x: np.ndarray) -> np.ndarray:
+    e = np.exp(x - np.max(x))
+    return e / e.sum()
 
 
 def _lazy_load() -> None:
-    if _state["nsfw"] is None:
-        try:
-            import torch
-            from transformers import AutoImageProcessor, AutoModelForImageClassification
+    if _state["ready"]:
+        return
+    try:
+        from transformers import AutoConfig, AutoImageProcessor, CLIPProcessor
 
-            _state["nsfw_processor"] = AutoImageProcessor.from_pretrained(NSFW_MODEL)
-            _state["nsfw"] = AutoModelForImageClassification.from_pretrained(NSFW_MODEL).eval()
-            _state["torch"] = torch
-        except Exception as e:  # noqa: BLE001
-            _state["errors"].append(f"nsfw: {e}")
+        _state["clip_proc"] = CLIPProcessor.from_pretrained(CLIP_MODEL)
+        _state["nsfw_proc"] = AutoImageProcessor.from_pretrained(NSFW_MODEL)
+        cfg = AutoConfig.from_pretrained(NSFW_MODEL)
+        _state["nsfw_labels"] = {int(k): v for k, v in cfg.id2label.items()}
 
-    if _state["clip"] is None:
-        try:
-            import torch
-            from transformers import CLIPModel, CLIPProcessor
+        _state["clip_vision"] = _session(os.path.join(ONNX_DIR, "clip_vision.onnx"), "clip_vision")
+        _state["clip_text"] = _session(os.path.join(ONNX_DIR, "clip_text.onnx"), "clip_text")
+        _state["nsfw"] = _session(os.path.join(ONNX_DIR, "nsfw.onnx"), "nsfw")
 
-            _state["clip_processor"] = CLIPProcessor.from_pretrained(CLIP_MODEL)
-            clip = CLIPModel.from_pretrained(CLIP_MODEL).eval()
-            _state["clip"] = clip
-            prompts = SENSITIVE_PROMPTS + BENIGN_PROMPTS
-            inputs = _state["clip_processor"](text=prompts, return_tensors="pt", padding=True)
-            with torch.no_grad():
-                raw = clip.get_text_features(**inputs)
-            feats = _as_tensor(raw)
-            _state["clip_text_features"] = feats / feats.norm(dim=-1, keepdim=True)
-            _state["clip_prompts"] = prompts
-        except Exception as e:  # noqa: BLE001
-            _state["errors"].append(f"clip: {e}")
+        # 文本提示词只算一次
+        _state["clip_text_features"] = _text_features(SENSITIVE_PROMPTS + BENIGN_PROMPTS)
+        _state["prompts"] = SENSITIVE_PROMPTS + BENIGN_PROMPTS
 
-    if OCR_ENABLED and _state["ocr"] is None:
-        try:
-            from rapidocr_onnxruntime import RapidOCR
+        if OCR_ENABLED:
+            try:
+                from rapidocr_onnxruntime import RapidOCR
 
-            _state["ocr"] = RapidOCR()
-        except Exception as e:  # noqa: BLE001
-            _state["errors"].append(f"ocr: {e}")
+                _state["ocr"] = RapidOCR()
+            except Exception as e:  # noqa: BLE001
+                _state["errors"].append(f"ocr: {e}")
+
+        _state["ready"] = True
+    except Exception as e:  # noqa: BLE001
+        _state["errors"].append(str(e))
+
+
+def _text_features(prompts: list[str]) -> np.ndarray:
+    inputs = _state["clip_proc"](text=prompts, return_tensors="np", padding=True)
+    out = _state["clip_text"].run(
+        ["text_embeds"],
+        {
+            "input_ids": inputs["input_ids"].astype(np.int64),
+            "attention_mask": inputs["attention_mask"].astype(np.int64),
+        },
+    )[0]
+    return out / np.linalg.norm(out, axis=-1, keepdims=True)
 
 
 def _decode(raw: bytes) -> Image.Image:
@@ -133,44 +127,38 @@ def _decode(raw: bytes) -> Image.Image:
     return img.convert("RGB")
 
 
-def _check_nsfw(img: Image.Image) -> tuple[bool, float, dict]:
-    if _state["nsfw"] is None:
-        return False, 0.0, {"skipped": "nsfw model unavailable"}
-    torch = _state["torch"]
-    inputs = _state["nsfw_processor"](images=img, return_tensors="pt")
-    with torch.no_grad():
-        logits = _state["nsfw"](**inputs).logits
-        probs = torch.softmax(logits, dim=-1)[0]
-    labels = _state["nsfw"].config.id2label
-    scores = {labels[i]: float(probs[i]) for i in range(len(probs))}
-    # nsFW 模型的标签一般是 normal / nsfw
-    porn = max([v for k, v in scores.items() if k.lower() in ("nsfw", "porn", "explicit")] or [0.0])
-    return porn >= NSFW_THRESHOLD, porn, scores
+def _check_nsfw(img: Image.Image):
+    if not _state.get("ready"):
+        return False, 0.0, {}
+    t0 = time.time()
+    pix = _state["nsfw_proc"](images=img, return_tensors="np")["pixel_values"].astype(np.float32)
+    logits = _state["nsfw"].run(["logits"], {"pixel_values": pix})[0][0]
+    probs = _softmax(logits)
+    labels = _state["nsfw_labels"]
+    scores = {labels.get(i, str(i)): float(probs[i]) for i in range(len(probs))}
+    nsfw = max([v for k, v in scores.items() if k.lower() in ("nsfw", "porn", "explicit")] or [0.0])
+    return nsfw >= NSFW_THRESHOLD, nsfw, {**scores, "ms": round((time.time() - t0) * 1000)}
 
 
-def _check_clip(img: Image.Image) -> tuple[bool, float, dict]:
-    if _state["clip"] is None:
-        return False, 0.0, {"skipped": "clip model unavailable"}
-    torch = _state["torch"]
-    inputs = _state["clip_processor"](images=img, return_tensors="pt")
-    with torch.no_grad():
-        raw = _state["clip"].get_image_features(**inputs)
-        feats = _as_tensor(raw)
-        feats = feats / feats.norm(dim=-1, keepdim=True)
-        sims = (feats @ _state["clip_text_features"].T)[0]
-        probs = torch.softmax(sims * 100.0, dim=-1)
-    prompts = _state["clip_prompts"]
-    sensitive_scores = {
-        prompts[i]: float(probs[i]) for i in range(len(SENSITIVE_PROMPTS))
-    }
-    top_prompt = max(sensitive_scores, key=sensitive_scores.get)
-    top_score = sensitive_scores[top_prompt]
-    return top_score >= CLIP_THRESHOLD, top_score, {"top_prompt": top_prompt, "scores": sensitive_scores}
+def _check_clip(img: Image.Image):
+    if not _state.get("ready"):
+        return False, 0.0, {}
+    t0 = time.time()
+    pix = _state["clip_proc"](images=img, return_tensors="np")["pixel_values"].astype(np.float32)
+    emb = _state["clip_vision"].run(["image_embeds"], {"pixel_values": pix})[0][0]
+    emb = emb / np.linalg.norm(emb)
+    sims = _state["clip_text_features"] @ emb
+    probs = _softmax(sims * 100.0)
+    prompts = _state["prompts"]
+    sens = {prompts[i]: float(probs[i]) for i in range(len(SENSITIVE_PROMPTS))}
+    top = max(sens, key=sens.get)
+    return sens[top] >= CLIP_THRESHOLD, sens[top], {"top_prompt": top, "ms": round((time.time() - t0) * 1000)}
 
 
-def _check_ocr(img: Image.Image) -> tuple[bool, float, dict]:
-    if _state["ocr"] is None:
+def _check_ocr(img: Image.Image):
+    if _state.get("ocr") is None:
         return False, 0.0, {"skipped": "ocr unavailable"}
+    t0 = time.time()
     arr = np.array(img)
     result, _ = _state["ocr"](arr)
     texts = [line[1] for line in result] if result else []
@@ -179,35 +167,38 @@ def _check_ocr(img: Image.Image) -> tuple[bool, float, dict]:
     w, h = img.size
     ratio = w / h if h else 0
     card_ratio = 1.35 < ratio < 1.75 or 0.57 < ratio < 0.75
+    detail = {"text_count": len(texts), "ms": round((time.time() - t0) * 1000)}
     if hits:
-        return True, 1.0, {"text_hits": hits, "text": joined[:200]}
+        detail["text_hits"] = hits
+        detail["text"] = joined[:200]
+        return True, 1.0, detail
     if card_ratio and len(texts) >= 3:
-        return True, 0.6, {"card_ratio": round(ratio, 3), "text_count": len(texts)}
-    return False, 0.0, {"text_count": len(texts)}
+        detail["card_ratio"] = round(ratio, 3)
+        return True, 0.6, detail
+    return False, 0.0, detail
 
 
 @app.get("/health")
 def health() -> JSONResponse:
     _lazy_load()
-    ready = _state["nsfw"] is not None or _state["clip"] is not None
+    models = {k: k in _state["providers"] for k in ("clip_vision", "clip_text", "nsfw")}
+    models["ocr"] = _state["ocr"] is not None
     return JSONResponse(
         {
-            "ok": ready,
-            "models": {
-                "nsfw": _state["nsfw"] is not None,
-                "clip": _state["clip"] is not None,
-                "ocr": _state["ocr"] is not None,
-            },
+            "ok": _state["ready"],
+            "models": models,
+            "providers": _state["providers"],
+            "gpu": any(p == "DmlExecutionProvider" for p in _state["providers"].values()),
             "thresholds": {"nsfw": NSFW_THRESHOLD, "clip": CLIP_THRESHOLD},
             "errors": _state["errors"],
         },
-        status_code=200 if ready else 503,
+        status_code=200 if _state["ready"] else 503,
     )
 
 
 def _run(raw: bytes) -> JSONResponse:
     _lazy_load()
-    if _state["nsfw"] is None and _state["clip"] is None:
+    if not _state["ready"]:
         return JSONResponse({"sensitive": True, "reason": "models_unavailable", "score": 1.0}, status_code=503)
 
     img = _decode(raw)
@@ -219,7 +210,7 @@ def _run(raw: bytes) -> JSONResponse:
         return JSONResponse({"sensitive": True, "reason": "nsfw", "score": nsfw_score, "detail": detail})
 
     clip_hit, clip_score, clip_detail = _check_clip(img)
-    detail["clip"] = {"score": round(clip_score, 4), **{k: v for k, v in clip_detail.items() if k != "scores"}}
+    detail["clip"] = {"score": round(clip_score, 4), **clip_detail}
     if clip_hit:
         return JSONResponse({"sensitive": True, "reason": "clip_document", "score": clip_score, "detail": detail})
 
@@ -231,22 +222,18 @@ def _run(raw: bytes) -> JSONResponse:
     return JSONResponse({"sensitive": False, "reason": "clean", "score": 0.0, "detail": detail})
 
 
-@app.post("/check")
-async def check(file: UploadFile | None = File(default=None), image_base64: str | None = None) -> JSONResponse:
-    if file is not None:
-        raw = await file.read()
-    elif image_base64:
-        raw = base64.b64decode(image_base64.split(",")[-1])
-    else:
-        return JSONResponse({"error": "no image"}, status_code=400)
-    return _run(raw)
-
 class _ImagePayload(BaseModel):
     image_base64: str
 
 
 @app.post("/check_json")
 def check_json(payload: _ImagePayload) -> JSONResponse:
-    """JSON 版本，方便 Java 端调用。"""
     raw = base64.b64decode(payload.image_base64.split(",")[-1])
     return _run(raw)
+
+
+@app.post("/check")
+async def check(file: UploadFile | None = File(default=None)) -> JSONResponse:
+    if file is None:
+        return JSONResponse({"error": "no file"}, status_code=400)
+    return _run(await file.read())

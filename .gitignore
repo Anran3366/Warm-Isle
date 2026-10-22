@@ -52,3 +52,6 @@ desktop.ini
 # Python
 __pycache__/
 *.pyc
+
+# 本地 ONNX 模型（体积大，按需导出）
+guard/models/
