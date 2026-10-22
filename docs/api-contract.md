@@ -126,8 +126,10 @@
 
 ### GET /api/emoji?page=&size=
 ```json
-{ "items": [{ "id": "e1", "url": "/files/emoji/e1.png", "emoTags": ["开心"], "sceneTags": ["打招呼"], "enabled": true }], "total": 36 }
+{ "items": [{ "id": "e1", "url": "/files/emoji/e1.png", "emoTags": ["开心"], "sceneTags": ["打招呼"], "enabled": true, "source": "upload" }], "total": 36 }
 ```
+
+`source`：`upload`（后台手动上传）| `auto`（用户聊天中发来的表情包，自动入库）
 
 ### POST /api/emoji （multipart/form-data）
 字段：`file`（图片）、`emoTags`（逗号分隔）、`sceneTags`
@@ -188,8 +190,22 @@
 
 ### GET /api/settings
 ```json
-{ "model": "deepseek-flash", "temperature": 0.8, "dailyBudget": 1.0, "contextRounds": 20 }
+{
+  "model": "deepseek-flash",
+  "temperature": 0.8,
+  "dailyBudget": 1.0,
+  "contextRounds": 20,
+  "vision": {
+    "enabled": true,
+    "maxPerMessage": 3,
+    "maxSize": 1024,
+    "dailyLimit": 30,
+    "emojiAutoImport": true
+  }
+}
 ```
+
+`vision.emojiAutoImport`：用户发来的表情包自动入素材库。
 
 ### PUT /api/settings
 
