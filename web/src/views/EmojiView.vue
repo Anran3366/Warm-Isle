@@ -32,6 +32,16 @@
           <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
           <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
         </el-radio-group>
+        <div class="filter-right">
+          <el-switch v-model="batchMode" active-text="批量操作" size="small" />
+        </div>
+      </div>
+
+      <div v-if="batchMode && selectedIds.size > 0" class="card batch-bar">
+        <span>已选 <b>{{ selectedIds.size }}</b> 项</span>
+        <el-button type="danger" size="small" @click="batchDelete">批量删除</el-button>
+        <el-button size="small" @click="openBatchEdit">批量改标签</el-button>
+        <el-button size="small" @click="selectedIds.clear()">取消选择</el-button>
       </div>
 
       <EmptyState
@@ -46,10 +56,22 @@
       </EmptyState>
 
       <div v-else class="emoji-grid">
-        <div v-for="em in filteredEmojis" :key="em.id" class="card emoji-card" :class="{ disabled: !em.enabled }">
+        <div
+          v-for="em in filteredEmojis" :key="em.id"
+          class="card emoji-card"
+          :class="{ disabled: !em.enabled, selected: selectedIds.has(em.id) }"
+          draggable="true"
+          @dragstart="onDragStart($event, em)"
+          @dragover.prevent
+          @drop="onDrop($event, em)"
+        >
           <div class="emoji-img-wrap">
             <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]" />
-            <div class="emoji-overlay">
+            <div v-if="batchMode" class="select-check" @click.stop="toggleSelect(em.id)">
+              <el-icon v-if="selectedIds.has(em.id)" :size="18" color="var(--c-primary)"><Select /></el-icon>
+              <div v-else class="check-empty" />
+            </div>
+            <div v-else class="emoji-overlay">
               <el-switch v-model="em.enabled" size="small" :aria-label="'切换' + em.emoTags.join('') + '的启用状态'" @change="toggleEnabled(em)" />
             </div>
             <div class="source-badge" :class="'source-' + em.source">
@@ -112,13 +134,38 @@
         <el-button type="primary" :loading="saving" @click="saveEdit">保存</el-button>
       </template>
     </el-dialog>
+
+    <el-dialog v-model="showBatchEdit" title="批量改标签" width="440px">
+      <el-form label-width="90px">
+        <el-form-item label="追加表情标签">
+          <el-select
+            v-model="batchEmoTags"
+            multiple filterable allow-create default-first-option
+            placeholder="输入后回车"
+            style="width: 100%"
+          />
+        </el-form-item>
+        <el-form-item label="追加场景标签">
+          <el-select
+            v-model="batchSceneTags"
+            multiple filterable allow-create default-first-option
+            placeholder="输入后回车"
+            style="width: 100%"
+          />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="showBatchEdit = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveBatchEdit">保存</el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
 defineOptions({ name: 'EmojiView' })
 import { ref, computed, onMounted } from 'vue'
-import { UploadFilled, PictureRounded, WarningFilled, InfoFilled } from '@element-plus/icons-vue'
+import { UploadFilled, PictureRounded, WarningFilled, InfoFilled, Select } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import type { UploadFile } from 'element-plus'
 import { api } from '@/api/client'
@@ -134,6 +181,12 @@ const saving = ref(false)
 const sourceFilter = ref<'all' | 'upload' | 'auto'>('all')
 const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; enabled: boolean } | null>(null)
 const uploadRef = ref()
+const batchMode = ref(false)
+const selectedIds = ref<Set<string>>(new Set())
+const showBatchEdit = ref(false)
+const batchEmoTags = ref<string[]>([])
+const batchSceneTags = ref<string[]>([])
+let dragId: string | null = null
 
 const uploadCount = computed(() => emojis.value.filter(e => e.source === 'upload').length)
 const autoCount = computed(() => emojis.value.filter(e => e.source === 'auto').length)
@@ -226,6 +279,71 @@ async function removeEmoji(em: Emoji) {
   } catch { /* cancelled */ }
 }
 
+function toggleSelect(id: string) {
+  const s = new Set(selectedIds.value)
+  if (s.has(id)) s.delete(id); else s.add(id)
+  selectedIds.value = s
+}
+
+async function batchDelete() {
+  if (selectedIds.value.size === 0) return
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${selectedIds.value.size} 个表情包？`, '批量删除', {
+      confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
+    })
+    const ids = [...selectedIds.value]
+    await Promise.all(ids.map(id => api(`/emoji/${id}`, { method: 'DELETE' })))
+    emojis.value = emojis.value.filter(e => !ids.includes(e.id))
+    selectedIds.value = new Set()
+    ElMessage.success(`已删除 ${ids.length} 个`)
+  } catch { /* cancelled */ }
+}
+
+function openBatchEdit() {
+  batchEmoTags.value = []
+  batchSceneTags.value = []
+  showBatchEdit.value = true
+}
+
+async function saveBatchEdit() {
+  const ids = [...selectedIds.value]
+  if (ids.length === 0) return
+  saving.value = true
+  try {
+    for (const id of ids) {
+      const em = emojis.value.find(e => e.id === id)
+      if (!em) continue
+      const newEmoTags = [...new Set([...em.emoTags, ...batchEmoTags.value])]
+      const newSceneTags = [...new Set([...em.sceneTags, ...batchSceneTags.value])]
+      await api(`/emoji/${id}`, { method: 'PUT', body: { emoTags: newEmoTags, sceneTags: newSceneTags } })
+      em.emoTags = newEmoTags
+      em.sceneTags = newSceneTags
+    }
+    showBatchEdit.value = false
+    ElMessage.success('已更新')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '更新失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+function onDragStart(e: DragEvent, em: Emoji) {
+  if (batchMode.value) { e.preventDefault(); return }
+  dragId = em.id
+  e.dataTransfer!.effectAllowed = 'move'
+}
+
+function onDrop(e: DragEvent, target: Emoji) {
+  if (!dragId || dragId === target.id) return
+  const fromIdx = emojis.value.findIndex(x => x.id === dragId)
+  const toIdx = emojis.value.findIndex(x => x.id === target.id)
+  if (fromIdx < 0 || toIdx < 0) return
+  const [moved] = emojis.value.splice(fromIdx, 1)
+  emojis.value.splice(toIdx, 0, moved)
+  dragId = null
+}
+
 onMounted(() => loadData())
 </script>
 
@@ -251,11 +369,21 @@ onMounted(() => loadData())
   background: var(--c-primary-weak); border-radius: 8px;
   font-size: 12px; color: var(--c-primary);
 }
-.filter-bar { padding: 12px 16px; }
+.filter-bar { padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
+.filter-right { display: flex; align-items: center; gap: 8px; }
+.batch-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--c-primary-weak); }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px; color: var(--c-text-2); }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
-.emoji-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; transition: opacity 0.2s; }
+.emoji-card { padding: 0; overflow: hidden; display: flex; flex-direction: column; transition: opacity 0.2s, box-shadow 0.15s; cursor: grab; }
 .emoji-card.disabled { opacity: 0.5; }
+.emoji-card.selected { box-shadow: 0 0 0 2px var(--c-primary); }
+.select-check {
+  position: absolute; top: 8px; left: 8px;
+  background: rgba(255,255,255,0.9); border-radius: 50%;
+  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
+  cursor: pointer;
+}
+.check-empty { width: 16px; height: 16px; border: 2px solid var(--c-border); border-radius: 50%; }
 .emoji-img-wrap { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--c-bg); }
 .emoji-img { width: 100%; height: 100%; }
 .emoji-overlay {
