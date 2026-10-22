@@ -92,7 +92,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
-  ChatDotRound, Setting, Document, Moon, Sunny, Expand
+  ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
@@ -109,6 +109,7 @@ const isMobile = ref(false)
 
 const menuItems = [
   { path: '/dashboard', icon: 'Odometer', label: '仪表盘' },
+  { path: '/chat', icon: 'ChatLineSquare', label: '聊天记录' },
   { path: '/persona', icon: 'User', label: '人设' },
   { path: '/memory', icon: 'Collection', label: '记忆' },
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
@@ -120,6 +121,7 @@ const menuItems = [
 
 const routeLoaders: Record<string, () => Promise<any>> = {
   '/dashboard': () => import('@/views/DashboardView.vue'),
+  '/chat': () => import('@/views/ChatView.vue'),
   '/persona': () => import('@/views/PersonaView.vue'),
   '/memory': () => import('@/views/MemoryView.vue'),
   '/emoji': () => import('@/views/EmojiView.vue'),
@@ -142,6 +144,7 @@ function checkMobile() {
 
 const routeToComponent: Record<string, string> = {
   dashboard: 'DashboardView',
+  chat: 'ChatView',
   persona: 'PersonaView',
   memory: 'MemoryView',
   emoji: 'EmojiView',

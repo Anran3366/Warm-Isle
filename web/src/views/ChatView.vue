@@ -1,0 +1,216 @@
+<template>
+  <div class="chat-page">
+    <div v-if="loading" class="card">
+      <el-skeleton :rows="10" animated />
+    </div>
+
+    <template v-else-if="!error">
+      <div class="card toolbar">
+        <el-input
+          v-model="searchText"
+          placeholder="搜索聊天记录…"
+          clearable
+          class="search-input"
+          :prefix-icon="Search"
+        />
+        <span class="search-count num" v-if="searchText.trim()">
+          {{ matchCount }} 条结果
+        </span>
+      </div>
+
+      <div class="card chat-card">
+        <EmptyState
+          v-if="groupedMessages.length === 0"
+          title="还没有聊天记录"
+          desc="机器人开始聊天后，记录会出现在这里"
+          :illustration="emptyLogs"
+        />
+        <div v-else ref="chatListRef" class="chat-list">
+          <div v-for="group in groupedMessages" :key="group.date" class="date-group">
+            <div class="date-header">
+              <span class="date-label">{{ group.date }}</span>
+            </div>
+            <div
+              v-for="msg in group.messages"
+              :key="msg.id"
+              :id="'msg-' + msg.id"
+              class="message-row"
+              :class="'role-' + msg.role"
+            >
+              <div class="msg-avatar">
+                <span v-if="msg.role === 'user'" class="avatar avatar-user">你</span>
+                <span v-else class="avatar avatar-bot">{{ personaName }}</span>
+              </div>
+              <div class="msg-body">
+                <div class="msg-bubble" v-html="highlightText(msg.content)" />
+                <span class="msg-time num">{{ formatMsgTime(msg.createdAt) }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </template>
+
+    <div v-else class="card error-card">
+      <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
+      <p>加载失败：{{ error }}</p>
+      <el-button type="primary" @click="loadData">重试</el-button>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+defineOptions({ name: 'ChatView' })
+import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { Search, WarningFilled } from '@element-plus/icons-vue'
+import { api } from '@/api/client'
+import type { ChatMessage, Page } from '@/api/types'
+import EmptyState from '@/components/EmptyState.vue'
+import emptyLogs from '@/assets/illustrations/empty-logs.svg'
+
+const messages = ref<ChatMessage[]>([])
+const loading = ref(true)
+const error = ref('')
+const searchText = ref('')
+const chatListRef = ref<HTMLElement | null>(null)
+const personaName = '小满'
+
+interface DateGroup {
+  date: string
+  messages: ChatMessage[]
+}
+
+const groupedMessages = computed<DateGroup[]>(() => {
+  const filtered = searchText.value.trim()
+    ? messages.value.filter(m => m.content.includes(searchText.value.trim()))
+    : messages.value
+
+  const groups: Record<string, ChatMessage[]> = {}
+  for (const msg of filtered) {
+    const date = msg.createdAt.slice(0, 10)
+    const label = formatDateLabel(date)
+    if (!groups[label]) groups[label] = []
+    groups[label].push(msg)
+  }
+
+  return Object.entries(groups).map(([date, msgs]) => ({ date, messages: msgs }))
+})
+
+const matchCount = computed(() => {
+  if (!searchText.value.trim()) return 0
+  return messages.value.filter(m => m.content.includes(searchText.value.trim())).length
+})
+
+function formatDateLabel(dateStr: string): string {
+  const d = new Date(dateStr)
+  const now = new Date()
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  const yesterday = new Date(today.getTime() - 86400000)
+
+  if (d >= today) return '今天'
+  if (d >= yesterday) return '昨天'
+  return `${d.getMonth() + 1}月${d.getDate()}日`
+}
+
+function formatMsgTime(iso: string): string {
+  if (!iso) return ''
+  const d = new Date(iso)
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+}
+
+function highlightText(text: string): string {
+  const q = searchText.value.trim()
+  if (!q) return escapeHtml(text)
+  const escaped = escapeHtml(text)
+  const qEscaped = escapeHtml(q)
+  const regex = new RegExp(`(${qEscaped.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})`, 'gi')
+  return escaped.replace(regex, '<mark class="search-highlight">$1</mark>')
+}
+
+function escapeHtml(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+watch(searchText, () => {
+  nextTick(() => {
+    const firstMark = chatListRef.value?.querySelector('.search-highlight')
+    if (firstMark) {
+      firstMark.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }
+  })
+})
+
+async function loadData() {
+  loading.value = true
+  error.value = ''
+  try {
+    const page = await api<Page<ChatMessage>>('/messages?page=1&size=200')
+    messages.value = page.items
+  } catch (e: any) {
+    error.value = e?.message ?? '未知错误'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => loadData())
+</script>
+
+<style scoped>
+.chat-page { display: flex; flex-direction: column; gap: 16px; }
+.toolbar { display: flex; align-items: center; gap: 12px; }
+.search-input { max-width: 400px; }
+.search-count { font-size: 13px; color: var(--c-text-2); }
+.chat-card { padding: 0; overflow: hidden; }
+.chat-list { max-height: 680px; overflow-y: auto; padding: 16px; }
+.date-group { margin-bottom: 20px; }
+.date-header {
+  display: flex; justify-content: center; margin-bottom: 12px;
+}
+.date-label {
+  font-size: 12px; color: var(--c-text-2); background: var(--c-bg);
+  padding: 2px 12px; border-radius: 10px;
+}
+.message-row {
+  display: flex; gap: 10px; margin-bottom: 12px;
+  align-items: flex-start;
+}
+.message-row.role-assistant { flex-direction: row; }
+.message-row.role-user { flex-direction: row-reverse; }
+.msg-avatar { flex-shrink: 0; }
+.avatar {
+  display: flex; align-items: center; justify-content: center;
+  width: 32px; height: 32px; border-radius: 50%;
+  font-size: 12px; font-weight: 600;
+}
+.avatar-user { background: var(--c-primary-weak); color: var(--c-primary); }
+.avatar-bot { background: var(--c-bg); color: var(--c-text-2); border: 1px solid var(--c-border); }
+.msg-body { max-width: 70%; display: flex; flex-direction: column; gap: 4px; }
+.message-row.role-user .msg-body { align-items: flex-end; }
+.msg-bubble {
+  padding: 10px 14px; border-radius: 14px;
+  font-size: 14px; line-height: 1.6; word-break: break-word;
+}
+.message-row.role-assistant .msg-bubble {
+  background: var(--c-bg); border: 1px solid var(--c-border);
+  border-top-left-radius: 4px;
+}
+.message-row.role-user .msg-bubble {
+  background: var(--c-primary-weak); color: var(--c-text);
+  border-top-right-radius: 4px;
+}
+.msg-time { font-size: 11px; color: var(--c-text-2); }
+:deep(.search-highlight) {
+  background: #fde68a; color: #92400e; border-radius: 2px; padding: 0 1px;
+}
+[data-theme="dark"] :deep(.search-highlight) {
+  background: #92400e; color: #fde68a;
+}
+.error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
+
+@media (max-width: 768px) {
+  .search-input { max-width: 100%; width: 100%; }
+  .toolbar { flex-direction: column; align-items: stretch; }
+  .msg-body { max-width: 80%; }
+}
+</style>
