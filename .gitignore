@@ -56,3 +56,6 @@ __pycache__/
 # 本地 ONNX 模型（体积大，按需导出）
 guard/models/
 .tmp/
+# 前端构建产物（由 scripts/build-all.bat 生成，不入库）
+src/main/resources/static/*
+!src/main/resources/static/.gitkeep
