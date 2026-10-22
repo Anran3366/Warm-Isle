@@ -49,16 +49,18 @@ public class ProactiveService {
     private final MessageStore messages;
     private final IntentDetector intents;
     private final ProactiveComposer composer;
+    private final PushConfig config;
     private final ObjectProvider<OneBotClient> clientProvider;
 
     public ProactiveService(ProactiveStore store, FollowupStore followups, MessageStore messages,
-                            IntentDetector intents, ProactiveComposer composer,
+                            IntentDetector intents, ProactiveComposer composer, PushConfig config,
                             ObjectProvider<OneBotClient> clientProvider) {
         this.store = store;
         this.followups = followups;
         this.messages = messages;
         this.intents = intents;
         this.composer = composer;
+        this.config = config;
         this.clientProvider = clientProvider;
     }
 
@@ -136,7 +138,7 @@ public class ProactiveService {
         if (st.suspended()) {
             return;
         }
-        if (store.todayCount(qqId) >= DAILY_LIMIT) {
+        if (store.todayCount(qqId) >= config.dailyLimit()) {
             return;
         }
         LocalDateTime lastProactive = parse(st.lastProactiveAt());
@@ -152,11 +154,13 @@ public class ProactiveService {
             }
 
             // 日程型：早安 / 晚安，各每天一次
-            if (inWindow(now, MORNING_FROM, MORNING_TO) && store.sentToday(qqId, "morning") == 0) {
+            if (config.morningEnabled() && inWindow(now, config.morningFrom(), config.morningTo())
+                    && store.sentToday(qqId, "morning") == 0) {
                 sendScheduled(qqId, "morning", "现在是你日常的早安时间，主动跟对方打个招呼，可以顺带提一句你记得的事");
                 return;
             }
-            if (inWindow(now, EVENING_FROM, EVENING_TO) && store.sentToday(qqId, "evening") == 0) {
+            if (config.eveningEnabled() && inWindow(now, config.eveningFrom(), config.eveningTo())
+                    && store.sentToday(qqId, "evening") == 0) {
                 sendScheduled(qqId, "evening", "现在是晚上，主动跟对方说句晚安，语气放松，别太长");
                 return;
             }
@@ -169,13 +173,13 @@ public class ProactiveService {
         }
 
         if (st.unansweredCount() == 1 && lastProactive != null
-                && Duration.between(lastProactive, now).toHours() >= NUDGE_AFTER_HOURS) {
+                && Duration.between(lastProactive, now).toHours() >= config.nudgeAfterHours()) {
             sendNudge(qqId, st);
             return;
         }
 
         if (st.unansweredCount() >= 2 && lastProactive != null
-                && Duration.between(lastProactive, now).toHours() >= SUSPEND_AFTER_HOURS) {
+                && Duration.between(lastProactive, now).toHours() >= config.suspendAfterHours()) {
             store.suspend(qqId);
             followups.closeAll(qqId);
             log.info("qqId={} 连续未回复，已停止主动消息", qqId);
@@ -244,7 +248,7 @@ public class ProactiveService {
         if (lastUser == null) {
             return false;
         }
-        return Duration.between(lastUser, now).toHours() >= SILENCE_AFTER_HOURS;
+        return Duration.between(lastUser, now).toHours() >= config.idleHours();
     }
 
     private boolean send(long qqId, String text) {
@@ -259,7 +263,7 @@ public class ProactiveService {
 
     private boolean isQuiet(LocalDateTime now) {
         LocalTime t = now.toLocalTime();
-        return !t.isBefore(QUIET_START) || t.isBefore(QUIET_END);
+        return !t.isBefore(config.quietFrom()) || t.isBefore(config.quietTo());
     }
 
     private LocalDateTime parse(String s) {

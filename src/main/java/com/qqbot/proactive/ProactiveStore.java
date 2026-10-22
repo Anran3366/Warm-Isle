@@ -88,6 +88,54 @@ public class ProactiveStore {
         setTeaseNext(qqId, false);
     }
 
+    /** 发送历史（后台展示） */
+    public java.util.List<java.util.Map<String, Object>> historyPage(long qqId, String type,
+                                                                     int offset, int limit) {
+        StringBuilder sql = new StringBuilder(
+                "SELECT id, type, content, sent_at FROM proactive_log WHERE qq_id=?");
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(qqId);
+        if (type != null && !type.isBlank()) {
+            sql.append(" AND type=?");
+            args.add(type);
+        }
+        sql.append(" ORDER BY id DESC LIMIT ? OFFSET ?");
+        args.add(limit);
+        args.add(offset);
+
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("id", String.valueOf(rs.getLong("id")));
+                    m.put("type", rs.getString("type"));
+                    m.put("content", rs.getString("content"));
+                    m.put("sentAt", rs.getString("sent_at"));
+                    list.add(m);
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
+
+    public long historyCount(long qqId, String type) {
+        StringBuilder sql = new StringBuilder("SELECT COUNT(*) FROM proactive_log WHERE qq_id=?");
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql.toString())) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /** 最近一条主动消息的内容，用于去重 */
     public String lastContent(long qqId) {
         return recentContents(qqId, 1).stream().findFirst().orElse(null);
