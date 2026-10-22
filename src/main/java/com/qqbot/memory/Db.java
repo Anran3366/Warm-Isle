@@ -91,6 +91,15 @@ public class Db {
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS auth_sessions (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              token_hash TEXT NOT NULL UNIQUE,
+              created_at TEXT NOT NULL,
+              expires_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_auth_expires ON auth_sessions(expires_at)",
+            """
             CREATE TABLE IF NOT EXISTS proactive_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               qq_id INTEGER NOT NULL,

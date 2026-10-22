@@ -24,6 +24,9 @@ qqbot:
     history-rounds: 10
   persona:
     name: ${BOT_NAME:小满}
+  admin:
+    password: ${ADMIN_PASSWORD:}
+    session-ttl-days: 7
   image:
     enabled: true
     max-per-message: 3

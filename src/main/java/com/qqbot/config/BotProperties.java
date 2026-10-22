@@ -17,6 +17,7 @@ public class BotProperties {
     private final Persona persona = new Persona();
     private final Db db = new Db();
     private final Image image = new Image();
+    private final Admin admin = new Admin();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -39,6 +40,34 @@ public class BotProperties {
 
     public Image getImage() {
         return image;
+    }
+
+    public Admin getAdmin() {
+        return admin;
+    }
+
+    /** 管理后台认证配置 */
+    public static class Admin {
+        /** 后台登录密码，来自 .env 的 ADMIN_PASSWORD；为空则不做鉴权（仅本机调试） */
+        private String password = "";
+        /** 会话有效期（天） */
+        private int sessionTtlDays = 7;
+
+        public String getPassword() {
+            return password;
+        }
+
+        public void setPassword(String password) {
+            this.password = password;
+        }
+
+        public int getSessionTtlDays() {
+            return sessionTtlDays;
+        }
+
+        public void setSessionTtlDays(int sessionTtlDays) {
+            this.sessionTtlDays = sessionTtlDays;
+        }
     }
 
     public List<Long> getWhitelist() {

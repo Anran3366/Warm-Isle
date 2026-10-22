@@ -102,3 +102,14 @@ E:\qqbot\scripts\restore-db.bat "E:\backup\qqbot\qqbot-20261022-213703.db"
 ```
 
 > 备份只写本地磁盘，不做异地。要防灾可再同步到网盘/另一块盘。
+## 8. 管理后台登录
+
+- 密码配置在 `E:\qqbot\.env` 的 `ADMIN_PASSWORD`，改完重启服务生效
+- 登录：`POST /api/auth/login  {"password":"..."}` → 返回 `{"ok":true}` 并种 HttpOnly cookie（7 天）
+- 除 `login`、`/api/ping` 外，所有 `/api/**` 都需要登录，未登录返回 401
+- 忘记密码：直接改 `.env` 里的 `ADMIN_PASSWORD` 再 `nssm restart qqbot`
+- 用 curl 自测：
+  ```bat
+  curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login -H "Content-Type: application/json" --data-binary "@login.json"
+  curl -b cookies.txt http://127.0.0.1:8080/api/status
+  ```
