@@ -85,12 +85,8 @@ public class ChatVoiceReplier {
         return false;
     }
 
-    /** 夜间按配置概率用语音（0 表示从不主动用语音） */
+    /** 全天按配置概率用语音（0 表示从不主动用语音） */
     private boolean rollChance() {
-        int hour = LocalDateTime.now().getHour();
-        if (hour < props.getVoice().getNightFromHour()) {
-            return false;
-        }
         double probability = props.getVoice().getChatProbability();
         if (probability <= 0) {
             return false;

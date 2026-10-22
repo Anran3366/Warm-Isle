@@ -19,7 +19,7 @@
           <el-form-item label="启用语音">
             <el-switch v-model="form.enabled" />
           </el-form-item>
-          <el-form-item label="夜间语音概率">
+          <el-form-item label="语音概率">
             <div class="prob-box">
               <div class="prob-head">
                 <span class="prob-value">{{ chatProbability }}%</span>
@@ -42,7 +42,7 @@
                 <el-button size="small" round @click="setProb(100)">总是</el-button>
               </div>
               <div class="field-hint">
-                只在 21:00 之后、且你没明确要求语音时按这个概率发；明确说「发个语音」永远 100%。
+                每次回复都有这个概率用语音；明确说「发个语音」永远 100%。
               </div>
             </div>
           </el-form-item>
@@ -156,13 +156,13 @@ watch(chatProbability, (v) => {
 
 const probCaption = computed(() => {
   if (chatProbability.value === 0) {
-    return '夜里也不会主动发语音'
+    return '不会主动发语音'
   }
   if (chatProbability.value >= 100) {
-    return '夜里每条回复都用语音'
+    return '每条回复都用语音'
   }
   const every = Math.max(1, Math.round(100 / chatProbability.value))
-  return '夜里大约每 ' + every + ' 条回复会有 1 条语音'
+  return '大约每 ' + every + ' 条回复会有 1 条语音'
 })
 
 function setProb(value: number) {

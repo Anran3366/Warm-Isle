@@ -60,7 +60,7 @@ public class VoiceController {
         body.put("format", "wav");
         body.put("voices", VOICES);
         body.put("chatProbability", props.getVoice().getChatProbability());
-        body.put("nightFromHour", props.getVoice().getNightFromHour());
+
         Map<String, Object> cloneInfo = new LinkedHashMap<>();
         cloneInfo.put("enabled", clone.enabled());
         cloneInfo.put("hasRef", clone.hasRef());
@@ -79,10 +79,6 @@ public class VoiceController {
             double p = Math.max(0, Math.min(1, n.doubleValue()));
             props.getVoice().setChatProbability(p);
             settingsRef.set("voice.chatProbability", String.valueOf(p));
-        }
-        if (body.get("nightFromHour") instanceof Number n) {
-            props.getVoice().setNightFromHour(n.intValue());
-            settingsRef.set("voice.nightFromHour", String.valueOf(n.intValue()));
         }
         return config();
     }

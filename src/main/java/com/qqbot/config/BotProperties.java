@@ -53,10 +53,8 @@ public class BotProperties {
 
     /** 聊天中发语音的策略 */
     public static class Voice {
-        /** 夜间触发概率（0~1），0 表示从不主动发 */
+        /** 用语音回复的概率（0~1），0 表示从不主动发 */
         private double chatProbability = 0.2;
-        /** 从几点开始算夜间 */
-        private int nightFromHour = 21;
 
         public double getChatProbability() {
             return chatProbability;
@@ -64,14 +62,6 @@ public class BotProperties {
 
         public void setChatProbability(double chatProbability) {
             this.chatProbability = chatProbability;
-        }
-
-        public int getNightFromHour() {
-            return nightFromHour;
-        }
-
-        public void setNightFromHour(int nightFromHour) {
-            this.nightFromHour = nightFromHour;
         }
     }
 
