@@ -86,7 +86,7 @@ const pushHistory: PushRecord[] = [
   { id: 'x2', type: 'idle', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00`, replied: false }
 ]
 
-const settings: Settings = {
+let settings: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
   dailyBudget: 1.0,
@@ -151,7 +151,17 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
-  if (p === '/settings') return w(settings)
+  if (p === '/settings') {
+    if (method === 'PUT' && body) {
+      const next = body as Partial<Settings>
+      settings = {
+        ...settings,
+        ...next,
+        vision: { ...settings.vision, ...(next.vision ?? {}) }
+      }
+    }
+    return w(settings)
+  }
   if (p === '/topic-block') {
     if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
     return w(cloneTopicBlock(topicBlock))

@@ -95,10 +95,11 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'SettingsView' })
-import { ref, watch, onMounted } from 'vue'
+import { nextTick, ref, watch, onMounted } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
+import { DEFAULT_SETTINGS, normalizeSettings } from '@/api/adapters'
 import type { Settings } from '@/api/types'
 import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 import { useTheme } from '@/composables/useTheme'
@@ -106,25 +107,25 @@ import { useTheme } from '@/composables/useTheme'
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 const { themeMode, colorTheme, setThemeMode, setColorTheme } = useTheme()
 
-const form = ref<Settings>({
-  model: 'deepseek-flash',
-  temperature: 0.8,
-  dailyBudget: 1.0,
-  contextRounds: 20,
-  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
-})
+const form = ref<Settings>(normalizeSettings(DEFAULT_SETTINGS))
 const loading = ref(true)
 const saving = ref(false)
 const error = ref('')
+let suppressDirty = false
 
-watch(form, () => markDirty(), { deep: true })
+watch(form, () => {
+  if (!suppressDirty) markDirty()
+}, { deep: true })
 
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const cfg = await api<Settings>('/settings')
-    form.value = { ...cfg }
+    const cfg = normalizeSettings(await api<unknown>('/settings'))
+    suppressDirty = true
+    form.value = cfg
+    await nextTick()
+    suppressDirty = false
     markClean()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
@@ -136,9 +137,26 @@ async function loadData() {
 async function save() {
   saving.value = true
   try {
-    await api('/settings', { method: 'PUT', body: form.value })
+    const before = JSON.parse(JSON.stringify(form.value)) as Settings
+    const saved = normalizeSettings(await api<unknown>('/settings', { method: 'PUT', body: form.value }))
+
+    suppressDirty = true
+    form.value = saved
+    await nextTick()
+    suppressDirty = false
     markClean()
-    ElMessage.success('设置已保存')
+
+    // 后端第 2 批只支持部分字段；没被接受的字段会从服务端值恢复，明确告知用户
+    const ignored: string[] = []
+    if (before.dailyBudget !== saved.dailyBudget) ignored.push('每日预算')
+    if (before.vision.maxSize !== saved.vision.maxSize) ignored.push('图片最大边长')
+    if (before.vision.emojiAutoImport !== saved.vision.emojiAutoImport) ignored.push('表情自动入库')
+
+    if (ignored.length > 0) {
+      ElMessage.warning(`已保存；${ignored.join('、')} 后端暂未支持，已恢复服务端值`)
+    } else {
+      ElMessage.success('设置已保存')
+    }
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
   } finally {

@@ -78,7 +78,7 @@ const push: PushConfig = {
 
 const pushHistory: PushRecord[] = []
 
-const settings: Settings = {
+let settings: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
   dailyBudget: 1.0,
@@ -137,7 +137,17 @@ export function mockForExtreme<T>(path: string, method: string, body?: unknown):
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
-  if (p === '/settings') return w(settings)
+  if (p === '/settings') {
+    if (method === 'PUT' && body) {
+      const next = body as Partial<Settings>
+      settings = {
+        ...settings,
+        ...next,
+        vision: { ...settings.vision, ...(next.vision ?? {}) }
+      }
+    }
+    return w(settings)
+  }
   if (p === '/topic-block') {
     if (method === 'PUT' && body) topicBlock = cloneTopicBlock(body as TopicBlockConfig)
     return w(cloneTopicBlock(topicBlock))

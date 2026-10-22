@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { normalizeStatus } from './adapters'
+import { DEFAULT_SETTINGS, normalizeSettings, normalizeStatus } from './adapters'
 
 describe('normalizeStatus', () => {
   it('keeps the contract shape unchanged', () => {
@@ -35,6 +35,33 @@ describe('normalizeStatus', () => {
       today: { messages: 0, cost: 0, tokens: 0 },
       persona: null,
       memory: { facts: 0, pending: 0, lastExtractedAt: null }
+    })
+  })
+})
+
+describe('normalizeSettings', () => {
+  it('keeps the backend settings shape', () => {
+    const raw = {
+      model: 'deepseek-chat',
+      temperature: 1.1,
+      dailyBudget: 2.5,
+      contextRounds: 12,
+      maxTokens: 600,
+      vision: { enabled: false, maxPerMessage: 2, maxSize: 768, dailyLimit: 10, emojiAutoImport: false }
+    }
+    expect(normalizeSettings(raw)).toEqual({
+      model: 'deepseek-chat',
+      temperature: 1.1,
+      dailyBudget: 2.5,
+      contextRounds: 12,
+      vision: { enabled: false, maxPerMessage: 2, maxSize: 768, dailyLimit: 10, emojiAutoImport: false }
+    })
+  })
+
+  it('fills missing fields from defaults', () => {
+    expect(normalizeSettings({ model: 'qwen-max' })).toEqual({
+      ...DEFAULT_SETTINGS,
+      model: 'qwen-max'
     })
   })
 })

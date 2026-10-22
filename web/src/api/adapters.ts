@@ -1,4 +1,4 @@
-import type { StatusResp } from './types'
+import type { Settings, StatusResp } from './types'
 
 /**
  * 后端 /api/status 目前有两种形态：
@@ -27,6 +27,47 @@ export interface BackendStatus {
   uptimeSeconds?: number
 }
 
+export const DEFAULT_SETTINGS: Settings = {
+  model: 'deepseek-flash',
+  temperature: 0.8,
+  dailyBudget: 1.0,
+  contextRounds: 20,
+  vision: {
+    enabled: true,
+    maxPerMessage: 3,
+    maxSize: 1024,
+    dailyLimit: 30,
+    emojiAutoImport: true
+  }
+}
+
+function num(value: unknown, fallback: number): number {
+  const n = Number(value)
+  return Number.isFinite(n) ? n : fallback
+}
+
+function bool(value: unknown, fallback: boolean): boolean {
+  return typeof value === 'boolean' ? value : fallback
+}
+
+/** 后端可能少给字段或带额外字段（如 maxTokens），这里补全成前端 Settings */
+export function normalizeSettings(raw: unknown): Settings {
+  const value = (raw ?? {}) as Partial<Settings> & { vision?: Partial<Settings['vision']> }
+  const vision: Partial<Settings['vision']> = value.vision ?? {}
+  return {
+    model: typeof value.model === 'string' && value.model.trim() ? value.model : DEFAULT_SETTINGS.model,
+    temperature: num(value.temperature, DEFAULT_SETTINGS.temperature),
+    dailyBudget: num(value.dailyBudget, DEFAULT_SETTINGS.dailyBudget),
+    contextRounds: num(value.contextRounds, DEFAULT_SETTINGS.contextRounds),
+    vision: {
+      enabled: bool(vision.enabled, DEFAULT_SETTINGS.vision.enabled),
+      maxPerMessage: num(vision.maxPerMessage, DEFAULT_SETTINGS.vision.maxPerMessage),
+      maxSize: num(vision.maxSize, DEFAULT_SETTINGS.vision.maxSize),
+      dailyLimit: num(vision.dailyLimit, DEFAULT_SETTINGS.vision.dailyLimit),
+      emojiAutoImport: bool(vision.emojiAutoImport, DEFAULT_SETTINGS.vision.emojiAutoImport)
+    }
+  }
+}
 export function normalizeStatus(raw: unknown): StatusResp {
   const value = raw as Record<string, any> | null | undefined
 
