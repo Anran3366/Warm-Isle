@@ -23,10 +23,12 @@
       </div>
 
       <div class="card log-card">
-        <div v-if="filteredLogs.length === 0" class="empty-state">
-          <el-icon :size="40" color="var(--c-text-2)"><Document /></el-icon>
-          <p>暂无日志</p>
-        </div>
+        <EmptyState
+          v-if="filteredLogs.length === 0"
+          title="暂无日志"
+          desc="机器人运行一段时间后这里会有记录"
+          :illustration="emptyLogs"
+        />
         <div v-else class="log-list">
           <div v-for="(log, i) in filteredLogs" :key="i" class="log-row" :class="'level-' + log.level">
             <span class="log-time num">{{ formatTime(log.ts) }}</span>
@@ -51,6 +53,8 @@ import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Refresh, Document, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { LogLine } from '@/api/types'
+import EmptyState from '@/components/EmptyState.vue'
+import emptyLogs from '@/assets/illustrations/empty-logs.svg'
 
 const logs = ref<LogLine[]>([])
 const levelFilter = ref('')

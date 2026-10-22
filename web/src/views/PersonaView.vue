@@ -44,7 +44,14 @@
           </div>
           <div v-if="preview" class="token-breakdown">
             <div v-for="seg in tokenSegments" :key="seg.label" class="token-row">
-              <span class="token-label">{{ seg.label }}</span>
+              <span class="token-label">
+                {{ seg.label }}
+                <el-button
+                  text size="small" class="copy-btn"
+                  :aria-label="'复制' + seg.label + '内容'"
+                  @click="doCopy(seg.text)"
+                ><el-icon :size="12"><CopyDocument /></el-icon></el-button>
+              </span>
               <div class="token-bar-bg">
                 <div class="token-bar" :style="{ width: seg.pct + '%', background: seg.color }" />
               </div>
@@ -116,10 +123,11 @@
 <script setup lang="ts">
 defineOptions({ name: 'PersonaView' })
 import { ref, computed, onMounted } from 'vue'
-import { Plus, User, Refresh, EditPen, WarningFilled } from '@element-plus/icons-vue'
+import { Plus, User, Refresh, EditPen, WarningFilled, CopyDocument } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 import type { Persona, PromptPreview } from '@/api/types'
+import { copyToClipboard } from '@/utils/format'
 
 const personas = ref<Persona[]>([])
 const selected = ref<Persona | null>(null)
@@ -278,6 +286,11 @@ async function create() {
   }
 }
 
+async function doCopy(text: string) {
+  const ok = await copyToClipboard(text)
+  ElMessage[ok ? 'success' : 'error'](ok ? '已复制' : '复制失败')
+}
+
 onMounted(() => {
   loadData()
   loadPreview()
@@ -331,7 +344,9 @@ onMounted(() => {
 .md-preview :deep(.md-empty) { color: var(--c-text-2); font-style: italic; }
 .token-breakdown { display: flex; flex-direction: column; gap: 8px; margin-top: 8px; }
 .token-row { display: flex; align-items: center; gap: 8px; }
-.token-label { font-size: 12px; color: var(--c-text-2); width: 36px; flex-shrink: 0; }
+.token-label { font-size: 12px; color: var(--c-text-2); width: 56px; flex-shrink: 0; display: flex; align-items: center; gap: 2px; }
+.token-label .copy-btn { padding: 2px; opacity: 0.4; transition: opacity 0.15s; min-height: 0; }
+.token-label .copy-btn:hover { opacity: 1; }
 .token-bar-bg { flex: 1; height: 8px; background: var(--c-bg); border-radius: 4px; overflow: hidden; }
 .token-bar { height: 100%; border-radius: 4px; transition: width 0.3s; }
 .token-pct { font-size: 12px; color: var(--c-text-2); width: 36px; text-align: right; }

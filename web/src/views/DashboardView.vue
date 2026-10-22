@@ -24,19 +24,19 @@
 
         <div class="card stat-card">
           <div class="stat-label">今日消息</div>
-          <div class="stat-value num">{{ status?.today.messages ?? 0 }}</div>
+          <div class="stat-value num">{{ messagesCount.value }}</div>
           <div class="stat-sub">条对话</div>
         </div>
 
         <div class="card stat-card">
           <div class="stat-label">今日花费</div>
-          <div class="stat-value num accent">¥{{ (status?.today.cost ?? 0).toFixed(2) }}</div>
-          <div class="stat-sub num">{{ status?.today.tokens?.toLocaleString() ?? '0' }} tokens</div>
+          <div class="stat-value num accent">¥{{ costCount.value }}</div>
+          <div class="stat-sub num">{{ tokensCount.value }} tokens</div>
         </div>
 
         <div class="card stat-card">
           <div class="stat-label">记忆库</div>
-          <div class="stat-value num">{{ status?.memory.facts ?? 0 }}</div>
+          <div class="stat-value num">{{ factsCount.value }}</div>
           <div class="stat-sub">
             {{ status?.memory.pending ? `${status.memory.pending} 条待确认` : '无待确认' }}
           </div>
@@ -73,6 +73,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp, UsagePoint } from '@/api/types'
+import { useCountUp } from '@/utils/format'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
 
@@ -83,6 +84,11 @@ const error = ref('')
 const chartRef = ref<HTMLElement | null>(null)
 const chartMode = ref<'cost' | 'tokens'>('cost')
 let chart: echarts.ECharts | null = null
+
+const messagesCount = useCountUp(0, 600, 0)
+const costCount = useCountUp(0, 600, 2)
+const tokensCount = useCountUp(0, 600, 0)
+const factsCount = useCountUp(0, 600, 0)
 
 function formatUptime(sec: number): string {
   const d = Math.floor(sec / 86400)
@@ -102,8 +108,18 @@ async function loadData() {
     ])
     status.value = s
     usage.value = u
+    // Set countUp targets
+    messagesCount.target = s.today.messages
+    costCount.target = s.today.cost
+    tokensCount.target = s.today.tokens
+    factsCount.target = s.memory.facts
     await nextTick()
     renderChart()
+    // Trigger number animations
+    messagesCount.start()
+    costCount.start()
+    tokensCount.start()
+    factsCount.start()
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {
@@ -132,6 +148,8 @@ function renderChart() {
   const dates = usage.value.map(u => u.date.slice(5))
   const isCost = chartMode.value === 'cost'
   chart.setOption({
+    animationDuration: 800,
+    animationEasing: 'cubicOut',
     tooltip: {
       trigger: 'axis',
       backgroundColor: colors.tooltipBg,

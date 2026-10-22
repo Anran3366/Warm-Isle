@@ -1,4 +1,5 @@
 <template>
+  <a href="#main-content" class="skip-link">跳到主要内容</a>
   <el-container class="layout">
     <!-- Desktop sidebar -->
     <el-aside v-if="!isMobile" width="220px" class="aside">
@@ -55,7 +56,7 @@
     <el-container>
       <el-header class="header">
         <div class="header-left">
-          <el-button v-if="isMobile" text circle @click="drawerVisible = true" class="hamburger">
+          <el-button v-if="isMobile" text circle @click="drawerVisible = true" class="hamburger" aria-label="打开导航菜单">
             <el-icon :size="20"><Expand /></el-icon>
           </el-button>
           <h1 class="page-title">{{ title }}</h1>
@@ -65,7 +66,7 @@
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
           <span v-if="!isMobile" class="muted">¥{{ status?.today.cost.toFixed(2) ?? '0.00' }}</span>
-          <el-button text circle @click="toggleTheme">
+          <el-button text circle @click="toggleTheme" :aria-label="isDark ? '切换到亮色主题' : '切换到暗色主题'">
             <el-icon :size="18">
               <Moon v-if="isDark" />
               <Sunny v-else />
@@ -73,7 +74,7 @@
           </el-button>
         </div>
       </el-header>
-      <el-main class="main">
+      <el-main id="main-content" class="main" tabindex="-1">
         <router-view v-slot="{ Component }">
           <transition name="fade" mode="out-in">
             <keep-alive :include="cachedViews">
