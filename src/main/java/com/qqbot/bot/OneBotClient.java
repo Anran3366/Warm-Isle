@@ -110,6 +110,25 @@ public class OneBotClient {
         }
     }
 
+    /** 发送私聊图片（base64 内联，OneBot v11 支持 base64://） */
+    public void sendPrivateImage(long userId, byte[] image) {
+        try {
+            ObjectNode root = mapper.createObjectNode();
+            root.put("action", "send_private_msg");
+            ObjectNode params = root.putObject("params");
+            params.put("user_id", userId);
+            ArrayNode message = params.putArray("message");
+            ObjectNode seg = message.addObject();
+            seg.put("type", "image");
+            String b64 = java.util.Base64.getEncoder().encodeToString(image);
+            seg.putObject("data").put("file", "base64://" + b64);
+            root.put("echo", "img_" + System.nanoTime());
+            send(root);
+        } catch (Exception e) {
+            log.error("发送图片给 {} 失败", userId, e);
+        }
+    }
+
     private synchronized void send(ObjectNode node) throws Exception {
         WebSocketSession s = session;
         if (s == null || !s.isOpen()) {

@@ -91,6 +91,16 @@ public class Db {
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS emoji (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              path TEXT NOT NULL,
+              emo_tags TEXT,
+              scene_tags TEXT,
+              enabled INTEGER NOT NULL DEFAULT 1,
+              created_at TEXT
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS personas (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               name TEXT NOT NULL,
