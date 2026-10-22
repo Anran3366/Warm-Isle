@@ -75,3 +75,30 @@ NAPCAT_QUICK_PASSWORD=<QQ密码>
 ## 6. 变更记录
 
 - 2026-10-22：注册 `qqbot` 服务（NSSM 2.24）、创建登录计划任务、配置日志轮转
+
+## 7. 数据备份与恢复
+
+| 项 | 值 |
+|---|---|
+| 备份脚本 | `scripts\backup-db.bat` → `scripts\backup_db.py` |
+| 备份目录 | `E:\backup\qqbot\`（`qqbot-YYYYmmdd-HHMMSS.db`） |
+| 计划任务 | 「QQBot 数据库备份」，每天 **03:00** |
+| 保留策略 | 14 天（更早的自动删除） |
+| 备份方式 | SQLite 在线热备份（`Connection.backup`），**不用停服务** |
+| 校验 | 每次备份后跑 `PRAGMA integrity_check`，不通过则删除该份 |
+
+手动备份：
+
+```bat
+E:\qqbot\scripts\backup-db.bat
+:: 连 .env 一起备份（含密钥，注意保管）
+E:\tools\python311\python.exe E:\qqbot\scripts\backup_db.py --with-env
+```
+
+恢复（会先停服务，并保留当前库为 `qqbot.db.before-restore`）：
+
+```bat
+E:\qqbot\scripts\restore-db.bat "E:\backup\qqbot\qqbot-20261022-213703.db"
+```
+
+> 备份只写本地磁盘，不做异地。要防灾可再同步到网盘/另一块盘。
