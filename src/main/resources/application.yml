@@ -5,8 +5,6 @@ spring:
   application:
     name: ai-companion
   # 从仓库根目录的 .env 读取敏感配置（.env 已被 .gitignore 排除）
-  config:
-    import: optional:file:./.env[.properties]
   jackson:
     default-property-inclusion: non_null
 

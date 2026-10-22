@@ -113,3 +113,8 @@ E:\qqbot\scripts\restore-db.bat "E:\backup\qqbot\qqbot-20261022-213703.db"
   curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login -H "Content-Type: application/json" --data-binary "@login.json"
   curl -b cookies.txt http://127.0.0.1:8080/api/status
   ```
+## 9. 关于 .env 的编码
+
+`.env` 由 `QqBotApplication` 的 `@PropertySource(encoding="UTF-8")` 读取，**支持中文**。
+早期版本用 Spring 默认的 ISO-8859-1 读取，写中文会变成乱码（例如「小满」变成「å°æ»¡」）；
+如果再次出现，用后台「人设」页改名即可，或直接改 `.env` 让 `BOT_NAME` 生效。
