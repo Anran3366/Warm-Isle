@@ -4,6 +4,7 @@ import { fileURLToPath, URL } from 'node:url'
 import AutoImport from 'unplugin-auto-import/vite'
 import Components from 'unplugin-vue-components/vite'
 import { ElementPlusResolver } from 'unplugin-vue-components/resolvers'
+import { VitePWA } from 'vite-plugin-pwa'
 
 // base 必须是 './'：产物要被打进 jar 的 static 目录，由 Spring Boot 提供
 export default defineConfig({
@@ -18,6 +19,34 @@ export default defineConfig({
     Components({
       resolvers: [ElementPlusResolver()],
       dts: 'src/components.d.ts'
+    }),
+    VitePWA({
+      registerType: 'prompt',
+      includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png'],
+      manifest: {
+        name: 'AI Companion 管理后台',
+        short_name: 'AI Companion',
+        description: 'QQ 陪聊机器人管理后台',
+        theme_color: '#e8927c',
+        background_color: '#f7f4f0',
+        display: 'standalone',
+        start_url: './',
+        scope: './',
+        icons: [
+          { src: './pwa-192.png', sizes: '192x192', type: 'image/png' },
+          { src: './pwa-512.png', sizes: '512x512', type: 'image/png' }
+        ]
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,ico,woff2}'],
+        navigateFallback: undefined,
+        runtimeCaching: [
+          {
+            urlPattern: /^https?:\/\/.*\/(api|files)\/.*/i,
+            handler: 'NetworkOnly'
+          }
+        ]
+      }
     })
   ],
   resolve: {
