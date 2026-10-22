@@ -91,6 +91,7 @@ let settings: Settings = {
   temperature: 0.8,
   dailyBudget: 1.0,
   contextRounds: 20,
+  maxTokens: 400,
   vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
 }
 

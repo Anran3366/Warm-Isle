@@ -73,6 +73,7 @@ export interface Settings {
   temperature: number
   dailyBudget: number
   contextRounds: number
+  maxTokens: number
   vision: VisionConfig
 }
 

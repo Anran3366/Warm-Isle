@@ -1,4 +1,4 @@
-import type { Settings, StatusResp } from './types'
+import type { ChatMessage, Settings, StatusResp } from './types'
 
 /**
  * 后端 /api/status 目前有两种形态：
@@ -32,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   temperature: 0.8,
   dailyBudget: 1.0,
   contextRounds: 20,
+  maxTokens: 400,
   vision: {
     enabled: true,
     maxPerMessage: 3,
@@ -59,6 +60,7 @@ export function normalizeSettings(raw: unknown): Settings {
     temperature: num(value.temperature, DEFAULT_SETTINGS.temperature),
     dailyBudget: num(value.dailyBudget, DEFAULT_SETTINGS.dailyBudget),
     contextRounds: num(value.contextRounds, DEFAULT_SETTINGS.contextRounds),
+    maxTokens: num(value.maxTokens, DEFAULT_SETTINGS.maxTokens),
     vision: {
       enabled: bool(vision.enabled, DEFAULT_SETTINGS.vision.enabled),
       maxPerMessage: num(vision.maxPerMessage, DEFAULT_SETTINGS.vision.maxPerMessage),
@@ -68,6 +70,23 @@ export function normalizeSettings(raw: unknown): Settings {
     }
   }
 }
+/** 后端 messages.createdAt 是 "yyyy-MM-dd HH:mm:ss"，浏览器解析成 ISO 更稳 */
+export function normalizeMessage(raw: unknown): ChatMessage {
+  const value = (raw ?? {}) as Record<string, any>
+  const createdAt = String(value.createdAt ?? '')
+  return {
+    id: String(value.id ?? ''),
+    role: value.role === 'assistant' ? 'assistant' : 'user',
+    content: String(value.content ?? ''),
+    kind: String(value.kind ?? 'text'),
+    createdAt: createdAt.includes('T') ? createdAt : createdAt.replace(' ', 'T')
+  }
+}
+
+export function normalizeMessages(raw: unknown[]): ChatMessage[] {
+  return raw.map(normalizeMessage)
+}
+
 export function normalizeStatus(raw: unknown): StatusResp {
   const value = raw as Record<string, any> | null | undefined
 

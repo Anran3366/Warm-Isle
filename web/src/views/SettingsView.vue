@@ -29,6 +29,7 @@
         <el-form :model="form" label-width="120px" class="settings-form">
           <el-form-item label="模型">
             <el-select v-model="form.model" style="width: 240px">
+              <el-option label="DeepSeek Chat" value="deepseek-chat" />
               <el-option label="DeepSeek Flash" value="deepseek-flash" />
               <el-option label="DeepSeek V3" value="deepseek-v3" />
               <el-option label="Qwen Max" value="qwen-max" />
@@ -39,12 +40,16 @@
             <span class="form-hint">越高越有创意，越低越稳定</span>
           </el-form-item>
           <el-form-item label="每日预算">
-            <el-input-number v-model="form.dailyBudget" :min="0.1" :max="10" :step="0.1" :precision="2" />
-            <span class="form-suffix">元/天</span>
+            <el-input-number v-model="form.dailyBudget" :min="0.1" :max="10" :step="0.1" :precision="2" disabled />
+            <span class="form-suffix">元/天（后端暂未支持，只读）</span>
           </el-form-item>
           <el-form-item label="上下文轮数">
             <el-input-number v-model="form.contextRounds" :min="5" :max="50" :step="5" />
             <span class="form-suffix">轮</span>
+          </el-form-item>
+          <el-form-item label="最大回复 tokens">
+            <el-input-number v-model="form.maxTokens" :min="50" :max="2000" :step="50" />
+            <span class="form-suffix">tokens</span>
           </el-form-item>
         </el-form>
       </div>
@@ -61,16 +66,16 @@
             <span class="form-suffix">张</span>
           </el-form-item>
           <el-form-item label="图片最大边长">
-            <el-input-number v-model="form.vision.maxSize" :min="512" :max="2048" :step="128" />
-            <span class="form-suffix">px（超过会自动压缩）</span>
+            <el-input-number v-model="form.vision.maxSize" :min="512" :max="2048" :step="128" disabled />
+            <span class="form-suffix">px（后端暂未支持，只读）</span>
           </el-form-item>
           <el-form-item label="每日图片上限">
             <el-input-number v-model="form.vision.dailyLimit" :min="0" :max="200" :step="10" />
             <span class="form-suffix">张（0 表示不限制）</span>
           </el-form-item>
           <el-form-item label="聊天表情自动入库">
-            <el-switch v-model="form.vision.emojiAutoImport" />
-            <span class="form-hint">聊天中收到的表情包自动保存到表情包库</span>
+            <el-switch v-model="form.vision.emojiAutoImport" disabled />
+            <span class="form-hint">后端暂未支持，只读展示</span>
           </el-form-item>
           <el-form-item label=" ">
             <span class="privacy-hint">

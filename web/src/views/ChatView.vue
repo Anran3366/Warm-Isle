@@ -64,6 +64,7 @@ defineOptions({ name: 'ChatView' })
 import { ref, computed, watch, onMounted, nextTick } from 'vue'
 import { Search, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
+import { normalizeMessages } from '@/api/adapters'
 import type { ChatMessage, Page } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyLogs from '@/assets/illustrations/empty-logs.svg'
@@ -144,8 +145,9 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const page = await api<Page<ChatMessage>>('/messages?page=1&size=200')
-    messages.value = page.items
+    const page = await api<Page<unknown>>('/messages?page=1&size=200')
+    messages.value = normalizeMessages(page.items)
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   } catch (e: any) {
     error.value = e?.message ?? '未知错误'
   } finally {

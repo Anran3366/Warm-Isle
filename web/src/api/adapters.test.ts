@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { DEFAULT_SETTINGS, normalizeSettings, normalizeStatus } from './adapters'
+import { DEFAULT_SETTINGS, normalizeMessage, normalizeSettings, normalizeStatus } from './adapters'
 
 describe('normalizeStatus', () => {
   it('keeps the contract shape unchanged', () => {
@@ -54,6 +54,7 @@ describe('normalizeSettings', () => {
       temperature: 1.1,
       dailyBudget: 2.5,
       contextRounds: 12,
+      maxTokens: 600,
       vision: { enabled: false, maxPerMessage: 2, maxSize: 768, dailyLimit: 10, emojiAutoImport: false }
     })
   })
@@ -63,5 +64,28 @@ describe('normalizeSettings', () => {
       ...DEFAULT_SETTINGS,
       model: 'qwen-max'
     })
+  })
+})
+
+describe('normalizeMessage', () => {
+  it('converts backend datetime to ISO and ids to strings', () => {
+    expect(normalizeMessage({
+      id: 7,
+      role: 'assistant',
+      content: '在呢',
+      kind: 'text',
+      createdAt: '2026-10-22 21:12:00'
+    })).toEqual({
+      id: '7',
+      role: 'assistant',
+      content: '在呢',
+      kind: 'text',
+      createdAt: '2026-10-22T21:12:00'
+    })
+  })
+
+  it('keeps an existing ISO string', () => {
+    expect(normalizeMessage({ createdAt: '2026-10-22T21:12:00+08:00' }).createdAt)
+      .toBe('2026-10-22T21:12:00+08:00')
   })
 })

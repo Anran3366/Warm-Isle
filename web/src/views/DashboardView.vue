@@ -93,6 +93,7 @@ import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp, UsagePoint } from '@/api/types'
 import { useCountUp } from '@/utils/format'
+import { fillUsageSeries } from '@/utils/usage'
 import { exportCsv, exportJson } from '@/utils/export'
 
 echarts.use([LineChart, GridComponent, TooltipComponent, LegendComponent, CanvasRenderer])
@@ -106,7 +107,7 @@ const chartRef = ref<HTMLElement | null>(null)
 const chartRange = ref<'7' | '30'>('7')
 let chart: echarts.ECharts | null = null
 
-const chartEmpty = computed(() => usage.value.length === 0)
+const chartEmpty = computed(() => usage.value.every(u => u.cost === 0 && u.tokens === 0))
 
 const messagesCount = useCountUp(0, 600, 0)
 const costCount = useCountUp(0, 600, 2)
@@ -151,7 +152,7 @@ async function loadData() {
 
     // 用量接口可能还没交付：失败时保留状态卡片，只让趋势图显示提示
     try {
-      usage.value = await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
+      usage.value = fillUsageSeries(from, to, await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`))
     } catch (usageErr: any) {
       usage.value = []
       usageError.value = usageErr?.code === 'HTTP_404'
@@ -293,7 +294,7 @@ async function reloadUsage() {
   try {
     usageError.value = ''
     const { from, to } = getDateRange()
-    usage.value = await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`)
+    usage.value = fillUsageSeries(from, to, await api<UsagePoint[]>(`/usage?from=${from}&to=${to}`))
     await nextTick()
     renderChart()
   } catch (e: any) {
