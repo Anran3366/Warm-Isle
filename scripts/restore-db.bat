@@ -17,7 +17,7 @@ set "DB=E:\qqbot\data\qqbot.db"
 
 echo 正在停止机器人服务...
 "%NSSM%" stop qqbot >nul 2>&1
-timeout /t 3 >nul
+ping -n 4 127.0.0.1 >nul
 
 echo 先保存当前数据库...
 if exist "%DB%" copy /y "%DB%" "%DB%.before-restore" >nul
