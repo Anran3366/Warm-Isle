@@ -38,7 +38,7 @@
           <el-divider />
           <div class="sidebar-section">
             <h4 class="sidebar-subtitle">Prompt 用量</h4>
-            <el-button text size="small" @click="loadPreview">
+            <el-button text size="small" :loading="previewLoading" @click="loadPreview">
               <el-icon><Refresh /></el-icon>刷新预览
             </el-button>
           </div>
@@ -61,6 +61,10 @@
             <div class="token-total">
               共 <b class="num">{{ preview.totalTokens.toLocaleString() }}</b> tokens
             </div>
+          </div>
+          <div v-else-if="previewError" class="token-empty preview-error">
+            <span>{{ previewError }}</span>
+            <el-button text size="small" type="primary" @click="loadPreview">重试</el-button>
           </div>
           <div v-else class="token-empty">点击「刷新预览」查看 token 分布</div>
         </div>
@@ -153,6 +157,8 @@ const error = ref('')
 const showNewDialog = ref(false)
 const newName = ref('')
 const preview = ref<PromptPreview | null>(null)
+const previewLoading = ref(false)
+const previewError = ref('')
 const pieRef = ref<HTMLElement | null>(null)
 let pieChart: echarts.ECharts | null = null
 let themeObserver: MutationObserver | null = null
@@ -229,11 +235,18 @@ async function loadData() {
 }
 
 async function loadPreview() {
+  previewLoading.value = true
+  previewError.value = ''
   try {
     preview.value = await api<PromptPreview>('/prompt/preview')
     await nextTick()
     renderPieChart()
-  } catch { /* ignore */ }
+  } catch (e: any) {
+    preview.value = null
+    previewError.value = e?.message ? `预览加载失败：${e.message}` : '预览加载失败'
+  } finally {
+    previewLoading.value = false
+  }
 }
 
 function renderPieChart() {
@@ -434,6 +447,7 @@ onActivated(() => {
 .token-pct { font-size: 12px; color: var(--c-text-2); width: 36px; text-align: right; }
 .token-total { font-size: 12px; color: var(--c-text-2); text-align: right; margin-top: 4px; }
 .token-empty { font-size: 12px; color: var(--c-text-2); padding: 12px 0; }
+.preview-error { display: flex; align-items: center; justify-content: space-between; gap: 8px; color: var(--c-danger); }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {

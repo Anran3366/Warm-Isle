@@ -66,7 +66,14 @@
           @drop="onDrop($event, em)"
         >
           <div class="emoji-img-wrap">
-            <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]" />
+            <el-image :src="em.url" fit="cover" class="emoji-img" :preview-src-list="[em.url]">
+              <template #error>
+                <div class="img-error">
+                  <el-icon :size="22"><PictureRounded /></el-icon>
+                  <span>图片加载失败</span>
+                </div>
+              </template>
+            </el-image>
             <div v-if="batchMode" class="select-check" @click.stop="toggleSelect(em.id)">
               <el-icon v-if="selectedIds.has(em.id)" :size="18" color="var(--c-primary)"><Select /></el-icon>
               <div v-else class="check-empty" />
@@ -386,6 +393,11 @@ onMounted(() => loadData())
 .check-empty { width: 16px; height: 16px; border: 2px solid var(--c-border); border-radius: 50%; }
 .emoji-img-wrap { position: relative; aspect-ratio: 1; overflow: hidden; background: var(--c-bg); }
 .emoji-img { width: 100%; height: 100%; }
+.img-error {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  width: 100%; height: 100%; color: var(--c-text-2); font-size: 11.5px;
+  background: var(--c-bg);
+}
 .emoji-overlay {
   position: absolute; top: 8px; right: 8px;
   background: rgba(255,255,255,0.85); border-radius: 8px; padding: 4px 6px;

@@ -46,6 +46,13 @@
           <el-tag type="success" effect="plain" round>生成成功</el-tag>
           <span class="muted">{{ testUrl }}</span>
         </div>
+        <div v-else-if="testError" class="test-placeholder error">
+          <span>生成失败：{{ testError }}</span>
+          <el-button text size="small" type="primary" @click="test">重试</el-button>
+        </div>
+        <div v-else class="test-placeholder">
+          还没有试听结果，输入一句话生成语音试试。
+        </div>
       </div>
     </template>
 
@@ -75,6 +82,7 @@ const error = ref('')
 const testing = ref(false)
 const testText = ref('')
 const testUrl = ref('')
+const testError = ref('')
 
 watch(form, () => markDirty(), { deep: true })
 
@@ -109,6 +117,7 @@ async function test() {
   if (!testText.value.trim()) return
   testing.value = true
   testUrl.value = ''
+  testError.value = ''
   try {
     const res = await api<{ fileUrl: string }>('/voice/test', {
       method: 'POST',
@@ -117,7 +126,8 @@ async function test() {
     testUrl.value = res.fileUrl
     ElMessage.success('语音已生成')
   } catch (e: any) {
-    ElMessage.error(e?.message ?? '生成失败')
+    testError.value = e?.message ?? '生成失败'
+    ElMessage.error(testError.value)
   } finally {
     testing.value = false
   }
@@ -133,6 +143,13 @@ onMounted(() => loadData())
 .voice-form { display: flex; flex-direction: column; gap: 4px; }
 .test-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .test-result { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.test-placeholder {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  margin-top: 12px; padding: 11px 12px; border-radius: 10px;
+  border: 1px dashed var(--c-border); color: var(--c-text-2);
+  font-size: 12.5px; line-height: 1.6;
+}
+.test-placeholder.error { border-color: var(--c-danger); }
 .muted { color: var(--c-text-2); font-size: 13px; }
 .unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
