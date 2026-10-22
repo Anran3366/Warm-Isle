@@ -20,11 +20,31 @@
             <el-switch v-model="form.enabled" />
           </el-form-item>
           <el-form-item label="夜间语音概率">
-            <div class="prob-wrap">
-              <el-slider v-model="chatProbability" :min="0" :max="100" :step="5" show-stops style="max-width: 320px" />
-              <span class="muted">{{ chatProbability }}%</span>
+            <div class="prob-box">
+              <div class="prob-head">
+                <span class="prob-value">{{ chatProbability }}%</span>
+                <span class="prob-caption">{{ probCaption }}</span>
+              </div>
+              <el-slider
+                v-model="chatProbability"
+                :min="0"
+                :max="100"
+                :step="5"
+                :marks="{ 0: '从不', 50: '一半', 100: '总是' }"
+                :format-tooltip="(v: number) => v + '%'"
+                class="prob-slider"
+              />
+              <div class="prob-presets">
+                <el-button size="small" round @click="setProb(0)">从不</el-button>
+                <el-button size="small" round @click="setProb(10)">10%</el-button>
+                <el-button size="small" round @click="setProb(30)">30%</el-button>
+                <el-button size="small" round @click="setProb(50)">50%</el-button>
+                <el-button size="small" round @click="setProb(100)">总是</el-button>
+              </div>
+              <div class="field-hint">
+                只在 21:00 之后、且你没明确要求语音时按这个概率发；明确说「发个语音」永远 100%。
+              </div>
             </div>
-            <div class="field-hint">仅 21:00 之后、且你没明确要求语音时生效；明确说「发个语音」永远 100%</div>
           </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
@@ -100,7 +120,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'VoiceView' })
-import { ref, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { Microphone, WarningFilled, UploadFilled } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
@@ -128,6 +148,26 @@ const testUrl = ref('')
 const testError = ref('')
 
 watch(form, () => markDirty(), { deep: true })
+
+watch(chatProbability, (v) => {
+  form.value.chatProbability = v / 100
+  markDirty()
+})
+
+const probCaption = computed(() => {
+  if (chatProbability.value === 0) {
+    return '夜里也不会主动发语音'
+  }
+  if (chatProbability.value >= 100) {
+    return '夜里每条回复都用语音'
+  }
+  const every = Math.max(1, Math.round(100 / chatProbability.value))
+  return '夜里大约每 ' + every + ' 条回复会有 1 条语音'
+})
+
+function setProb(value: number) {
+  chatProbability.value = value
+}
 
 async function loadData() {
   loading.value = true
@@ -258,6 +298,13 @@ onMounted(() => loadData())
   font-size: 12.5px; line-height: 1.6;
 }
 .test-placeholder.error { border-color: var(--c-danger); }
+.prob-box { width: 100%; max-width: 560px; }
+.prob-head { display: flex; align-items: baseline; gap: 10px; margin-bottom: 2px; }
+.prob-value { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; line-height: 1; }
+.prob-caption { color: var(--c-text-2); font-size: 12.5px; }
+.prob-slider { padding: 0 6px 10px; }
+.prob-presets { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.field-hint { color: var(--c-text-2); font-size: 12px; line-height: 1.5; margin-top: 10px; }
 .unsaved-hint { margin-left: 12px; color: var(--c-warn); font-size: 12px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
