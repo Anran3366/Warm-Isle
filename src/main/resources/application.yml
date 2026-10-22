@@ -19,7 +19,7 @@ qqbot:
     model: ${DEEPSEEK_MODEL:deepseek-chat}
     temperature: 1.2
     max-tokens: 400
-    history-rounds: 10
+    history-rounds: 20
   persona:
     name: ${BOT_NAME:小满}
   admin:
