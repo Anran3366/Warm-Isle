@@ -49,7 +49,7 @@
     <div v-else class="card error-card">
       <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
       <p>加载失败：{{ error }}</p>
-      <el-button type="primary" @click="loadData">重试</el-button>
+      <el-button type="primary" @click="loadData()">重试</el-button>
     </div>
   </div>
 </template>
