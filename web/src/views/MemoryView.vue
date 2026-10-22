@@ -13,9 +13,21 @@
           class="search-input"
           :prefix-icon="Search"
         />
-        <el-button type="primary" :loading="extracting" @click="extract">
-          <el-icon><MagicStick /></el-icon>抽取记忆
-        </el-button>
+        <div class="toolbar-right">
+          <el-radio-group v-model="viewMode" size="small">
+            <el-radio-button value="table">表格</el-radio-button>
+            <el-radio-button value="timeline">时间线</el-radio-button>
+          </el-radio-group>
+          <el-button type="primary" :loading="extracting" @click="extract">
+            <el-icon><MagicStick /></el-icon>抽取记忆
+          </el-button>
+        </div>
+      </div>
+
+      <div v-if="selectedIds.size > 0" class="card batch-bar">
+        <span>已选 <b>{{ selectedIds.size }}</b> 项</span>
+        <el-button type="danger" size="small" @click="batchDelete">批量删除</el-button>
+        <el-button size="small" @click="selectedIds.clear()">取消选择</el-button>
       </div>
 
       <div class="card">
@@ -31,7 +43,9 @@
           :illustration="emptyMemory"
         />
 
-        <el-table v-else :data="filteredFacts" stripe class="fact-table">
+        <!-- Table view -->
+        <el-table v-else-if="viewMode === 'table'" :data="filteredFacts" stripe class="fact-table" @selection-change="onSelectionChange">
+          <el-table-column type="selection" width="42" />
           <el-table-column label="类别" width="90">
             <template #default="{ row }">
               <el-tag size="small" effect="plain" :type="categoryTagType((row as Fact).category)">
@@ -76,6 +90,24 @@
             </template>
           </el-table-column>
         </el-table>
+
+        <!-- Timeline view -->
+        <div v-else class="timeline-view">
+          <div v-for="group in timelineGroups" :key="group.label" class="timeline-group">
+            <div class="timeline-date">
+              <span class="timeline-dot" />
+              <span class="timeline-label">{{ group.label }}</span>
+              <el-tag size="small" type="info" effect="plain" round>{{ group.facts.length }}</el-tag>
+            </div>
+            <div class="timeline-items">
+              <div v-for="f in group.facts" :key="f.id" class="timeline-card" @click="editFact(f)">
+                <el-tag size="small" effect="plain" :type="categoryTagType(f.category)">{{ categoryLabel(f.category) }}</el-tag>
+                <span class="tl-key">{{ f.key }}</span>
+                <span class="tl-value">{{ f.value }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div v-if="pending.length > 0" class="card">
@@ -168,6 +200,8 @@ const pending = ref<Fact[]>([])
 const summaries = ref<Summary[]>([])
 const search = ref('')
 const activeCategory = ref<string>('all')
+const viewMode = ref<'table' | 'timeline'>('table')
+const selectedIds = ref<Set<string>>(new Set())
 const loading = ref(true)
 const error = ref('')
 const extracting = ref(false)
@@ -186,6 +220,43 @@ const filteredFacts = computed(() => {
   }
   return list
 })
+
+interface TimelineGroup { label: string; facts: Fact[] }
+
+const timelineGroups = computed<TimelineGroup[]>(() => {
+  const groups: Record<string, Fact[]> = {}
+  for (const f of filteredFacts.value) {
+    const date = f.firstSeen || '未知'
+    const label = formatRelativeTime(date)
+    if (!groups[label]) groups[label] = []
+    groups[label].push(f)
+  }
+  return Object.entries(groups)
+    .map(([label, facts]) => ({ label, facts }))
+    .sort((a, b) => {
+      const da = a.facts[0]?.firstSeen ?? ''
+      const db = b.facts[0]?.firstSeen ?? ''
+      return db.localeCompare(da)
+    })
+})
+
+function onSelectionChange(rows: Fact[]) {
+  selectedIds.value = new Set(rows.map(r => r.id))
+}
+
+async function batchDelete() {
+  if (selectedIds.value.size === 0) return
+  try {
+    await ElMessageBox.confirm(`确定删除选中的 ${selectedIds.value.size} 条记忆？`, '批量删除', {
+      confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
+    })
+    const ids = [...selectedIds.value]
+    await Promise.all(ids.map(id => api(`/facts/${id}`, { method: 'DELETE' })))
+    facts.value = facts.value.filter(f => !ids.includes(f.id))
+    selectedIds.value.clear()
+    ElMessage.success(`已删除 ${ids.length} 条`)
+  } catch { /* cancelled */ }
+}
 
 async function loadData() {
   loading.value = true
@@ -288,8 +359,10 @@ onMounted(() => loadData())
 <style scoped>
 .memory-page { display: flex; flex-direction: column; gap: 16px; }
 .skeleton-block { }
-.toolbar { display: flex; align-items: center; gap: 12px; }
+.toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .search-input { max-width: 320px; }
+.toolbar-right { display: flex; align-items: center; gap: 8px; margin-left: auto; }
+.batch-bar { display: flex; align-items: center; gap: 12px; padding: 12px 16px; background: var(--c-primary-weak); }
 .section-title { margin: 0 0 12px; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
 .muted { color: var(--c-text-2); font-size: 12px; }
 .empty-state { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 48px 16px; color: var(--c-text-2); font-size: 13px; }
@@ -315,9 +388,36 @@ onMounted(() => loadData())
 .copy-btn { opacity: 0; transition: opacity 0.15s; flex-shrink: 0; }
 .fact-table tr:hover .copy-btn { opacity: 1; }
 
+/* Timeline view */
+.timeline-view { display: flex; flex-direction: column; gap: 20px; }
+.timeline-group { position: relative; padding-left: 24px; }
+.timeline-group::before {
+  content: ''; position: absolute; left: 5px; top: 18px; bottom: 0;
+  width: 2px; background: var(--c-border);
+}
+.timeline-date {
+  display: flex; align-items: center; gap: 8px; margin-bottom: 10px; position: relative;
+}
+.timeline-dot {
+  position: absolute; left: -24px; top: 50%; transform: translate(-50%, -50%);
+  width: 12px; height: 12px; border-radius: 50%; background: var(--c-primary);
+  border: 2px solid var(--c-surface); z-index: 1;
+}
+.timeline-label { font-size: 14px; font-weight: 600; color: var(--c-text); }
+.timeline-items { display: flex; flex-direction: column; gap: 8px; }
+.timeline-card {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  background: var(--c-bg); border-radius: 10px; cursor: pointer;
+  transition: background 0.15s;
+}
+.timeline-card:hover { background: var(--c-primary-weak); }
+.tl-key { font-weight: 600; font-size: 13px; flex-shrink: 0; }
+.tl-value { font-size: 13px; color: var(--c-text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
 @media (max-width: 768px) {
-  .toolbar { flex-wrap: wrap; }
+  .toolbar { flex-direction: column; align-items: stretch; }
   .search-input { max-width: 100%; width: 100%; }
+  .toolbar-right { margin-left: 0; justify-content: flex-end; }
   .fact-table { display: block; overflow-x: auto; }
   .pending-item { flex-direction: column; align-items: flex-start; gap: 8px; }
   .pending-actions { width: 100%; justify-content: flex-end; }
