@@ -88,8 +88,74 @@ VoiceView / PushView / SettingsView / LogsView
 1. 在 `web/` 目录内开发；
 2. `npm install && npm run dev` 本地预览（Mock 默认开启）；
 3. 完成后 `npm run build`，确认无报错；
-4. 提交信息：`feat(web): ...`，不要动其他目录；
-5. 提交后告诉项目所有者，由他验收。
+4. 提交并推送（见下节 Git 协作约定）；
+5. 推送后告诉项目所有者，由他验收。
+
+---
+
+## Git 协作约定（重要）
+
+### 你在哪个目录
+
+```text
+~/Documents/ai_companion-qoder     ← Qoder 专用克隆，只在这个目录工作
+```
+
+**不要**打开或修改另一个目录 `default-workspace`（那是后端开发用的工作区），两边同时改会冲突。
+
+### 你的分支
+
+| 角色 | 分支 | 说明 |
+|---|---|---|
+| Qoder（前端） | **`feat/web`** | 你只在这个分支上提交 |
+| 后端开发 | `feat/m1-core` | 由另一侧负责 |
+| 项目所有者 | `main` | 只做验收与合并 |
+
+**绝对不要直接 push 到 `main`。** 也不要执行 `git push -f`、`git reset --hard`、`git rebase` 等会改写历史的命令。
+
+### 每次交付的标准动作
+
+```bash
+git status                  # 确认只改了 web/
+git add -A
+git commit -m "feat(web): 实现 8 个管理页面"
+git push origin feat/web
+```
+
+推送已配置免密（SSH Host 别名 `gitee-ai`），不需要输入账号密码。
+
+### 提交信息规范
+
+| 前缀 | 用途 |
+|---|---|
+| `feat(web):` | 新页面/新功能 |
+| `style(web):` | 纯视觉调整 |
+| `fix(web):` | 修复问题 |
+| `docs(web):` | 文档/注释 |
+
+一次提交只做一件事，不要把「改页面」和「改构建配置」混在一起。
+
+### 合并前自检
+
+- [ ] `git status` 显示只改动了 `web/` 下的文件
+- [ ] `npm run build` 通过
+- [ ] 没有把 `node_modules/`、`dist/`、`.env.local` 提交进去（已在 `.gitignore`）
+- [ ] 当前分支是 `feat/web`（`git branch --show-current` 确认）
+
+### 如果推送失败
+
+| 报错 | 处理 |
+|---|---|
+| `Permission denied (publickey)` | SSH key 未生效，告诉项目所有者，不要自己生成新 key |
+| `rejected (non-fast-forward)` | 远端有新提交，先 `git pull --rebase origin feat/web` 再推 |
+| `protected branch` | 你推到了 `main`，切回 `feat/web` |
+
+### 禁止事项
+
+- ❌ 不要改 `main` 分支
+- ❌ 不要 force push
+- ❌ 不要删远端分支
+- ❌ 不要提交密钥、`.env`、数据库文件
 
 ## 设计参考
 
