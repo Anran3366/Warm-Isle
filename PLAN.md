@@ -13,8 +13,8 @@
 | 技术方案与契约 | ✅ 完成 | `PLAN.md` + `docs/api-contract.md`（25 个接口） |
 | 前端后台 | ✅ 完成并合并 | 11 个页面、暗色、移动端、PWA、边界数据、可访问性 |
 | 前端 P3 增强 | ✅ 完成并合并 | 12 项全部落地，17 个单测通过 |
-| Windows 环境 | ⏳ 待你执行 | 双击 `scripts\setup.bat`，把 `env-report.txt` 发我 |
-| 后端 M1 核心聊天 | ⏳ 待开工 | 等环境确认后，于谷价窗口开发 |
+| Windows 环境 | ✅ 完成 | 2026-10-22 用国内镜像装到 `E:\tools`（JDK21/Maven3.9.16/Node20/ffmpeg/NSSM），`check-env.bat` 全部通过 |
+| 后端 M1 核心聊天 | 🚧 进行中 | OneBot WS 接入 + 私聊回复 + 人设 + 短期记忆已跑通（`mvn package` + 启动验证通过） |
 | 记忆 / 图片 / 语音 / 主动消息 | ⏳ 未开始 | 依次在 M2 / M1.5 / M4 / M5 |
 
 ---
@@ -256,7 +256,7 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 
 | 阶段 | 内容 | 状态 |
 |---|---|---|
-| **M0 环境** | Windows 依赖、NapCat、Key | ⏳ 等你运行 `setup.bat` 并回传报告 |
+| **M0 环境** | Windows 依赖、NapCat、Key | ✅ 依赖已装齐（`E:\tools`），NapCat/Key 待你配置 |
 | **M1 核心聊天** | OneBot 接入、私聊回复、人设、短期记忆 | ⏳ 待开工（谷价窗口） |
 | **M1.5 图片理解** | vision + 本地 CLIP 敏感预筛 | ⏳ |
 | **M2 长期记忆** | 12:00 抽取、事实卡、摘要、待确认 | ⏳ |

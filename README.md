@@ -30,6 +30,28 @@ scripts\start.bat          :: 启动
 
 > `setup.bat` 会自动请求管理员权限，用 winget 安装 Git / JDK 21 / Maven / Node / ffmpeg，
 > 然后克隆代码，并把结果写到桌面 `env-report.txt`。
+>
+> 若访问 GitHub 受限（winget 下载源），可改用国内镜像手动安装到 `E:\tools`，
+> 再运行 `scripts\check-env.bat` 自检。
+
+## 后端（M1）
+
+```bat
+:: 1. 准备配置（填入 DeepSeek Key、NapCat token、机器人 QQ 号）
+copy .env.example .env
+
+:: 2. 构建
+mvn -DskipTests package
+
+:: 3. 启动（默认 8080；NapCat 未启动时每 5 秒自动重连）
+java -jar target\qqbot.jar
+
+:: 4. 查看状态
+curl http://127.0.0.1:8080/api/status
+```
+
+> 本机依赖在 `E:\tools`（JDK 21 / Maven 3.9 / Node 20 / ffmpeg / NSSM），
+> `JAVA_HOME`、`MAVEN_HOME` 与用户 `PATH` 已配置。
 
 ## 目录
 
