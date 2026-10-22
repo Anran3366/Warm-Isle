@@ -24,7 +24,7 @@ E:\qqbot\scripts\setup.bat
 
 :: 3. 之后
 scripts\check-env.bat      :: 复查环境
-scripts\build.bat          :: 构建
+scripts\build-all.bat     :: 前端构建 + 打包（推荐）
 scripts\start.bat          :: 启动
 ```
 
@@ -69,3 +69,9 @@ curl http://127.0.0.1:8080/api/status
 - 提交信息：`feat:` / `fix:` / `docs:` / `chore:`
 - 里程碑 tag：`m1` … `m6`
 - 密钥只写本地 `.env`，**不进仓库**
+## 管理后台
+
+```bat
+scripts\build-all.bat        :: 前端构建 + 复制到 static + 打包 jar
+:: 启动后访问 http://127.0.0.1:8080，密码见 .env 的 ADMIN_PASSWORD
+```
