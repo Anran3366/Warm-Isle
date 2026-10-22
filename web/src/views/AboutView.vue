@@ -82,6 +82,7 @@
 defineOptions({ name: 'AboutView' })
 import { ref, onMounted } from 'vue'
 import { api } from '@/api/client'
+import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp } from '@/api/types'
 
 const version = __APP_VERSION__
@@ -108,7 +109,7 @@ function formatUptime(sec: number): string {
 async function loadStatus() {
   statusError.value = false
   try {
-    status.value = await api<StatusResp>('/status')
+    status.value = normalizeStatus(await api<unknown>('/status'))
   } catch {
     statusError.value = true
   }

@@ -1,8 +1,37 @@
 import { mockFor } from '@/mock'
 import { mockForExtreme } from '@/mock/extreme'
 
-/** 默认走 Mock；联调时在 .env.local 里设 VITE_USE_MOCK=false */
+/**
+ * Mock 开关：
+ * - VITE_USE_MOCK=true（默认）：所有接口走 Mock
+ * - VITE_USE_MOCK=false：所有接口请求真实后端
+ * - VITE_REAL_API=/auth,/status：只把这些前缀切到真实后端，其余继续 Mock，
+ *   用于后端分批交付时「接一点是一点」。设置后优先级高于 VITE_USE_MOCK。
+ */
 const USE_MOCK = (import.meta.env.VITE_USE_MOCK ?? 'true') !== 'false'
+const REAL_API = String(import.meta.env.VITE_REAL_API ?? '')
+  .split(',')
+  .map((s: string) => s.trim())
+  .filter(Boolean)
+
+function matchesPrefix(path: string, prefix: string): boolean {
+  const clean = path.split('?')[0]
+  const base = prefix.endsWith('/') ? prefix.slice(0, -1) : prefix
+  return clean === base || clean.startsWith(base + '/')
+}
+
+/** 这个接口是否走真实后端 */
+export function isRealRequest(path: string): boolean {
+  if (REAL_API.length > 0) {
+    return REAL_API.some((prefix: string) => matchesPrefix(path, prefix))
+  }
+  return !USE_MOCK
+}
+
+/** 这个接口是否走 Mock */
+export function isMock(path: string): boolean {
+  return !isRealRequest(path)
+}
 
 function getMockScenario(): string {
   const url = new URL(window.location.href)
@@ -29,7 +58,7 @@ export interface ApiOptions {
 export async function api<T>(path: string, options: ApiOptions = {}): Promise<T> {
   const { method = 'GET', body, formData } = options
 
-  if (USE_MOCK) {
+  if (isMock(path)) {
     // 模拟网络延迟，让加载态能看出来
     await new Promise((r) => setTimeout(r, 60 + Math.random() * 60))
     const scenario = getMockScenario()
@@ -51,10 +80,21 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (!res.ok) {
     let payload: any = {}
     try { payload = await res.json() } catch { /* ignore */ }
-    throw new ApiError(payload.code ?? `HTTP_${res.status}`, payload.message ?? res.statusText, payload.traceId)
+
+    // 会话过期：清掉页面登录标记，回到登录页。登录接口本身的 401 不跳转。
+    if (res.status === 401 && !path.startsWith('/auth/')) {
+      sessionStorage.removeItem('dsh-admin')
+      if (!window.location.hash.startsWith('#/login')) {
+        window.location.hash = '#/login'
+      }
+    }
+
+    throw new ApiError(
+      payload.code ?? `HTTP_${res.status}`,
+      payload.message ?? res.statusText,
+      payload.traceId
+    )
   }
   if (res.status === 204) return undefined as T
   return (await res.json()) as T
 }
-
-export const isMock = (): boolean => USE_MOCK

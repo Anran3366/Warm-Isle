@@ -108,6 +108,7 @@ import {
   CircleClose
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
+import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp } from '@/api/types'
 import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
 import { useTheme } from '@/composables/useTheme'
@@ -189,14 +190,15 @@ watch(() => route.path, (path) => {
 onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
-  try { status.value = await api<StatusResp>('/status') } catch { /* 顶栏失败不阻塞页面 */ }
+  try { status.value = normalizeStatus(await api<unknown>('/status')) } catch { /* 顶栏失败不阻塞页面 */ }
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', checkMobile)
 })
 
-function logout() {
+async function logout() {
+  try { await api('/auth/logout', { method: 'POST' }) } catch { /* 会话已失效也继续退出 */ }
   sessionStorage.removeItem('dsh-admin')
   router.push('/login')
 }
