@@ -1,0 +1,71 @@
+# 运维手册（本机 Windows）
+
+> 适用环境：Windows 11，项目在 `E:\qqbot`，工具在 `E:\tools`。
+> 所有命令在**管理员** PowerShell 或 CMD 中执行。
+
+## 1. 组件与位置
+
+| 组件 | 位置 | 启动方式 |
+|---|---|---|
+| 机器人后端 | `E:\qqbot\target\qqbot.jar` | **Windows 服务** `qqbot`（开机自启、崩溃自动重启） |
+| QQ + NapCat | `E:\tools\napcat` | 计划任务「NapCat 登录自启」（登录时启动，需扫码） |
+| 日志 | `E:\qqbot\logs\service-out.log` | NSSM 自动轮转，单文件 10 MB |
+| 配置 | `E:\qqbot\.env` | 不入库；改完需重启服务 |
+| NapCat 配置 | `E:\tools\napcat\napcat\config\onebot11_<QQ>.json` | 改完需重启 NapCat |
+| WebUI | http://127.0.0.1:6099/webui?token=13a5d049bd3f | 浏览器 |
+
+## 2. 日常操作
+
+```bat
+:: 查看机器人状态
+sc query qqbot
+curl http://127.0.0.1:8080/api/status
+
+:: 重启机器人（改完 .env 或换 jar 后）
+E:\tools\nssm-2.24\win64\nssm.exe restart qqbot
+
+:: 停止 / 启动
+E:\tools\nssm-2.24\win64\nssm.exe stop qqbot
+E:\tools\nssm-2.24\win64\nssm.exe start qqbot
+
+:: 看实时日志（PowerShell，注意用 UTF8 读）
+Get-Content E:\qqbot\logs\service-out.log -Encoding UTF8 -Wait -Tail 20
+
+:: 手动启动 NapCat（服务方式启动不了时）
+E:\qqbot\scripts\start-napcat.bat
+```
+
+## 3. 开机 / 重启后的预期流程
+
+1. Windows 登录后，计划任务自动拉起 QQ + NapCat，**控制台会显示二维码**
+2. 用手机 QQ 扫码登录小号（约 10 秒）
+3. NapCat 打印 `WebSocket服务: 127.0.0.1:3001, : 已启动`
+4. 机器人服务每 5 秒重试一次，连上后日志出现 `已连接 NapCat`
+
+> ⚠️ 目前**重启后仍需扫一次码**：QQ 的快速登录要求「手Q验证」，纯无人值守需要保存 QQ 密码（见第 5 节，有安全代价）。
+
+## 4. 故障排查
+
+| 现象 | 检查 |
+|---|---|
+| `/api/status` 里 `connected:false` | `netstat -ano \| findstr :3001` 是否有监听；NapCat 是否已扫码登录 |
+| 发消息机器人不回 | 看日志有无 `跳过回复：未配置 DeepSeek API Key`；确认发送者 QQ 在 `QQBOT_WHITELIST` 中 |
+| 服务起不来 | `sc query qqbot`；看 `logs\service-err.log`；确认 java 路径 `E:\tools\jdk-21.0.12.1+1\bin\java.exe` 存在 |
+| 日志中文乱码 | 用 `-Encoding UTF8` 读取，文件本身是 UTF-8 |
+| NapCat 注入失败 | 先结束所有 `QQ.exe`；确认以管理员运行；QQ 版本需与 NapCat 支持范围匹配（当前 9.9.33 / NapCat 4.18.41） |
+
+## 5. 全自动登录（可选，有风险）
+
+NapCat 支持用环境变量保存密码做快速登录：
+
+```
+NAPCAT_QUICK_PASSWORD=<QQ密码>
+```
+
+- 优点：断电重启后无需人工扫码
+- 风险：QQ 密码以明文/可逆形式存在本机环境变量，且有触发风控的可能
+- 建议：仅在自己完全可控的机器上使用；上线前先小号试运行
+
+## 6. 变更记录
+
+- 2026-10-22：注册 `qqbot` 服务（NSSM 2.24）、创建登录计划任务、配置日志轮转
