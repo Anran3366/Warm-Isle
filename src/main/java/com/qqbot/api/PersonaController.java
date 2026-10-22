@@ -1,0 +1,102 @@
+package com.qqbot.api;
+
+import com.qqbot.llm.PromptBuilder;
+import com.qqbot.memory.Persona;
+import com.qqbot.memory.PersonaStore;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/** M3a 第 4 批：人设管理与 prompt 预览 */
+@RestController
+@RequestMapping("/api")
+public class PersonaController {
+
+    private final PersonaStore personas;
+    private final PromptBuilder promptBuilder;
+
+    public PersonaController(PersonaStore personas, PromptBuilder promptBuilder) {
+        this.personas = personas;
+        this.promptBuilder = promptBuilder;
+    }
+
+    @GetMapping("/personas")
+    public List<Map<String, Object>> list() {
+        return personas.list().stream().map(this::toJson).toList();
+    }
+
+    @PostMapping("/personas")
+    public Map<String, Object> create(@RequestBody Map<String, Object> body) {
+        String name = str(body.get("name"), "未命名");
+        String content = str(body.get("content"), "");
+        if (content.isBlank()) {
+            return Map.of("code", "INVALID_ARGUMENT", "message", "人设内容不能为空");
+        }
+        long id = personas.create(name, content);
+        Persona created = personas.byId(id);
+        return created == null ? Map.of("ok", true) : toJson(created);
+    }
+
+    @PutMapping("/personas/{id}")
+    public Map<String, Object> update(@PathVariable long id, @RequestBody Map<String, Object> body) {
+        Persona existing = personas.byId(id);
+        if (existing == null) {
+            return Map.of("code", "PERSONA_NOT_FOUND", "message", "人设不存在");
+        }
+        String name = body.containsKey("name") ? str(body.get("name"), existing.name()) : existing.name();
+        String content = body.containsKey("content") ? str(body.get("content"), existing.content()) : existing.content();
+        personas.update(id, name, content);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/personas/{id}")
+    public Map<String, Object> delete(@PathVariable long id) {
+        personas.delete(id);
+        return Map.of("ok", true);
+    }
+
+    @PostMapping("/personas/{id}/activate")
+    public Map<String, Object> activate(@PathVariable long id) {
+        if (personas.byId(id) == null) {
+            return Map.of("code", "PERSONA_NOT_FOUND", "message", "人设不存在");
+        }
+        personas.activate(id);
+        return Map.of("ok", true);
+    }
+
+    /** 最近一次回复实际使用的 prompt 分段 */
+    @GetMapping("/prompt/preview")
+    public Map<String, Object> preview() {
+        PromptBuilder.LastPrompt p = promptBuilder.preview();
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("persona", p.persona());
+        body.put("facts", p.factsBlock());
+        body.put("memories", "");
+        body.put("history", p.history());
+        body.put("user", p.user());
+        body.put("totalTokens", p.totalTokens());
+        return body;
+    }
+
+    private Map<String, Object> toJson(Persona p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", String.valueOf(p.id()));
+        m.put("name", p.name());
+        m.put("content", p.content());
+        m.put("active", p.active());
+        return m;
+    }
+
+    private String str(Object v, String fallback) {
+        return v == null ? fallback : String.valueOf(v);
+    }
+}

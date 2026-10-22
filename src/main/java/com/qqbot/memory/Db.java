@@ -91,6 +91,15 @@ public class Db {
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS personas (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL,
+              content TEXT NOT NULL,
+              active INTEGER NOT NULL DEFAULT 0,
+              created_at TEXT
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS auth_sessions (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               token_hash TEXT NOT NULL UNIQUE,

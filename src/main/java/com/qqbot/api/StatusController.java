@@ -4,6 +4,8 @@ import com.qqbot.bot.OneBotClient;
 import com.qqbot.config.BotProperties;
 import com.qqbot.memory.FactStore;
 import com.qqbot.memory.MessageStore;
+import com.qqbot.memory.Persona;
+import com.qqbot.memory.PersonaStore;
 import com.qqbot.memory.SettingStore;
 import com.qqbot.memory.UsageStore;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -34,18 +36,20 @@ public class StatusController {
     private final FactStore facts;
     private final SettingStore settings;
     private final UserResolver users;
+    private final PersonaStore personas;
     private final BotProperties props;
     private final Instant startedAt = Instant.now();
 
     public StatusController(OneBotClient oneBot, MessageStore messages, UsageStore usage,
                             FactStore facts, SettingStore settings, UserResolver users,
-                            BotProperties props) {
+                            PersonaStore personas, BotProperties props) {
         this.oneBot = oneBot;
         this.messages = messages;
         this.usage = usage;
         this.facts = facts;
         this.settings = settings;
         this.users = users;
+        this.personas = personas;
         this.props = props;
     }
 
@@ -67,8 +71,9 @@ public class StatusController {
         body.put("today", today);
 
         Map<String, Object> persona = new LinkedHashMap<>();
-        persona.put("id", "p1");
-        persona.put("name", props.getPersona().getName());
+        Persona active = personas.active();
+        persona.put("id", active == null ? "p0" : String.valueOf(active.id()));
+        persona.put("name", active == null ? props.getPersona().getName() : active.name());
         body.put("persona", persona);
 
         Map<String, Object> memory = new LinkedHashMap<>();

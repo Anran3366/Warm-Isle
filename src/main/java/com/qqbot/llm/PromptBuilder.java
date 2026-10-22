@@ -4,6 +4,8 @@ import com.qqbot.chat.ChatMessage;
 import com.qqbot.config.BotProperties;
 import com.qqbot.memory.Fact;
 import com.qqbot.memory.FactStore;
+import com.qqbot.memory.Persona;
+import com.qqbot.memory.PersonaStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -16,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 组装 prompt：人设（固定）→ 事实卡画像（固定顺序）→ 最近对话 → 当前消息。
- * 前两段尽量稳定，方便 DeepSeek 前缀缓存命中。
+ * 组装 prompt：人设（数据库 active 人设，缺失时回退 .env）→ 事实卡画像 → 最近对话 → 当前消息。
+ * 同时记录最近一次实际使用的各段内容，供 /api/prompt/preview 展示。
  */
 @Component
 public class PromptBuilder {
@@ -28,31 +30,63 @@ public class PromptBuilder {
 
     private final BotProperties props;
     private final FactStore facts;
+    private final PersonaStore personas;
 
-    public PromptBuilder(BotProperties props, FactStore facts) {
+    private volatile LastPrompt last;
+
+    public record LastPrompt(String persona, String factsBlock, String history,
+                             String user, int totalTokens) {
+    }
+
+    public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas) {
         this.props = props;
         this.facts = facts;
+        this.personas = personas;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
+        String personaText = personaText();
+        String factsBlock = profileBlock(userId);
+        String system = personaText
+                + "\n当前时间：" + LocalDateTime.now().format(TIME)
+                + "。回答要像真人发微信，不要复述时间。"
+                + (factsBlock.isEmpty() ? "" : "\n" + factsBlock);
+
         List<Map<String, String>> messages = new ArrayList<>();
-        messages.add(Map.of("role", "system", "content", systemPrompt(userId)));
+        messages.add(Map.of("role", "system", "content", system));
 
         int maxHistory = Math.max(0, props.getLlm().getHistoryRounds() * 2);
         int from = Math.max(0, history.size() - maxHistory);
+        StringBuilder historyText = new StringBuilder();
+        for (ChatMessage m : history.subList(from, history.size())) {
+            historyText.append("user".equals(m.role()) ? "对方：" : "我：")
+                    .append(m.content()).append('\n');
+        }
         for (ChatMessage m : history.subList(from, history.size())) {
             messages.add(Map.of("role", m.role(), "content", m.content()));
         }
         messages.add(Map.of("role", "user", "content", userText));
+
+        last = new LastPrompt(personaText, factsBlock, historyText.toString().trim(), userText,
+                (system.length() + historyText.length() + userText.length()) / 4);
         return messages;
     }
 
-    private String systemPrompt(long userId) {
-        StringBuilder sb = new StringBuilder(props.getPersona().getPrompt());
-        sb.append("\n当前时间：").append(LocalDateTime.now().format(TIME))
-                .append("。回答要像真人发微信，不要复述时间。");
-        sb.append('\n').append(profileBlock(userId));
-        return sb.toString();
+    /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */
+    public LastPrompt preview() {
+        return last != null ? last : new LastPrompt("", "", "", "", 0);
+    }
+
+    private String personaText() {
+        try {
+            Persona active = personas.active();
+            if (active != null && active.content() != null && !active.content().isBlank()) {
+                return active.content();
+            }
+        } catch (Exception e) {
+            log.warn("读取 active 人设失败，回退配置: {}", e.getMessage());
+        }
+        return props.getPersona().getPrompt();
     }
 
     /** 把事实卡拼成画像，按类目分组、顺序稳定 */
