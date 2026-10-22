@@ -21,8 +21,8 @@ const status: StatusResp = {
   memory: { facts: 42, pending: 3, lastExtractedAt: `${day(0)}T12:00:05+08:00` }
 }
 
-const usage: UsagePoint[] = Array.from({ length: 7 }, (_, i) => ({
-  date: day(i - 6),
+const allUsage: UsagePoint[] = Array.from({ length: 30 }, (_, i) => ({
+  date: day(i - 29),
   cost: Number((0.08 + Math.random() * 0.22).toFixed(2)),
   tokens: 60000 + Math.floor(Math.random() * 90000)
 }))
@@ -123,7 +123,15 @@ export function mockFor<T>(path: string, method: string, _body?: unknown): T {
   if (p === '/auth/login') return w({ ok: true })
   if (p === '/auth/logout') return w({ ok: true })
   if (p === '/status') return w(status)
-  if (p === '/usage') return w(usage)
+  if (p === '/usage') {
+    const q = new URLSearchParams(path.split('?')[1] ?? '')
+    const from = q.get('from') ?? ''
+    const to = q.get('to') ?? ''
+    let data = allUsage
+    if (from) data = data.filter(u => u.date >= from)
+    if (to) data = data.filter(u => u.date <= to)
+    return w(data)
+  }
   if (p === '/personas' && method === 'GET') return w(personas)
   if (p.startsWith('/personas')) return w({ ok: true })
   if (p === '/prompt/preview') return w(promptPreview)
