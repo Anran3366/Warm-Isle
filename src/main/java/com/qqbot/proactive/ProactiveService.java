@@ -37,6 +37,12 @@ public class ProactiveService {
     private static final int SUSPEND_AFTER_HOURS = 12;
     private static final int MIN_GAP_MINUTES = 120;
     private static final int DAILY_LIMIT = 3;
+    /** 沉默型触发阈值 */
+    private static final int SILENCE_AFTER_HOURS = 6;
+    private static final LocalTime MORNING_FROM = LocalTime.of(8, 30);
+    private static final LocalTime MORNING_TO = LocalTime.of(9, 30);
+    private static final LocalTime EVENING_FROM = LocalTime.of(22, 30);
+    private static final LocalTime EVENING_TO = LocalTime.of(23, 25);
 
     private final ProactiveStore store;
     private final FollowupStore followups;
@@ -144,6 +150,22 @@ public class ProactiveService {
                 sendFollowup(qqId, due, st);
                 return;
             }
+
+            // 日程型：早安 / 晚安，各每天一次
+            if (inWindow(now, MORNING_FROM, MORNING_TO) && store.sentToday(qqId, "morning") == 0) {
+                sendScheduled(qqId, "morning", "现在是你日常的早安时间，主动跟对方打个招呼，可以顺带提一句你记得的事");
+                return;
+            }
+            if (inWindow(now, EVENING_FROM, EVENING_TO) && store.sentToday(qqId, "evening") == 0) {
+                sendScheduled(qqId, "evening", "现在是晚上，主动跟对方说句晚安，语气放松，别太长");
+                return;
+            }
+
+            // 沉默型：6 小时没说话，白天主动找一下
+            if (silenceDue(st, now) && store.sentToday(qqId, "silence") == 0) {
+                sendScheduled(qqId, "silence", "你们已经好几个小时没说话了，你主动找个话头，可以提一句最近聊过的事");
+                return;
+            }
         }
 
         if (st.unansweredCount() == 1 && lastProactive != null
@@ -157,6 +179,15 @@ public class ProactiveService {
             store.suspend(qqId);
             followups.closeAll(qqId);
             log.info("qqId={} 连续未回复，已停止主动消息", qqId);
+            return;
+        }
+
+        // 早安/晚安/沉默型发了没回：24 小时后同样彻底停手
+        if (st.unansweredCount() >= 1 && lastProactive != null
+                && Duration.between(lastProactive, now).toHours() >= 24) {
+            store.suspend(qqId);
+            followups.closeAll(qqId);
+            log.info("qqId={} 主动消息 24 小时无回应，已停止主动消息", qqId);
         }
     }
 
@@ -188,6 +219,32 @@ public class ProactiveService {
             store.recordProactive(qqId, "nudge", content);
             log.info("已发送二次追问 qqId={} content={}", qqId, content);
         }
+    }
+
+    /** 日程型 / 沉默型统一发送 */
+    private void sendScheduled(long qqId, String type, String situation) {
+        String content = composer.composeScheduled(qqId, type, situation);
+        if (send(qqId, content)) {
+            store.recordProactive(qqId, type, content);
+            log.info("已发送主动消息 qqId={} type={} content={}", qqId, type, content);
+        }
+    }
+
+    private boolean inWindow(LocalDateTime now, LocalTime from, LocalTime to) {
+        LocalTime t = now.toLocalTime();
+        return !t.isBefore(from) && t.isBefore(to);
+    }
+
+    /** 沉默型条件：距用户上次发言 ≥ 6 小时，且处于白天活跃时段 */
+    private boolean silenceDue(ProactiveState st, LocalDateTime now) {
+        if (now.getHour() < 9 || now.getHour() >= 23) {
+            return false;
+        }
+        LocalDateTime lastUser = parse(st.lastUserAt());
+        if (lastUser == null) {
+            return false;
+        }
+        return Duration.between(lastUser, now).toHours() >= SILENCE_AFTER_HOURS;
     }
 
     private boolean send(long qqId, String text) {
@@ -222,6 +279,19 @@ public class ProactiveService {
     public String forceSend(long qqId, String type) {
         ProactiveState st = store.get(qqId);
         String content;
+        if ("morning".equalsIgnoreCase(type) || "evening".equalsIgnoreCase(type) || "silence".equalsIgnoreCase(type)) {
+            String situation = switch (type.toLowerCase()) {
+                case "morning" -> "现在是你日常的早安时间，主动跟对方打个招呼，可以顺带提一句你记得的事";
+                case "evening" -> "现在是晚上，主动跟对方说句晚安，语气放松，别太长";
+                default -> "你们已经好几个小时没说话了，你主动找个话头，可以提一句最近聊过的事";
+            };
+            String text = composer.composeScheduled(qqId, type.toLowerCase(), situation);
+            if (!send(qqId, text)) {
+                return null;
+            }
+            store.recordProactive(qqId, type.toLowerCase(), text);
+            return text;
+        }
         if ("nudge".equalsIgnoreCase(type)) {
             Followup last = followups.lastSent(qqId);
             String topic = last == null ? "" : last.topic();

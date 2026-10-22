@@ -111,6 +111,21 @@ public class ProactiveStore {
         return list;
     }
 
+    /** 今天某类型发了几条（morning / evening / silence / followup / nudge） */
+    public int sentToday(long qqId, String type) {
+        String sql = "SELECT COUNT(*) FROM proactive_log WHERE qq_id=? AND type=? AND sent_at >= ?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setString(2, type);
+            ps.setString(3, LocalDate.now() + " 00:00:00");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /** 今天已发了几条主动消息 */
     public int todayCount(long qqId) {
         String sql = "SELECT COUNT(*) FROM proactive_log WHERE qq_id=? AND sent_at >= ?";

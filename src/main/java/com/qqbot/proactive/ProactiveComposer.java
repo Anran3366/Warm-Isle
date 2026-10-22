@@ -65,6 +65,72 @@ public class ProactiveComposer {
         return fallback(topic, situation);
     }
 
+    /**
+     * 日程型（早安/晚安/沉默）专用：不注入聊天记录与事实，避免模型编造具体细节。
+     */
+    public String composeScheduled(long qqId, String kind, String situation) {
+        String last = proactiveStore.lastContent(qqId);
+        for (int attempt = 0; attempt < 2; attempt++) {
+            try {
+                String extra = attempt == 0 ? "" : "。换一个说法，不要和上一条重复";
+                List<Map<String, String>> prompt = List.of(
+                        Map.of("role", "system", "content", scheduledPrompt(kind, situation + extra)),
+                        Map.of("role", "user", "content", "请直接输出这条消息。"));
+                LlmResult r = llm.chat(prompt, 1.0, 80);
+                String text = r.content() == null ? "" : r.content().trim();
+                if (!text.isBlank() && !text.equals(last) && !containsSymptom(text)) {
+                    return text;
+                }
+            } catch (Exception e) {
+                log.warn("生成日程消息失败: {}", e.getMessage());
+            }
+        }
+        return scheduledFallback(kind, last);
+    }
+
+    private String scheduledPrompt(String kind, String situation) {
+        String style = switch (kind) {
+            case "morning" -> "早安问候";
+            case "evening" -> "睡前晚安";
+            default -> "随口找个话头聊两句";
+        };
+        return props.getPersona().getPrompt()
+                + "\n现在你要主动发一条" + style + "。情况：" + situation + "。"
+                + """
+                
+                硬性要求：
+                1. 只输出这一条消息，不要解释、不要引号。
+                2. 30 字以内，一到两句，像微信随手发的。
+                3. 不要提及任何具体病症（嗓子、发烧、咳嗽等），不要提及任何具体项目、地点、事件或人名。
+                4. 不要重复历史里说过的话，不要用回应式开头。
+                5. 不要提 AI、不要报时间。
+                """;
+    }
+
+    private boolean containsSymptom(String text) {
+        String[] bad = {"嗓子", "发烧", "咳嗽", "鼻涕", "头疼", "项目"};
+        for (String b : bad) {
+            if (text.contains(b)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private String scheduledFallback(String kind, String last) {
+        String[] pool = switch (kind) {
+            case "morning" -> new String[]{"早呀，起床了没", "早安，今天也要好好的", "醒了没，打个招呼"};
+            case "evening" -> new String[]{"早点睡呀，晚安", "我先睡啦，你也别熬太晚", "晚安，明天见"};
+            default -> new String[]{"在忙吗", "闲着没，聊两句", "刚想起你，干嘛呢"};
+        };
+        for (String s : pool) {
+            if (!s.equals(last)) {
+                return s;
+            }
+        }
+        return pool[0];
+    }
+
     private String generate(long qqId, String situation, String topic) {
         try {
             List<Map<String, String>> prompt = new ArrayList<>();
@@ -125,6 +191,7 @@ public class ProactiveComposer {
                 5. 不要提 AI、不要报时间、不要列清单。
                 6. 这是你主动开启对话，不要用回应式开头（例如「你这话说的」「你说呢」）。
                 7. 不要编造对方没说过的细节，只依据上面给出的信息；不要自行把话题替换成更具体的说法（例如把「感冒」说成「嗓子疼」「发烧」）。
+                8. 除非用户原话里出现过某个具体细节，否则不要提及任何症状（嗓子、发烧、咳嗽、鼻涕等）或具体事件；宁可说得笼统一点。
                 """);
         return sb.toString();
     }
