@@ -27,6 +27,7 @@ export default defineConfig({
         name: 'AI Companion 管理后台',
         short_name: 'AI Companion',
         description: 'QQ 陪聊机器人管理后台',
+        lang: 'zh-CN',
         theme_color: '#e8927c',
         background_color: '#f7f4f0',
         display: 'standalone',
