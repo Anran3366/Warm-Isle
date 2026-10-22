@@ -52,6 +52,8 @@ public class BotProperties {
         private String password = "";
         /** 会话有效期（天） */
         private int sessionTtlDays = 7;
+        /** 每日预算（元），超过后只提示不阻断 */
+        private double dailyBudget = 1.0;
 
         public String getPassword() {
             return password;
@@ -67,6 +69,14 @@ public class BotProperties {
 
         public void setSessionTtlDays(int sessionTtlDays) {
             this.sessionTtlDays = sessionTtlDays;
+        }
+
+        public double getDailyBudget() {
+            return dailyBudget;
+        }
+
+        public void setDailyBudget(double dailyBudget) {
+            this.dailyBudget = dailyBudget;
         }
     }
 

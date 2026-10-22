@@ -37,6 +37,29 @@ public class UsageStore {
         }
     }
 
+    /** 按天汇总：[{date, cost, tokens}]，日期区间为闭区间 */    public java.util.List<java.util.Map<String, Object>> daily(String from, String to) {
+        String sql = "SELECT substr(created_at,1,10) AS d, SUM(cost) AS c, "
+                + "SUM(input_tokens+output_tokens) AS t FROM usage "
+                + "WHERE substr(created_at,1,10) BETWEEN ? AND ? GROUP BY d ORDER BY d";
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, from);
+            ps.setString(2, to);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+                    item.put("date", rs.getString("d"));
+                    item.put("cost", Math.round(rs.getDouble("c") * 10000.0) / 10000.0);
+                    item.put("tokens", rs.getLong("t"));
+                    list.add(item);
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
+
     public double todayCost() {
         return todayDouble("SELECT COALESCE(SUM(cost),0) FROM usage WHERE created_at >= ?");
     }
