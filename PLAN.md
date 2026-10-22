@@ -293,7 +293,7 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 |---|---|---|---|---|
 | B1 | 机器人 QQ 号 | 白名单/自身识别 | 123456789 | W1 |
 | B2 | 你的 QQ 号 | 白名单 | 987654321 | W1 |
-| B3 | Windows 项目路径 | 部署位置 | `D:\qqbot` | W1 |
+| B3 | Windows 项目路径 | 部署位置 | `E:\qqbot` | W1 |
 | B4 | Git 仓库地址 | 代码同步 | **https://gitee.com/menran/ai_companion.git** | ✅ 已提供 |
 | B5 | 台式机局域网 IP | 后台访问 | 192.168.1.50 | W3 |
 
@@ -337,7 +337,7 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 
 ### 部署步骤
 
-0. `git clone` 到 `D:\qqbot`；
+0. `git clone` 到 `E:\qqbot`；
 1. 双击 **`scripts\setup.bat`**：自动用 winget 装依赖、克隆/校验代码、生成桌面 `env-report.txt`；
 2. `scripts\check-env.bat` 复检（JDK/Maven/Node/ffmpeg 版本）；
 3. `scripts\build.bat` 构建（前端 + 后端 → 单 jar）；
@@ -381,10 +381,10 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 | 平台 | **Gitee（私有仓库）** |
 | 仓库地址 | **https://gitee.com/menran/ai_companion.git** |
 | 仓库名 | `ai_companion` |
-| 本地路径 | `D:\qqbot` |
+| 本地路径 | `E:\qqbot` |
 | 默认分支 | `main` |
 | 开发分支 | `feat/*`，合并回 main 打 tag |
-| 本地克隆路径 | `D:\qqbot` |
+| 本地克隆路径 | `E:\qqbot` |
 | 目录规范 | 见第 3 节 |
 
 ### 分支与提交约定
@@ -403,7 +403,7 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 
 **方案 B：手动搬运（不需要授权）**
 1. 我在本地把代码写好；
-2. 打包给你，你在 Windows 上解压到 `D:\qqbot` 再提交；
+2. 打包给你，你在 Windows 上解压到 `E:\qqbot` 再提交；
 3. 代价是每次都多一步手工操作。
 
 ### 初始提交内容（仓库建好后第一版）
@@ -419,8 +419,8 @@ scripts/check-env.bat# 环境自检
 ### 你在 Windows 上的第一步
 
 ```bash
-git clone <仓库地址> D:\qqbot
-cd /d D:\qqbot
+git clone <仓库地址> E:\qqbot
+cd /d E:\qqbot
 scripts\check-env.bat
 ```
 

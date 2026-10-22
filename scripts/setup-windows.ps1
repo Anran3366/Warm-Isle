@@ -92,14 +92,15 @@ try {
 }
 
 Section '磁盘与目录'
-if (Test-Path 'D:\') {
-    Say '  D 盘      : 存在'
-    $projectRoot = 'D:\qqbot'
-    $toolsRoot = 'D:\tools'
-} else {
-    Say '  D 盘      : 不存在，改用 C:\Users\<用户>\qqbot'
+# 项目固定放在 E 盘；若脚本从仓库内运行，则以脚本所在目录为准（不依赖盘符假设）
+$projectRoot = Split-Path -Parent $PSScriptRoot
+$toolsRoot = 'E:\tools'
+if (-not (Test-Path 'E:\')) {
+    Say '  E 盘      : 不存在，改用 C:\Users\<用户>\qqbot'
     $projectRoot = Join-Path $env:USERPROFILE 'qqbot'
     $toolsRoot = Join-Path $env:USERPROFILE 'tools'
+} else {
+    Say '  E 盘      : 存在'
 }
 Say ('  项目目录  : ' + $projectRoot)
 Say ('  工具目录  : ' + $toolsRoot)
@@ -175,7 +176,7 @@ foreach ($p in @(8080, 3001, 5180)) {
 
 Section '可选组件'
 if (Test-Path (Join-Path $toolsRoot 'napcat')) { Say ('  NapCat : 已放在 ' + (Join-Path $toolsRoot 'napcat')) }
-else { Say '  NapCat : 未检测到（稍后手动安装，路径建议 D:\tools\napcat）' }
+else { Say '  NapCat : 未检测到（稍后手动安装，路径建议 E:\tools\napcat）' }
 Say ('  ffmpeg in tools : ' + (Test-Path (Join-Path $toolsRoot 'ffmpeg.exe')))
 
 Section '下一步'

@@ -17,10 +17,10 @@
 
 ```bat
 :: 1. 克隆（需要 Gitee 账号）
-git clone https://gitee.com/menran/ai_companion.git D:\qqbot
+git clone https://gitee.com/menran/ai_companion.git E:\qqbot
 
 :: 2. 双击运行，自动装环境并生成报告
-D:\qqbot\scripts\setup.bat
+E:\qqbot\scripts\setup.bat
 
 :: 3. 之后
 scripts\check-env.bat      :: 复查环境
