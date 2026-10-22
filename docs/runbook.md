@@ -12,7 +12,8 @@
 | 日志 | `E:\qqbot\logs\service-out.log` | NSSM 自动轮转，单文件 10 MB |
 | 配置 | `E:\qqbot\.env` | 不入库；改完需重启服务 |
 | NapCat 配置 | `E:\tools\napcat\napcat\config\onebot11_<QQ>.json` | 改完需重启 NapCat |
-| WebUI | http://127.0.0.1:6099/webui?token=13a5d049bd3f | 浏览器 |
+'| 图片预筛 | `E:\qqbot\guard` + `E:\tools\python311` | **Windows 服务** `imageguard`（127.0.0.1:8081，开机自启） |
+| WebUI | http://127.0.0.1:6099/webui?token=13a5d049bd3f | 浏览器 |'
 
 ## 2. 日常操作
 
@@ -31,7 +32,12 @@ E:\tools\nssm-2.24\win64\nssm.exe start qqbot
 :: 看实时日志（PowerShell，注意用 UTF8 读）
 Get-Content E:\qqbot\logs\service-out.log -Encoding UTF8 -Wait -Tail 20
 
-:: 手动启动 NapCat（服务方式启动不了时）
+':: 图片预筛服务
+sc query imageguard
+curl http://127.0.0.1:8081/health
+E:\tools\nssm-2.24\win64\nssm.exe restart imageguard
+
+:: 手动启动 NapCat（服务方式启动不了时）'
 E:\qqbot\scripts\start-napcat.bat
 ```
 

@@ -167,6 +167,12 @@ public class BotProperties {
         private int maxEdge = 1024;
         private double jpegQuality = 0.8;
         private String visionModel = "deepseek-chat";
+        /** 本地预筛服务地址 */
+        private String guardUrl = "http://127.0.0.1:8081";
+        /** 是否启用本地预筛 */
+        private boolean guardEnabled = true;
+        /** 预筛超时（毫秒） */
+        private int guardTimeoutMs = 8000;
 
         public boolean isEnabled() {
             return enabled;
@@ -222,6 +228,30 @@ public class BotProperties {
 
         public void setVisionModel(String visionModel) {
             this.visionModel = visionModel;
+        }
+
+        public String getGuardUrl() {
+            return guardUrl;
+        }
+
+        public void setGuardUrl(String guardUrl) {
+            this.guardUrl = guardUrl;
+        }
+
+        public boolean isGuardEnabled() {
+            return guardEnabled;
+        }
+
+        public void setGuardEnabled(boolean guardEnabled) {
+            this.guardEnabled = guardEnabled;
+        }
+
+        public int getGuardTimeoutMs() {
+            return guardTimeoutMs;
+        }
+
+        public void setGuardTimeoutMs(int guardTimeoutMs) {
+            this.guardTimeoutMs = guardTimeoutMs;
         }
     }
 

@@ -1,0 +1,9 @@
+# 图片安全预筛服务依赖
+torch==2.9.1
+transformers>=5.0
+pillow
+fastapi
+uvicorn
+python-multipart
+rapidocr-onnxruntime
+numpy

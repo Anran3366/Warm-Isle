@@ -47,15 +47,18 @@ public class ImageService {
     private final BotProperties props;
     private final VisionClient vision;
     private final SettingStore settings;
+    private final ImageGuardClient guard;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
 
-    public ImageService(BotProperties props, VisionClient vision, SettingStore settings) {
+    public ImageService(BotProperties props, VisionClient vision, SettingStore settings,
+                        ImageGuardClient guard) {
         this.props = props;
         this.vision = vision;
         this.settings = settings;
+        this.guard = guard;
     }
 
     /**
@@ -88,6 +91,12 @@ public class ImageService {
             byte[] jpeg = toJpeg(raw);
             if (jpeg == null) {
                 continue;
+            }
+            // 先过本地预筛：命中则整条消息按「不看」处理，图片不会上传云端
+            ImageGuardClient.Decision decision = guard.check(jpeg);
+            if (decision.sensitive()) {
+                log.info("qqId={} 本地预筛拦截: {}", qqId, decision.reason());
+                return new Result("", true, "guard:" + decision.reason());
             }
             String desc = vision.describe(Base64.getEncoder().encodeToString(jpeg), "image/jpeg");
             processed++;
