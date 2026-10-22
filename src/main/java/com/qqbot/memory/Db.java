@@ -1,0 +1,133 @@
+package com.qqbot.memory;
+
+import com.qqbot.config.BotProperties;
+import jakarta.annotation.PostConstruct;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.sql.Connection;
+import java.sql.DriverManager;
+import java.sql.SQLException;
+import java.sql.Statement;
+
+/**
+ * SQLite 连接与建表。WAL 模式，单机读写足够。
+ * 表结构对应 PLAN.md 第 6 节。
+ */
+@Component
+public class Db {
+
+    private static final Logger log = LoggerFactory.getLogger(Db.class);
+
+    private static final String[] SCHEMA = {
+            """
+            CREATE TABLE IF NOT EXISTS messages (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              role TEXT NOT NULL,
+              content TEXT NOT NULL,
+              kind TEXT NOT NULL DEFAULT 'text',
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_messages_qq ON messages(qq_id, id)",
+            """
+            CREATE TABLE IF NOT EXISTS facts (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              category TEXT NOT NULL,
+              key TEXT NOT NULL,
+              value TEXT NOT NULL,
+              confidence REAL NOT NULL DEFAULT 1.0,
+              status TEXT NOT NULL DEFAULT 'active',
+              first_seen TEXT,
+              last_confirmed TEXT,
+              source_msg_id INTEGER
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_facts_qq ON facts(qq_id, status)",
+            """
+            CREATE TABLE IF NOT EXISTS summaries (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              date TEXT NOT NULL,
+              text TEXT NOT NULL
+            )
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_summaries_qq_date ON summaries(qq_id, date)",
+            """
+            CREATE TABLE IF NOT EXISTS followups (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              topic TEXT NOT NULL,
+              detail TEXT,
+              due_at TEXT,
+              priority INTEGER NOT NULL DEFAULT 0,
+              status TEXT NOT NULL DEFAULT 'open',
+              created_at TEXT,
+              sent_at TEXT,
+              resolved_at TEXT
+            )
+            """,
+            """
+            CREATE TABLE IF NOT EXISTS usage (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              model TEXT NOT NULL,
+              input_tokens INTEGER NOT NULL DEFAULT 0,
+              output_tokens INTEGER NOT NULL DEFAULT 0,
+              cached_tokens INTEGER NOT NULL DEFAULT 0,
+              cost REAL NOT NULL DEFAULT 0,
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_usage_time ON usage(created_at)",
+            """
+            CREATE TABLE IF NOT EXISTS settings (
+              key TEXT PRIMARY KEY,
+              value TEXT NOT NULL
+            )
+            """
+    };
+
+    private final Path path;
+    private final String url;
+
+    public Db(BotProperties props) {
+        this.path = Path.of(props.getDb().getPath()).toAbsolutePath();
+        this.url = "jdbc:sqlite:" + path;
+    }
+
+    @PostConstruct
+    public void init() {
+        try {
+            if (path.getParent() != null) {
+                Files.createDirectories(path.getParent());
+            }
+            try (Connection c = open(); Statement s = c.createStatement()) {
+                s.execute("PRAGMA journal_mode=WAL");
+                s.execute("PRAGMA synchronous=NORMAL");
+                for (String ddl : SCHEMA) {
+                    s.execute(ddl);
+                }
+            }
+            log.info("SQLite 就绪: {}", path);
+        } catch (Exception e) {
+            throw new IllegalStateException("初始化 SQLite 失败: " + e.getMessage(), e);
+        }
+    }
+
+    public Connection open() throws SQLException {
+        Connection c = DriverManager.getConnection(url);
+        try (Statement s = c.createStatement()) {
+            s.execute("PRAGMA busy_timeout=5000");
+        }
+        return c;
+    }
+
+    public Path getPath() {
+        return path;
+    }
+}

@@ -1,7 +1,11 @@
 package com.qqbot.chat;
 
+import com.qqbot.config.BotProperties;
 import com.qqbot.llm.DeepSeekClient;
+import com.qqbot.llm.LlmResult;
 import com.qqbot.llm.PromptBuilder;
+import com.qqbot.memory.MessageStore;
+import com.qqbot.memory.UsageStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -10,33 +14,49 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 对话主流程：取短期记忆 → 组 prompt → 调模型 → 写回记忆。
+ * 对话主流程：从 SQLite 取最近上下文 → 组 prompt → 调模型 → 落库。
+ * 重启后历史仍在，不会失忆。
  */
 @Service
 public class ChatService {
 
     private static final Logger log = LoggerFactory.getLogger(ChatService.class);
 
-    private final ShortTermMemory memory;
+    private final MessageStore messages;
+    private final UsageStore usage;
     private final PromptBuilder promptBuilder;
     private final DeepSeekClient llm;
+    private final BotProperties props;
 
-    public ChatService(ShortTermMemory memory, PromptBuilder promptBuilder, DeepSeekClient llm) {
-        this.memory = memory;
+    public ChatService(MessageStore messages,
+                       UsageStore usage,
+                       PromptBuilder promptBuilder,
+                       DeepSeekClient llm,
+                       BotProperties props) {
+        this.messages = messages;
+        this.usage = usage;
         this.promptBuilder = promptBuilder;
         this.llm = llm;
+        this.props = props;
     }
 
     /**
-     * 生成一条回复；失败返回 null（由调用方决定是否发兜底话术）。
+     * 生成一条回复；失败返回 null（调用方决定是否发兜底话术）。
      */
     public String reply(long userId, String userText) {
-        List<ChatMessage> history = memory.history(userId);
-        List<Map<String, String>> messages = promptBuilder.build(history, userText);
-
-        String answer;
+        int limit = Math.max(1, props.getLlm().getHistoryRounds() * 2);
+        List<ChatMessage> history;
         try {
-            answer = llm.chat(messages);
+            history = messages.recent(userId, limit);
+        } catch (Exception e) {
+            log.warn("读取历史失败，按空上下文处理: {}", e.getMessage());
+            history = List.of();
+        }
+
+        List<Map<String, String>> prompt = promptBuilder.build(history, userText);
+        LlmResult result;
+        try {
+            result = llm.chat(prompt);
         } catch (IllegalStateException e) {
             log.warn("跳过回复：{}", e.getMessage());
             return null;
@@ -45,15 +65,22 @@ public class ChatService {
             return "我这会儿有点卡，等下再回你哈";
         }
 
-        if (answer == null || answer.isBlank()) {
+        if (result.content() == null || result.content().isBlank()) {
             return null;
         }
-        memory.add(userId, "user", userText);
-        memory.add(userId, "assistant", answer);
-        return answer;
+
+        try {
+            messages.add(userId, "user", userText, "text");
+            messages.add(userId, "assistant", result.content(), "text");
+            usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
+                    llm.cost(result.promptTokens(), result.completionTokens()));
+        } catch (Exception e) {
+            log.warn("落库失败（不影响回复）: {}", e.getMessage());
+        }
+        return result.content();
     }
 
-    public int activeUsers() {
-        return memory.users();
+    public long activeUsers() {
+        return messages.countUsers();
     }
 }

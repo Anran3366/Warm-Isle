@@ -15,6 +15,7 @@ public class BotProperties {
     private final Napcat napcat = new Napcat();
     private final Llm llm = new Llm();
     private final Persona persona = new Persona();
+    private final Db db = new Db();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -29,6 +30,10 @@ public class BotProperties {
 
     public Persona getPersona() {
         return persona;
+    }
+
+    public Db getDb() {
+        return db;
     }
 
     public List<Long> getWhitelist() {
@@ -79,6 +84,10 @@ public class BotProperties {
         private double temperature = 1.2;
         private int maxTokens = 400;
         private int historyRounds = 10;
+        /** 输入价格：元 / 百万 token */
+        private double priceIn = 2.0;
+        /** 输出价格：元 / 百万 token */
+        private double priceOut = 8.0;
 
         public String getBaseUrl() {
             return baseUrl;
@@ -126,6 +135,35 @@ public class BotProperties {
 
         public void setHistoryRounds(int historyRounds) {
             this.historyRounds = historyRounds;
+        }
+
+        public double getPriceIn() {
+            return priceIn;
+        }
+
+        public void setPriceIn(double priceIn) {
+            this.priceIn = priceIn;
+        }
+
+        public double getPriceOut() {
+            return priceOut;
+        }
+
+        public void setPriceOut(double priceOut) {
+            this.priceOut = priceOut;
+        }
+    }
+
+    public static class Db {
+        /** SQLite 文件路径，相对路径基于工作目录 */
+        private String path = "data/qqbot.db";
+
+        public String getPath() {
+            return path;
+        }
+
+        public void setPath(String path) {
+            this.path = path;
         }
     }
 

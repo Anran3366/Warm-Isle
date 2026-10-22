@@ -38,20 +38,21 @@ public class DeepSeekClient {
     }
 
     /**
-     * 发起一次对话补全，返回助手回复文本。
+     * 发起一次对话补全。
      *
      * @throws IllegalStateException 未配置 API Key
      * @throws RuntimeException      请求或解析失败
      */
-    public String chat(List<Map<String, String>> messages) {
+    public LlmResult chat(List<Map<String, String>> messages) {
         String apiKey = props.getLlm().getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 DeepSeek API Key（.env 里的 DEEPSEEK_API_KEY）");
         }
 
+        String model = props.getLlm().getModel();
         try {
             ObjectNode body = mapper.createObjectNode();
-            body.put("model", props.getLlm().getModel());
+            body.put("model", model);
             body.put("temperature", props.getLlm().getTemperature());
             body.put("max_tokens", props.getLlm().getMaxTokens());
             body.put("stream", false);
@@ -79,17 +80,22 @@ public class DeepSeekClient {
             JsonNode root = mapper.readTree(response.body());
             String content = root.path("choices").path(0).path("message").path("content").asText("");
             JsonNode usage = root.path("usage");
-            log.info("LLM 完成 tokens: prompt={} completion={} costHint={}",
-                    usage.path("prompt_tokens").asInt(),
-                    usage.path("completion_tokens").asInt(),
-                    usage.path("total_tokens").asInt());
-            return content.trim();
+            int promptTokens = usage.path("prompt_tokens").asInt();
+            int completionTokens = usage.path("completion_tokens").asInt();
+            log.info("LLM 完成 model={} tokens: prompt={} completion={}", model, promptTokens, completionTokens);
+            return new LlmResult(content.trim(), promptTokens, completionTokens);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("调用 DeepSeek 被中断", e);
         } catch (Exception e) {
             throw new RuntimeException("调用 DeepSeek 失败: " + e.getMessage(), e);
         }
+    }
+
+    /** 按配置单价估算本次花费（元） */
+    public double cost(int promptTokens, int completionTokens) {
+        return promptTokens / 1_000_000.0 * props.getLlm().getPriceIn()
+                + completionTokens / 1_000_000.0 * props.getLlm().getPriceOut();
     }
 
     private String truncate(String s) {

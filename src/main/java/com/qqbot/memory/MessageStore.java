@@ -1,0 +1,93 @@
+package com.qqbot.memory;
+
+import com.qqbot.chat.ChatMessage;
+import org.springframework.stereotype.Component;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+
+/**
+ * 消息落库与读取：重启后还能接着上文聊。
+ */
+@Component
+public class MessageStore {
+
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final Db db;
+
+    public MessageStore(Db db) {
+        this.db = db;
+    }
+
+    public void add(long qqId, String role, String content, String kind) {
+        String sql = "INSERT INTO messages(qq_id, role, content, kind, created_at) VALUES(?,?,?,?,?)";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setString(2, role);
+            ps.setString(3, content);
+            ps.setString(4, kind == null ? "text" : kind);
+            ps.setString(5, LocalDateTime.now().format(TS));
+            ps.executeUpdate();
+        } catch (Exception e) {
+            throw new IllegalStateException("写入消息失败: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 最近 limit 条消息，按时间正序返回（可直接喂给模型）。
+     */
+    public List<ChatMessage> recent(long qqId, int limit) {
+        String sql = "SELECT role, content FROM messages WHERE qq_id=? ORDER BY id DESC LIMIT ?";
+        List<ChatMessage> list = new ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(new ChatMessage(rs.getString("role"), rs.getString("content")));
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("读取历史消息失败: " + e.getMessage(), e);
+        }
+        Collections.reverse(list);
+        return list;
+    }
+
+    public long countAll() {
+        return scalar("SELECT COUNT(*) FROM messages");
+    }
+
+    public long countToday() {
+        String sql = "SELECT COUNT(*) FROM messages WHERE created_at >= ?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, LocalDate.now() + " 00:00:00");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    public long countUsers() {
+        return scalar("SELECT COUNT(DISTINCT qq_id) FROM messages");
+    }
+
+    private long scalar(String sql) {
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getLong(1) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+}
