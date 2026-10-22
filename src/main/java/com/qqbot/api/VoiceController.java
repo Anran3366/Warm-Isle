@@ -92,6 +92,31 @@ public class VoiceController {
         }
     }
 
+    /** 调试：把一段文字用语音发到 QQ（模拟聊天里发语音） */
+    @PostMapping("/chat-test")
+    public Map<String, Object> chatTest(@RequestBody(required = false) Map<String, Object> body) {
+        String text = body != null && body.get("text") != null
+                ? String.valueOf(body.get("text"))
+                : "刚忙完，看到你消息啦，今天怎么样？";
+        if (!voice.configured()) {
+            return Map.of("code", "TTS_NOT_CONFIGURED", "message", "未配置 MIMO_API_KEY");
+        }
+        try {
+            byte[] wav = voice.synthesize(text);
+            long uid = users.resolve(null);
+            oneBot.sendPrivateRecord(uid, wav);
+            messages.add(uid, "assistant", "（语音）" + text, "voice");
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", true);
+            out.put("sentTo", uid);
+            out.put("text", text);
+            out.put("bytes", wav.length);
+            return out;
+        } catch (Exception e) {
+            return Map.of("code", "TTS_FAILED", "message", String.valueOf(e.getMessage()));
+        }
+    }
+
     @GetMapping("/audio/{name}")
     public ResponseEntity<byte[]> audio(@PathVariable String name) {
         if (!name.matches("[a-f0-9]{32}\\.wav")) {

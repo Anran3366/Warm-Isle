@@ -44,6 +44,18 @@ public class MessageStore {
     /**
      * 最近 limit 条消息，按时间正序返回（可直接喂给模型）。
      */
+    /** 把该用户最后一条消息标记为语音 */
+    public void markLastAsVoice(long qqId) {
+        String sql = "UPDATE messages SET kind='voice', content='（语音）' || content "
+                + "WHERE id = (SELECT MAX(id) FROM messages WHERE qq_id=?)";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            // 标记失败不影响发送
+        }
+    }
+
     public List<ChatMessage> recent(long qqId, int limit) {
         String sql = "SELECT role, content FROM messages WHERE qq_id=? ORDER BY id DESC LIMIT ?";
         List<ChatMessage> list = new ArrayList<>();

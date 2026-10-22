@@ -33,6 +33,7 @@ public class MessageDispatcher {
     private final ImageService imageService;
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
     private final com.qqbot.topic.TopicBlockService topicBlock;
+    private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
@@ -53,6 +54,7 @@ public class MessageDispatcher {
                              ImageService imageService,
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
+                             com.qqbot.voice.ChatVoiceReplier chatVoice,
                              BotProperties props) {
         this.chatService = chatService;
         this.clientProvider = clientProvider;
@@ -60,6 +62,7 @@ public class MessageDispatcher {
         this.imageService = imageService;
         this.emojiReplier = emojiReplier;
         this.topicBlock = topicBlock;
+        this.chatVoice = chatVoice;
         this.props = props;
     }
 
@@ -141,8 +144,11 @@ public class MessageDispatcher {
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();
                     if (client != null) {
-                        client.sendPrivate(userId, reply);
-                        emojiReplier.maybeSend(userId, userText, client);
+                        boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client);
+                        if (!voiceSent) {
+                            client.sendPrivate(userId, reply);
+                            emojiReplier.maybeSend(userId, userText, client);
+                        }
                     }
                 }
             } catch (Exception e) {
