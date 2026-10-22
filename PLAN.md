@@ -1,7 +1,21 @@
-# QQ 陪聊机器人 · 完整开发方案 v2.1
+# QQ 陪聊机器人 · 完整开发方案 v2.2
 
-> **开发机与运行机：Windows 11 + RTX 5070（同一台）** ｜ 我在 Mac 侧编写代码，经 Git 交付
+> **开发机与运行机：Windows 11 + RTX 5070（同一台）** ｜ 我在 Mac 侧编写后端，Qoder 在 Mac 侧写前端，经 Git 交付
 > 开发只在**谷价时段**进行；高峰时段只做验收与 Qoder 前端
+> 最后更新：2026-10-22
+
+---
+
+## 0. 当前进度（2026-10-22）
+
+| 模块 | 状态 | 说明 |
+|---|---|---|
+| 技术方案与契约 | ✅ 完成 | `PLAN.md` + `docs/api-contract.md`（25 个接口） |
+| 前端后台 | ✅ 完成并合并 | 9 个页面、暗色、移动端、PWA、边界数据、可访问性 |
+| 前端 P3 增强 | 🔄 进行中 | Qoder 负责（12 项，见 `docs/qoder-prompt.md`） |
+| Windows 环境 | ⏳ 待你执行 | 双击 `scripts\setup.bat`，把 `env-report.txt` 发我 |
+| 后端 M1 核心聊天 | ⏳ 待开工 | 等环境确认后，于谷价窗口开发 |
+| 记忆 / 图片 / 语音 / 主动消息 | ⏳ 未开始 | 依次在 M2 / M1.5 / M4 / M5 |
 
 ---
 
@@ -53,35 +67,36 @@ Windows 台式机 7×24 跑一个 QQ 私人陪聊机器人：会聊天、记得�
 
 ```
 qqbot/
-├── pom.xml
 ├── README.md
-├── PLAN.md                    ← 本文件
+├── PLAN.md                      ← 本文件
 ├── docs/
-│   ├── openapi.yaml           ← API 契约（我产出，双方只读）
-│   ├── api-examples.json      ← 每个接口的真实响应示例
-│   ├── web-guide.md           ← 给 Qoder 的开发说明
-│   └── qoder-prompt.md        ← 给 Qoder 的提示词模板
-├── src/main/java/com/qqbot/
-│   ├── bot/                   # OneBot WS 客户端、消息分发、回复编排
-│   ├── memory/                # SQLite、事实卡、摘要、抽取任务
-│   ├── llm/                   # DeepSeek 客户端、prompt 组装、缓存
-│   ├── emoji/                 # 表情库、标签、选图
-│   ├── voice/                 # TTS Provider、silk 转码
-│   ├── proactive/             # 主动消息：日程型 / 跟进型 / 沉默型
-│   └── api/                   # REST 控制器
+│   ├── api-contract.md          ← API 契约（25 个接口，Qoder 只读）
+│   └── qoder-prompt.md          ← Qoder 任务书（P1/P1.5/P2/P3）
+├── web/                         ← ✅ 前端（Qoder 负责）
+│   ├── src/views/               ← 9 个页面
+│   ├── src/components/          ← EmptyState 等公共组件
+│   ├── src/mock/                ← 常规 Mock + extreme 场景
+│   ├── src/api/                 ← client.ts / types.ts
+│   ├── src/styles/theme.css     ← 亮/暗主题变量
+│   └── vite.config.ts           ← 按需引入 / PWA / 代理
+├── src/main/java/com/qqbot/     ← ⏳ 后端（M1 起）
+│   ├── bot/                     # OneBot WS、消息分发、回复编排
+│   ├── memory/                  # SQLite、事实卡、摘要、抽取
+│   ├── llm/                     # DeepSeek 客户端、prompt 组装
+│   ├── emoji/ voice/ image/     # 表情库、TTS、图片理解
+│   ├── proactive/               # 主动消息
+│   └── api/                     # REST 控制器
 ├── src/main/resources/
-│   ├── static/                ← 前端构建产物（打包进 jar）
+│   ├── static/                  ← 前端构建产物（打进 jar）
 │   └── application.yml
-├── web/                       ← ⚠️ Qoder 独占目录
-│   ├── package.json
-│   ├── src/views/{login,dashboard,persona,memory,emoji,voice,push,settings,logs}.vue
-│   └── src/api/types.ts       ← 由 openapi-typescript 自动生成
-├── tools/                     # ffmpeg.exe、silk_v3_encoder.exe
+├── tools/                       ← ffmpeg.exe、silk 编码器
 └── scripts/
-    ├── build.bat              ← mvn package + 前端构建
-    ├── start.bat / stop.bat
-    ├── install-service.bat    ← NSSM 注册
-    └── check-env.bat          ← 环境自检
+    ├── setup.bat                ← ✅ 一键装环境（winget）+ 克隆 + 报告
+    ├── setup-windows.ps1
+    ├── check-env.bat            ← ✅ 环境复检
+    ├── build.bat                ← ⏳ 构建（M1 提供）
+    ├── start.bat / stop.bat     ← ⏳
+    └── install-service.bat      ← ⏳ NSSM 注册
 ```
 
 **边界约定：`web/` 归 Qoder，其余归我。双方不交叉改。**
@@ -92,33 +107,30 @@ qqbot/
 
 | 角色 | 机器 | 负责 | 不碰 |
 |---|---|---|---|
-| **我（DSH）** | Mac | 后端、Bot 核心、记忆、主动消息、语音、API 契约、前端骨架 | `web/` 美化（交接后） |
-| **Qoder** | Windows | `web/` 的 UI 美化、交互、响应式、图表 | Java 代码、`docs/` |
-| **你** | Windows | 构建、运行、验收、决策 | 具体实现 |
+| **我（DSH）** | Mac | Java 后端、Bot 核心、记忆、主动消息、语音、图片链路、API 契约 | `web/` |
+| **Qoder** | Mac（独立克隆 `~/Documents/ai_companion-qoder`） | `web/` 全部：页面、主题、移动端、PWA、边界数据、P3 增强 | `src/`、`docs/`、`main` |
+| **你** | Windows | 部署、验收、决策 | 具体实现 |
 
-### 交付物流转（因为开发机也是 Win）
-
-```
-① 我在 Mac 写代码 → git push 到私有仓库
-② 你在 Windows：git pull
-③ Windows 上直接构建：scripts\build.bat（mvn package + 前端构建）
-④ 运行：scripts\start.bat（或已注册的 NSSM 服务）
-⑤ 出问题：贴日志 / 截图给我
-```
-
-**好处**：Windows 上既是开发机也是运行机，构建产物（jar）不用跨平台传输，改完立刻能跑。
-
-**注意**：Windows 需要装 **JDK 21（不是 JRE）+ Maven + Node 20 + Git**——因为构建在这里做。
-
-### 前端协作流程（骨架 → 美化）
+### 分支与交付流
 
 ```
-① 我产出 openapi.yaml + 可运行的前端骨架（9 页，能登录、调通真实接口）
-② 我写 docs/qoder-prompt.md
-③ 你在 Windows 上把仓库交给 Qoder，粘贴提示词
-④ Qoder 只改 web/：视觉、交互、组件拆分、加载/空/错误态
-⑤ 你验收 → 接口问题我修，界面问题它修，互不打架
+我    ：src/ + docs/  →  feat/m1-core  →  你验收  →  main
+Qoder ：web/         →  feat/web       →  我验收  →  main
+你    ：Windows      →  git pull       →  scripts\build.bat  →  运行  →  贴日志
 ```
+
+- `main` 只做合并，双方都不在 `main` 上直接开发；
+- 每个里程碑打 tag：`m1`、`m2`…，tag 必须“能在 Windows 上构建并启动”；
+- 我在 Mac 上就能编译（本机 JDK 23 + Maven 3.9），只有最终运行验证在 Windows。
+
+### 前端现状
+
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| P1 | 9 页实现 + 暗色 + 移动端 + keep-alive 流畅度 | ✅ 已合并 |
+| P1.5 | 图片理解配置 + 表情来源筛选 | ✅ 已合并 |
+| P2 | 空状态与插画 / PWA / 动效 / 可访问性 / 边界数据 | ✅ 已合并 |
+| P3 | 12 项功能增强（Token 可视化、批量操作、快捷键…） | 🔄 Qoder 进行中 |
 
 ### 给 Qoder 的硬约束
 
@@ -237,17 +249,26 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 
 ---
 
-## 8. 里程碑（谷价排期）
+## 8. 里程碑与状态
 
 > 🔴 高峰 9:00–12:00 / 14:00–18:00（验收、Qoder 前端）
 > 🟢 谷价 12:00–14:00 / 18:00–次日 9:00 / 周末（我写代码）
 
-| 周 | 里程碑 | 产出 | 验收 |
-|---|---|---|---|
-| **W1** 10/22–10/25 | M0 环境 + M1 核心聊天 | jar 可跑 | 私聊连续 10 轮不串 |
-| **W2** 10/26–11/01 | M2 记忆 + M1.5 图片理解 + M3a 契约 | 抽取日志、图片链路、openapi.yaml | 第二天记得昨天；发图她能看懂 |
-| **W3** 11/02–11/08 | M3b 骨架 + Qoder 美化 + M4 表情/语音 | 9 页后台、语音条 | 后台可用、收到语音 |
-| **W4** 11/09–11/15 | M5 主动消息 + M6 运维 | 主动推送、服务化 | 生病会问、断电自恢复 |
+| 阶段 | 内容 | 状态 |
+|---|---|---|
+| **M0 环境** | Windows 依赖、NapCat、Key | ⏳ 等你运行 `setup.bat` 并回传报告 |
+| **M1 核心聊天** | OneBot 接入、私聊回复、人设、短期记忆 | ⏳ 待开工（谷价窗口） |
+| **M1.5 图片理解** | vision + 本地 CLIP 敏感预筛 | ⏳ |
+| **M2 长期记忆** | 12:00 抽取、事实卡、摘要、待确认 | ⏳ |
+| **M3a 后端接口** | 25 个 REST 接口 | ⏳ |
+| **M3b 管理后台** | Vue3 九页 + P1/P1.5/P2 | ✅ **已完成并合并** |
+| **M3c 联调** | 前后端真实接口对接 | ⏳ |
+| **M4 表情 + 语音** | 选图策略、MiMo TTS、silk 转码 | ⏳ |
+| **M5 主动消息** | 日程型 / 跟进型 / 沉默型 | ⏳ |
+| **M6 运维加固** | NSSM、日志、备份、断电自启 | ⏳ |
+| **P3 前端增强** | 12 项 | 🔄 Qoder 进行中 |
+
+**实际节奏**：W1 已完成 M0 脚本 + 全部前端；后续时间取决于 Windows 环境就绪时间。
 
 ---
 
@@ -263,6 +284,8 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 | A4 | **NapCat Access Token** | OneBot 鉴权 | 我生成或你定 | 随机串 | W1 |
 
 > ⚠️ **不需要你的 QQ 密码**——NapCat 扫码登录。
+
+> 当前状态：**A1–A4、B1–B3、B5、C1–C4 均待提供**；B4 仓库地址已提供。
 
 ### B. 标识类（不敏感）
 
@@ -314,8 +337,9 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 
 ### 部署步骤
 
-1. `git clone` 到 `D:\qqbot`；
-2. `scripts\check-env.bat` 自检（JDK/Maven/Node/ffmpeg 版本）；
+0. `git clone` 到 `D:\qqbot`；
+1. 双击 **`scripts\setup.bat`**：自动用 winget 装依赖、克隆/校验代码、生成桌面 `env-report.txt`；
+2. `scripts\check-env.bat` 复检（JDK/Maven/Node/ffmpeg 版本）；
 3. `scripts\build.bat` 构建（前端 + 后端 → 单 jar）；
 4. NapCat 扫码登录，记录 OneBot 端口与 token；
 5. `scripts\install-service.bat` 用 NSSM 注册服务；
