@@ -124,7 +124,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'PersonaView' })
-import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, onActivated, nextTick, watch } from 'vue'
 import * as echarts from 'echarts/core'
 import { PieChart } from 'echarts/charts'
 import { TooltipComponent, LegendComponent } from 'echarts/components'
@@ -364,6 +364,13 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
   themeObserver?.disconnect()
   pieChart?.dispose()
+  pieChart = null
+})
+
+onActivated(() => {
+  if (tokenSegments.value.length > 0) {
+    nextTick(() => renderPieChart())
+  }
 })
 </script>
 

@@ -82,7 +82,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'DashboardView' })
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, onActivated, nextTick } from 'vue'
 import { ElMessage } from 'element-plus'
 import * as echarts from 'echarts/core'
 import { LineChart } from 'echarts/charts'
@@ -301,10 +301,18 @@ onMounted(() => {
   themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
 })
 
+onActivated(() => {
+  // keep-alive 缓存激活后重新渲染图表
+  if (usage.value.length > 0) {
+    nextTick(() => renderChart())
+  }
+})
+
 onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize)
   themeObserver?.disconnect()
   chart?.dispose()
+  chart = null
 })
 </script>
 
