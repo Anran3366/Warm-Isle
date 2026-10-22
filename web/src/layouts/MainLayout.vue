@@ -85,6 +85,18 @@
       </el-main>
     </el-container>
   </el-container>
+
+  <el-dialog v-model="showHelp" title="键盘快捷键" width="400px" class="shortcut-dialog">
+    <div class="shortcut-list">
+      <div v-for="s in shortcuts" :key="s.key" class="shortcut-item">
+        <kbd>{{ s.key === 'g d' ? 'g → d' : s.key === 'g m' ? 'g → m' : s.key === 'g p' ? 'g → p' : s.key === 'g e' ? 'g → e' : s.key === 'g c' ? 'g → c' : s.key }}</kbd>
+        <span>{{ s.description }}</span>
+      </div>
+    </div>
+    <template #footer>
+      <el-button type="primary" @click="showHelp = false">关闭</el-button>
+    </template>
+  </el-dialog>
 </template>
 
 <script setup lang="ts">
@@ -96,6 +108,9 @@ import {
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
+import { useKeyboardShortcuts } from '@/composables/useKeyboardShortcuts'
+
+const { showHelp, shortcuts } = useKeyboardShortcuts()
 
 const route = useRoute()
 const router = useRouter()
@@ -249,5 +264,17 @@ function logout() {
 
 @media (max-width: 768px) {
   .main { padding: 16px; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
+}
+
+.shortcut-list { display: flex; flex-direction: column; gap: 10px; }
+.shortcut-item {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 6px 0; font-size: 13px;
+}
+.shortcut-item kbd {
+  display: inline-block; padding: 2px 8px;
+  background: var(--c-bg); border: 1px solid var(--c-border);
+  border-radius: 4px; font-family: monospace; font-size: 12px;
+  color: var(--c-text);
 }
 </style>
