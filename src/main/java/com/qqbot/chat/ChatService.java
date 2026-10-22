@@ -64,6 +64,16 @@ public class ChatService {
         LlmResult result;
         try {
             result = llm.chat(prompt);
+        } catch (com.qqbot.llm.BudgetExceededException e) {
+            log.warn("今日预算用尽，跳过模型调用");
+            String fallback = "今天聊得有点多啦，先歇会儿，明天再找你～";
+            try {
+                messages.add(userId, "user", userText, "text");
+                messages.add(userId, "assistant", fallback, "budget");
+            } catch (Exception ignored) {
+                // 记录失败不影响兜底回复
+            }
+            return fallback;
         } catch (IllegalStateException e) {
             log.warn("跳过回复：{}", e.getMessage());
             return null;

@@ -49,6 +49,7 @@ public class ImageService {
     private final SettingStore settings;
     private final ImageGuardClient guard;
     private final com.qqbot.emoji.EmojiAutoCollector autoCollector;
+    private final com.qqbot.budget.BudgetGuard budget;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -56,12 +57,14 @@ public class ImageService {
 
     public ImageService(BotProperties props, VisionClient vision, SettingStore settings,
                         ImageGuardClient guard,
-                        com.qqbot.emoji.EmojiAutoCollector autoCollector) {
+                        com.qqbot.emoji.EmojiAutoCollector autoCollector,
+                        com.qqbot.budget.BudgetGuard budget) {
         this.props = props;
         this.vision = vision;
         this.settings = settings;
         this.guard = guard;
         this.autoCollector = autoCollector;
+        this.budget = budget;
     }
 
     /**
@@ -74,6 +77,11 @@ public class ImageService {
     public Result describe(long qqId, List<String> urls, boolean textEmpty) {
         if (!props.getImage().isEnabled() || urls == null || urls.isEmpty()) {
             return Result.empty();
+        }
+
+        if (budget.exceeded()) {
+            log.info("预算用尽，跳过图片解析");
+            return new Result("", false, "budget");
         }
 
         int used = quotaUsed(qqId);

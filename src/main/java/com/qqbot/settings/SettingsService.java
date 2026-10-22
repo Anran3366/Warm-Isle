@@ -69,7 +69,8 @@ public class SettingsService {
         apply(body, "model", v -> props.getLlm().setModel(String.valueOf(v)));
         apply(body, "temperature", v -> props.getLlm().setTemperature(toDouble(v, 1.2)));
         apply(body, "maxTokens", v -> props.getLlm().setMaxTokens((int) toDouble(v, 400)));
-        apply(body, "contextRounds", v -> props.getLlm().setHistoryRounds((int) toDouble(v, 10)));
+        apply(body, "contextRounds", v -> props.getLlm().setHistoryRounds((int) toDouble(v, 20)));
+        apply(body, "dailyBudget", v -> props.getAdmin().setDailyBudget(toDouble(v, 1.0)));
 
         Object visionObj = body.get("vision");
         if (visionObj instanceof Map<?, ?> vision) {

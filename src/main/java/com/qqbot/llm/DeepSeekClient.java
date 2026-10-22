@@ -28,13 +28,15 @@ public class DeepSeekClient {
 
     private final BotProperties props;
     private final ObjectMapper mapper;
+    private final com.qqbot.budget.BudgetGuard budget;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public DeepSeekClient(BotProperties props, ObjectMapper mapper) {
+    public DeepSeekClient(BotProperties props, ObjectMapper mapper, com.qqbot.budget.BudgetGuard budget) {
         this.props = props;
         this.mapper = mapper;
+        this.budget = budget;
     }
 
     /**
@@ -52,6 +54,9 @@ public class DeepSeekClient {
         String apiKey = props.getLlm().getApiKey();
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 DeepSeek API Key（.env 里的 DEEPSEEK_API_KEY）");
+        }
+        if (budget.exceeded()) {
+            throw new BudgetExceededException("今日预算用尽");
         }
 
         String model = props.getLlm().getModel();

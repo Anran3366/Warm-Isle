@@ -91,14 +91,20 @@ def main() -> int:
     parser.add_argument("--dest", default=DEFAULT_DEST)
     parser.add_argument("--keep", type=int, default=DEFAULT_KEEP_DAYS)
     parser.add_argument("--with-env", action="store_true")
+    parser.add_argument("--mirror", default="", help="异地目录，备份完成后复制一份过去")
     args = parser.parse_args()
 
     db_path = Path(args.db)
     dest_dir = Path(args.dest)
     try:
-        backup(db_path, dest_dir)
+        latest = backup(db_path, dest_dir)
         if args.with_env:
             backup_env(dest_dir)
+        if args.mirror:
+            mirror_dir = Path(args.mirror)
+            mirror_dir.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(latest, mirror_dir / latest.name)
+            log(f"已复制到异地: {mirror_dir / latest.name}")
         prune(dest_dir, args.keep)
         total = sum(f.stat().st_size for f in dest_dir.glob("qqbot-*.db"))
         log(f"当前共有 {len(list(dest_dir.glob('qqbot-*.db')))} 份备份，合计 {total / 1024 / 1024:.1f} MB")

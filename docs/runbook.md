@@ -118,3 +118,19 @@ E:\qqbot\scripts\restore-db.bat "E:\backup\qqbot\qqbot-20261022-213703.db"
 `.env` 由 `QqBotApplication` 的 `@PropertySource(encoding="UTF-8")` 读取，**支持中文**。
 早期版本用 Spring 默认的 ISO-8859-1 读取，写中文会变成乱码（例如「小满」变成「å°æ»¡」）；
 如果再次出现，用后台「人设」页改名即可，或直接改 `.env` 让 `BOT_NAME` 生效。
+## 10. 预算熔断
+
+- 预算值在后台「设置」页的 `dailyBudget`（单位：元，0 表示不限制）
+- 每次调用模型前会检查「今日已花 ≥ 预算」，超了就**直接不调**，回一句兜底话术
+- 今日花费来自 `usage` 表，每次调用后累加
+- 日志关键字：`今日预算已用尽`
+
+## 11. 备份异地
+
+`scripts\backup-db.bat` 会检测 `F:\` 是否存在，存在就把备份复制到 `F:\backup\qqbot\`：
+
+```bat
+E:\qqbot\scripts\backup-db.bat
+:: 手动指定异地目录
+E:\tools\python311\python.exe E:\qqbot\scripts\backup_db.py --mirror G:\backup\qqbot
+```

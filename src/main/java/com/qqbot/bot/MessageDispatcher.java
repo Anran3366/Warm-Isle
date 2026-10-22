@@ -112,7 +112,9 @@ public class MessageDispatcher {
                         }
                         return;
                     }
-                    if ("quota".equals(img.reason())) {
+                    if ("budget".equals(img.reason())) {
+                        userText = (userText + " （用户发了图片，但今天的预算已用完，先不解析）").trim();
+                    } else if ("quota".equals(img.reason())) {
                         userText = (userText + " （用户发了图片，但今天的图片额度已用完）").trim();
                     } else if (!img.description().isBlank()) {
                         userText = (userText + " " + img.description()).trim();
