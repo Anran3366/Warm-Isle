@@ -53,6 +53,11 @@
             <el-switch v-model="form.vision.emojiAutoImport" />
             <span class="form-hint">聊天中收到的表情包自动保存到表情包库</span>
           </el-form-item>
+          <el-form-item label=" ">
+            <span class="privacy-hint">
+              图片会先在本地做敏感检测：命中证件 / 银行卡 / 私密内容时，不解析也不上传。
+            </span>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
           </el-form-item>
@@ -132,5 +137,10 @@ onMounted(() => loadData())
   .settings-form :deep(.el-slider) { max-width: 100%; }
   .settings-form :deep(.el-button) { width: 100%; }
   .form-hint { margin-left: 0; margin-top: 4px; display: block; }
+}
+.privacy-hint {
+  font-size: 12.5px;
+  color: var(--c-text-2);
+  line-height: 1.7;
 }
 </style>
