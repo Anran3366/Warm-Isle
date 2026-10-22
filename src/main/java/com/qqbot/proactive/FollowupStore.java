@@ -83,7 +83,7 @@ public class FollowupStore {
 
     /** 用户回话后，把所有已发跟进标记为已回应 */
     public void resolveAll(long qqId) {
-        exec("UPDATE followups SET status='replied', resolved_at=? WHERE qq_id=? AND status IN ('sent','open')",
+        exec("UPDATE followups SET status='replied', resolved_at=? WHERE qq_id=? AND status='sent'",
                 LocalDateTime.now().format(TS), qqId);
     }
 
@@ -118,6 +118,11 @@ public class FollowupStore {
         } catch (Exception e) {
             return 0;
         }
+    }
+
+    /** 调试用：清空该用户所有跟进 */
+    public void deleteAll(long qqId) {
+        exec("DELETE FROM followups WHERE qq_id=?", qqId);
     }
 
     private Followup map(ResultSet rs) throws java.sql.SQLException {

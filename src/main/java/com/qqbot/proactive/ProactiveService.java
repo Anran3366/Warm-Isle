@@ -254,6 +254,17 @@ public class ProactiveService {
         return content;
     }
 
+    /** 调试用：手动登记一条跟进 */
+    public void forceFollowup(long qqId, String topic, int hours) {
+        followups.create(qqId, topic, topic, LocalDateTime.now().plusHours(hours));
+    }
+
+    /** 调试用：清空演示数据，回到干净状态 */
+    public void reset(long qqId) {
+        followups.deleteAll(qqId);
+        store.reset(qqId);
+    }
+
     /** 调试用：立刻进入「停止打扰」状态 */
     public void forceSuspend(long qqId) {
         store.suspend(qqId);

@@ -114,6 +114,11 @@ public class ProactiveStore {
         }
     }
 
+    /** 调试用：清空状态（回到从未主动发过消息的样子） */
+    public void reset(long qqId) {
+        exec("DELETE FROM proactive_state WHERE qq_id=?", qqId);
+    }
+
     private void exec(String sql, Object... args) {
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             for (int i = 0; i < args.length; i++) {
