@@ -104,7 +104,7 @@ import { computed, onMounted, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
-  ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand
+  ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import type { StatusResp } from '@/api/types'
@@ -132,7 +132,8 @@ const menuItems = [
   { path: '/voice', icon: 'Microphone', label: '语音' },
   { path: '/push', icon: 'ChatDotRound', label: '主动消息' },
   { path: '/settings', icon: 'Setting', label: '设置' },
-  { path: '/logs', icon: 'Document', label: '日志' }
+  { path: '/logs', icon: 'Document', label: '日志' },
+  { path: '/about', icon: 'InfoFilled', label: '关于' }
 ]
 
 const routeLoaders: Record<string, () => Promise<any>> = {
@@ -144,7 +145,8 @@ const routeLoaders: Record<string, () => Promise<any>> = {
   '/voice': () => import('@/views/VoiceView.vue'),
   '/push': () => import('@/views/PushView.vue'),
   '/settings': () => import('@/views/SettingsView.vue'),
-  '/logs': () => import('@/views/LogsView.vue')
+  '/logs': () => import('@/views/LogsView.vue'),
+  '/about': () => import('@/views/AboutView.vue')
 }
 
 function preloadRoute(path: string) {
@@ -167,7 +169,8 @@ const routeToComponent: Record<string, string> = {
   voice: 'VoiceView',
   push: 'PushView',
   settings: 'SettingsView',
-  logs: 'LogsView'
+  logs: 'LogsView',
+  about: 'AboutView'
 }
 
 watch(() => route.path, (path) => {

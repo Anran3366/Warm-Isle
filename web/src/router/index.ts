@@ -19,6 +19,7 @@ const router = createRouter({
         { path: 'push', name: 'push', component: () => import('@/views/PushView.vue'), meta: { title: '主动消息' } },
         { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },
         { path: 'logs', name: 'logs', component: () => import('@/views/LogsView.vue'), meta: { title: '日志' } },
+        { path: 'about', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { title: '关于' } },
         { path: 'chat', name: 'chat', component: () => import('@/views/ChatView.vue'), meta: { title: '聊天记录' } }
       ]
     }
