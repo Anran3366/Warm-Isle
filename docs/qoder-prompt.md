@@ -195,3 +195,65 @@ git push origin feat/web
 - 类型已存在：`Settings.vision`、`Emoji.source`（`web/src/api/types.ts`），**直接用，不要改**
 - Mock 已包含示例数据，无需自己造
 - 开工前先 `git fetch origin && git merge origin/main`（你的分支落后一个文档提交）
+
+---
+
+## 后续任务 P2：体验打磨（可选，按优先级从高到低）
+
+> 前置：先 `git fetch origin && git merge origin/main`（main 已合入 P1.5）。
+
+### P2-1 空状态与插画（优先）
+
+- 新建 `web/src/components/EmptyState.vue`：props `title`、`desc`、`illustration`、插槽 `action`
+- 在 `web/src/assets/illustrations/` 自绘 4 张 SVG（无记忆 / 无表情包 / 无日志 / 无主动消息记录），风格与主题一致（暖灰、细线、圆角）
+- 各页面用 `EmptyState` 替换现有 `el-empty`，文案带一点拟人感
+
+### P2-2 Mock 边界数据（优先）
+
+- 支持场景切换：URL `?mock=extreme` 或 `localStorage.setItem('mock-scenario','extreme')`
+- 覆盖场景：
+  - 超长文本（2000 字消息、超长事实卡）
+  - 空列表（事实卡/表情包/日志/主动消息）
+  - 接口错误：500、401（跳登录）、超时
+  - 图片 404（表情包加载失败占位）
+  - 标签极多（10+ 个）、分页 200 条
+- 验收：以上场景下 UI 不破版，错误态有明确提示与重试按钮
+
+### P2-3 PWA
+
+- 用 `vite-plugin-pwa`（或手写 manifest + service worker）
+- manifest：`name`、`short_name`、`theme_color`、`background_color`、192/512 图标
+- 静态资源离线缓存；**API 请求不缓存**
+- 注意 `base: './'` 与 hash 路由，Service Worker 的 scope 用相对路径
+- 验收：Chrome DevTools → Application → 可安装；断网后可打开已访问过的页面
+
+### P2-4 动效与细节
+
+- 数字滚动（今日消息、花费）
+- 图表入场动画
+- 页面切换过渡统一 120ms
+- 按钮 loading 态统一
+- 时间显示统一（今天 HH:mm / 昨天 HH:mm / MM-DD）
+- 关键字段加“复制”按钮（如事实卡内容、prompt 预览）
+
+### P2-5 可访问性
+
+- 图标按钮补 `aria-label`
+- 弹窗焦点管理（打开时聚焦第一个可操作元素、关闭后返回）
+- 暗色主题对比度 ≥ 4.5:1
+- Tab 键可完整走完主要操作
+
+### 约束
+
+- 仍**只改 `web/`**
+- 不引入重依赖（PWA 插件除外）
+- 构建后 gzip 总量 < 600KB
+- 一个功能一个提交：`feat(web):` / `fix(web):` / `style(web):`
+- 分支仍是 `feat/web`，**不动 `main`**
+
+### 验收
+
+- `npm run build` 通过
+- 375px / 768px / 1280px 三档不破版
+- 亮色、暗色都检查
+- 每项完成后推送，由项目所有者验收
