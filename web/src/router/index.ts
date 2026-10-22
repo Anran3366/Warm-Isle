@@ -1,0 +1,34 @@
+import { createRouter, createWebHashHistory } from 'vue-router'
+import MainLayout from '@/layouts/MainLayout.vue'
+
+// 用 hash 模式：产物挂在 jar 的 /static 下，避免服务端路由配置
+const router = createRouter({
+  history: createWebHashHistory(),
+  routes: [
+    { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+    {
+      path: '/',
+      component: MainLayout,
+      children: [
+        { path: '', redirect: '/dashboard' },
+        { path: 'dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '仪表盘' } },
+        { path: 'persona', name: 'persona', component: () => import('@/views/PersonaView.vue'), meta: { title: '人设' } },
+        { path: 'memory', name: 'memory', component: () => import('@/views/MemoryView.vue'), meta: { title: '记忆' } },
+        { path: 'emoji', name: 'emoji', component: () => import('@/views/EmojiView.vue'), meta: { title: '表情包' } },
+        { path: 'voice', name: 'voice', component: () => import('@/views/VoiceView.vue'), meta: { title: '语音' } },
+        { path: 'push', name: 'push', component: () => import('@/views/PushView.vue'), meta: { title: '主动消息' } },
+        { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },
+        { path: 'logs', name: 'logs', component: () => import('@/views/LogsView.vue'), meta: { title: '日志' } }
+      ]
+    }
+  ]
+})
+
+router.beforeEach((to) => {
+  const logged = sessionStorage.getItem('dsh-admin') === '1'
+  if (!to.meta.public && !logged) return { name: 'login' }
+  if (to.name === 'login' && logged) return { name: 'dashboard' }
+  return true
+})
+
+export default router

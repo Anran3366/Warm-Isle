@@ -1,0 +1,215 @@
+# API 契约 v1（发给 Qoder 的唯一依据）
+
+- 前缀：`/api`
+- 编码：`application/json; charset=utf-8`
+- 认证：`POST /api/auth/login` 成功后返回 HttpOnly session cookie，之后所有请求自动携带
+- 错误格式：
+
+```json
+{ "code": "FACT_NOT_FOUND", "message": "事实卡不存在", "traceId": "9f2c..." }
+```
+
+- 分页：`?page=1&size=20` → `{ "items": [...], "total": 123 }`
+- 时间：ISO 8601 字符串，如 `2026-10-22T12:00:05+08:00`
+
+---
+
+## 1. 认证
+
+### POST /api/auth/login
+请求：`{ "password": "******" }`
+响应：`{ "ok": true }`（同时种 cookie）
+错误：401 `{ "code": "AUTH_FAILED", "message": "密码错误" }`
+
+### POST /api/auth/logout
+响应：`{ "ok": true }`
+
+---
+
+## 2. 状态与用量
+
+### GET /api/status
+```json
+{
+  "bot": { "online": true, "napcat": true, "uptimeSec": 86400 },
+  "today": { "messages": 87, "cost": 0.18, "tokens": 120345 },
+  "persona": { "id": "p1", "name": "小满" },
+  "memory": { "facts": 42, "pending": 3, "lastExtractedAt": "2026-10-22T12:00:05+08:00" }
+}
+```
+
+### GET /api/usage?from=2026-10-16&to=2026-10-22
+```json
+[{ "date": "2026-10-22", "cost": 0.18, "tokens": 120345 }]
+```
+
+---
+
+## 3. 人设
+
+### GET /api/personas
+```json
+[{ "id": "p1", "name": "小满", "content": "# 人设…", "active": true }]
+```
+
+### POST /api/personas
+请求：`{ "name": "小满", "content": "markdown..." }` → 返回新建对象
+
+### PUT /api/personas/{id}
+请求：`{ "name": "...", "content": "..." }`
+
+### DELETE /api/personas/{id}
+
+### POST /api/personas/{id}/activate
+响应：`{ "ok": true }`
+
+### GET /api/prompt/preview
+返回最近一次回复实际使用的 prompt（调试用）：
+```json
+{
+  "persona": "…800 tokens…",
+  "facts": "…300 tokens…",
+  "memories": "…200 tokens…",
+  "history": "…1800 tokens…",
+  "user": "今天好累",
+  "totalTokens": 3120
+}
+```
+
+---
+
+## 4. 记忆
+
+### GET /api/facts?category=&q=&page=1&size=20
+```json
+{
+  "items": [{
+    "id": "f1", "category": "profile", "key": "城市",
+    "value": "杭州", "confidence": 0.95, "status": "active",
+    "firstSeen": "2026-03-02", "lastConfirmed": "2026-10-21"
+  }],
+  "total": 42
+}
+```
+
+`category`：`profile | preference | relationship | event | commitment`
+`status`：`active | outdated | disputed | pending`
+
+### POST /api/facts
+请求：`{ "category": "event", "key": "面试", "value": "10月22日字节二面", "confidence": 0.9 }`
+
+### PUT /api/facts/{id}
+### DELETE /api/facts/{id}
+
+### GET /api/facts/pending
+返回 `{ "items": [...] }`，元素同 facts，`status = "pending"`
+
+### POST /api/facts/{id}/confirm
+### POST /api/facts/{id}/reject
+
+### GET /api/summaries?from=&to=
+```json
+[{ "date": "2026-10-21", "text": "今天聊了…" }]
+```
+
+### GET /api/messages?q=&from=&to=&page=1&size=50
+```json
+{ "items": [{ "id": "m1", "role": "user", "content": "…", "kind": "text", "createdAt": "…" }], "total": 1200 }
+```
+
+### POST /api/memory/extract
+响应：`{ "ok": true, "jobId": "..." }`（异步，前端可轮询 status）
+
+---
+
+## 5. 表情包
+
+### GET /api/emoji?page=&size=
+```json
+{ "items": [{ "id": "e1", "url": "/files/emoji/e1.png", "emoTags": ["开心"], "sceneTags": ["打招呼"], "enabled": true }], "total": 36 }
+```
+
+### POST /api/emoji （multipart/form-data）
+字段：`file`（图片）、`emoTags`（逗号分隔）、`sceneTags`
+
+### PUT /api/emoji/{id}
+请求：`{ "emoTags": ["开心", "得意"], "sceneTags": ["晚安"], "enabled": true }`
+
+### DELETE /api/emoji/{id}
+
+### POST /api/emoji/{id}/test-send
+响应：`{ "ok": true }`
+
+---
+
+## 6. 语音
+
+### GET /api/voice/config
+```json
+{ "provider": "mimo", "voice": "female_warm", "speed": 1.0, "enabled": true }
+```
+
+### PUT /api/voice/config
+请求同上字段（部分更新）
+
+### POST /api/voice/test
+请求：`{ "text": "测试一下声音" }` → 返回 `{ "fileUrl": "/files/tts/test-xxx.silk" }`
+
+---
+
+## 7. 主动消息
+
+### GET /api/push/config
+```json
+{
+  "enabled": true,
+  "morning": { "start": "08:30", "end": "09:30" },
+  "night": { "start": "22:30", "end": "23:30" },
+  "idleHours": 6,
+  "dailyLimit": 3,
+  "quietStart": "23:30",
+  "quietEnd": "08:00"
+}
+```
+
+### PUT /api/push/config
+### GET /api/push/history?page=&size=
+```json
+{ "items": [{ "id": "x1", "type": "followup", "content": "好点了吗？药吃了吗", "sentAt": "…", "replied": true }], "total": 12 }
+```
+`type`：`schedule | followup | idle`
+
+### POST /api/push/test
+请求：`{ "type": "followup" }` → 立即发一条
+
+---
+
+## 8. 设置与日志
+
+### GET /api/settings
+```json
+{ "model": "deepseek-flash", "temperature": 0.8, "dailyBudget": 1.0, "contextRounds": 20 }
+```
+
+### PUT /api/settings
+
+### GET /api/logs?level=&tail=200
+```json
+[{ "ts": "…", "level": "info", "msg": "连接 NapCat 成功" }]
+```
+
+---
+
+## 9. 页面 ↔ 接口映射（给 Qoder 的导航）
+
+| 页面 | 用到的接口 |
+|---|---|
+| 登录 | `auth/login` |
+| 仪表盘 | `status`、`usage` |
+| 人设 | `personas`、`personas/{id}/activate`、`prompt/preview` |
+| 记忆 | `facts`、`facts/pending`、`summaries`、`messages`、`memory/extract` |
+| 表情包 | `emoji`（列表/上传/标签/试发） |
+| 语音 | `voice/config`、`voice/test` |
+| 主动消息 | `push/config`、`push/history`、`push/test` |
+| 设置 | `settings` |
+| 日志 | `logs` |

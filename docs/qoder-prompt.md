@@ -1,0 +1,99 @@
+# 给 Qoder 的前端开发任务书
+
+## 背景
+
+这是一个 **QQ 陪聊机器人** 的本地管理后台。后端是 Java（Spring Boot），前端是 Vue 3。后台只在内网使用，单用户，密码登录。
+
+- 目标用户：项目所有者本人（一个人）
+- 使用场景：每天打开看看机器人状态、调人设、改记忆、传表情包
+- 视觉风格：**温暖、柔和、有人情味**，不要冷冰冰的运维控制台。主色建议暖灰/米白底，强调色用一个柔和的暖色（如 #E8927C 或类似）
+
+## 你的任务
+
+仓库里的 `web/` 已经搭好**基建**，但**页面内容全部是占位**，需要你实现：
+
+### 已就绪（不要重写）
+
+| 文件 | 作用 |
+|---|---|
+| `src/main.ts` | 应用入口、Element Plus、图标、主题 |
+| `src/router/index.ts` | 9 条路由（含登录守卫），**不要改路径** |
+| `src/layouts/MainLayout.vue` | 侧栏 + 顶栏布局骨架 |
+| `src/api/client.ts` | 统一请求封装 + Mock 开关 |
+| `src/api/types.ts` | 全部接口类型，**字段名以它为准** |
+| `src/mock/index.ts` | 覆盖所有接口的 Mock 数据 |
+| `src/styles/theme.css` | 颜色/圆角/阴影变量 |
+| `vite.config.ts` / `tsconfig.json` / `package.json` | 构建配置，勿改 `base` 与代理 |
+
+### 待你实现
+
+`src/views/` 下除 `LoginView.vue`（已可登录）之外的 8 个页面都是占位组件：
+
+```
+DashboardView / PersonaView / MemoryView / EmojiView
+VoiceView / PushView / SettingsView / LogsView
+```
+
+每个占位文件里都写了 TODO 和接口指引。你的工作就是**把这 8 个页面实现出来**，并统一视觉。
+
+### 必须完成
+
+1. **视觉统一**：定义一套配色（CSS 变量）、字体层级、圆角与阴影规范，全局一致
+2. **布局**：左侧导航 + 顶栏（显示机器人状态、当前人设、今日花费）+ 内容区
+3. **9 个页面**按 `docs/api-contract.md` 的接口全部接上（先用 Mock，`VITE_USE_MOCK=true`）
+4. **状态处理**：加载骨架屏、空状态（带插画或图标 + 引导文案）、错误提示（可重试）
+5. **响应式**：≥1280 桌面为主，≥768 平板可用；手机不强制
+6. **仪表盘**用 ECharts 画“近 7 天花费/消息量”折线图
+7. **记忆页**：事实卡按类别分组（标签页或侧栏），支持搜索、编辑、删除、状态标记
+8. **人设页**：Markdown 编辑 + 实时预览；切换人设；展示 `prompt/preview` 的分段 token 占比
+9. **表情包页**：网格展示、上传拖拽、标签编辑、试发按钮
+10. `npm run build` 必须通过，产物体积 < 2MB（gzip 后）
+
+### 绝对不要做
+
+- ❌ 不要修改 `src/`、`docs/`、`pom.xml`、`PLAN.md`
+- ❌ 不要改接口路径与字段名（以 `docs/api-contract.md` 和 `web/src/api/types.ts` 为准）
+- ❌ 不要引入新的 UI 框架（只用 Element Plus + 自定义 CSS）
+- ❌ 不要改 `vite.config.ts` 的 `base`（必须是 `./`）和 `/api` 代理
+- ❌ 不要加登录注册、多用户、权限角色——这是单人后台
+- ❌ 不要把 Mock 逻辑写死在页面里，统一走 `src/api/client.ts`
+
+## 技术约定
+
+| 项 | 约定 |
+|---|---|
+| 框架 | Vue 3 `<script setup>` + TypeScript |
+| UI | Element Plus（按需引入可保留） |
+| 状态 | Pinia（只在需要全局状态时用，页面内状态用 ref） |
+| 路由 | vue-router 4，路由表已存在，只加页面内容 |
+| 请求 | `src/api/client.ts` 的 `api<T>()`，不要自己写 fetch |
+| 样式 | scoped CSS + 全局变量文件 `src/styles/theme.css` |
+| 图标 | `@element-plus/icons-vue` |
+| 图表 | ECharts（按需引入） |
+
+## 验收清单
+
+- [ ] 登录页能进（Mock 密码任意）
+- [ ] 9 个页面都能打开、无控制台报错
+- [ ] 每个页面有加载态、空状态、错误态
+- [ ] 仪表盘图表能渲染
+- [ ] 记忆页可搜索/编辑/删除（Mock 下本地生效）
+- [ ] 人设页 Markdown 预览正常
+- [ ] 表情包页可上传预览（Mock 下本地）
+- [ ] `npm run build` 通过
+- [ ] 1280 / 768 两个宽度下布局不崩
+
+## 交付方式
+
+1. 在 `web/` 目录内开发；
+2. `npm install && npm run dev` 本地预览（Mock 默认开启）；
+3. 完成后 `npm run build`，确认无报错；
+4. 提交信息：`feat(web): ...`，不要动其他目录；
+5. 提交后告诉项目所有者，由他验收。
+
+## 设计参考
+
+- 参考 Notion / Linear 的克制感，但更柔和；
+- 卡片圆角 12–16px，阴影很轻；
+- 数字（花费、消息数）用大字号、等宽数字；
+- 语气文案可以带一点拟人感（例如空状态：“还没有记忆，聊几句她就会记住你了”）。

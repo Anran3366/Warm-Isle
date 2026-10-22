@@ -1,0 +1,74 @@
+/** 与 docs/api-contract.md 一一对应；字段名不可随意改动 */
+
+export type FactCategory = 'profile' | 'preference' | 'relationship' | 'event' | 'commitment'
+export type FactStatus = 'active' | 'outdated' | 'disputed' | 'pending'
+export type PushType = 'schedule' | 'followup' | 'idle'
+
+export interface StatusResp {
+  bot: { online: boolean; napcat: boolean; uptimeSec: number }
+  today: { messages: number; cost: number; tokens: number }
+  persona: { id: string; name: string } | null
+  memory: { facts: number; pending: number; lastExtractedAt: string | null }
+}
+
+export interface UsagePoint { date: string; cost: number; tokens: number }
+
+export interface Persona { id: string; name: string; content: string; active: boolean }
+
+export interface Fact {
+  id: string
+  category: FactCategory
+  key: string
+  value: string
+  confidence: number
+  status: FactStatus
+  firstSeen: string
+  lastConfirmed: string
+}
+
+export interface Summary { date: string; text: string }
+
+export interface ChatMessage {
+  id: string
+  role: 'user' | 'assistant'
+  content: string
+  kind: string
+  createdAt: string
+}
+
+export interface Emoji {
+  id: string
+  url: string
+  emoTags: string[]
+  sceneTags: string[]
+  enabled: boolean
+}
+
+export interface VoiceConfig { provider: string; voice: string; speed: number; enabled: boolean }
+
+export interface PushConfig {
+  enabled: boolean
+  morning: { start: string; end: string }
+  night: { start: string; end: string }
+  idleHours: number
+  dailyLimit: number
+  quietStart: string
+  quietEnd: string
+}
+
+export interface PushRecord { id: string; type: PushType; content: string; sentAt: string; replied: boolean }
+
+export interface Settings { model: string; temperature: number; dailyBudget: number; contextRounds: number }
+
+export interface LogLine { ts: string; level: 'info' | 'warn' | 'error'; msg: string }
+
+export interface PromptPreview {
+  persona: string
+  facts: string
+  memories: string
+  history: string
+  user: string
+  totalTokens: number
+}
+
+export interface Page<T> { items: T[]; total: number }

@@ -1,0 +1,129 @@
+/**
+ * Mock 数据（VITE_USE_MOCK=true 时生效）
+ * Qoder 请勿把 Mock 逻辑写进页面 —— 一律通过 client.ts 走。
+ */
+import type {
+  ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
+  PushConfig, PushRecord, Settings, StatusResp, Summary, UsagePoint, VoiceConfig
+} from '@/api/types'
+
+const today = new Date()
+const day = (offset: number) => {
+  const d = new Date(today)
+  d.setDate(d.getDate() + offset)
+  return d.toISOString().slice(0, 10)
+}
+
+const status: StatusResp = {
+  bot: { online: true, napcat: true, uptimeSec: 129600 },
+  today: { messages: 87, cost: 0.18, tokens: 120345 },
+  persona: { id: 'p1', name: '小满' },
+  memory: { facts: 42, pending: 3, lastExtractedAt: `${day(0)}T12:00:05+08:00` }
+}
+
+const usage: UsagePoint[] = Array.from({ length: 7 }, (_, i) => ({
+  date: day(i - 6),
+  cost: Number((0.08 + Math.random() * 0.22).toFixed(2)),
+  tokens: 60000 + Math.floor(Math.random() * 90000)
+}))
+
+const personas: Persona[] = [
+  { id: 'p1', name: '小满', content: '# 小满\n\n- 24 岁，杭州\n- 说话简短，偶尔撒娇\n- 会记住你说过的事', active: true },
+  { id: 'p2', name: '深夜版', content: '# 深夜小满\n\n- 语速慢，多用“嗯…”\n- 不主动给建议', active: false }
+]
+
+const facts: Fact[] = [
+  { id: 'f1', category: 'profile', key: '称呼', value: '阿满', confidence: 0.98, status: 'active', firstSeen: '2026-03-02', lastConfirmed: day(0) },
+  { id: 'f2', category: 'profile', key: '城市', value: '杭州', confidence: 0.95, status: 'active', firstSeen: '2026-03-02', lastConfirmed: day(-2) },
+  { id: 'f3', category: 'preference', key: '咖啡', value: '喜欢冰美式，不加糖', confidence: 0.82, status: 'active', firstSeen: '2026-05-11', lastConfirmed: day(-5) },
+  { id: 'f4', category: 'event', key: '面试', value: '10月22日 字节二面', confidence: 0.9, status: 'active', firstSeen: day(0), lastConfirmed: day(0) },
+  { id: 'f5', category: 'commitment', key: '提醒', value: '11月1日提醒交材料', confidence: 0.88, status: 'active', firstSeen: day(-1), lastConfirmed: day(-1) },
+  { id: 'f6', category: 'relationship', key: '家人', value: '有个妹妹读高三', confidence: 0.7, status: 'pending', firstSeen: day(-3), lastConfirmed: day(-3) }
+]
+
+const summaries: Summary[] = [
+  { date: day(0), text: '今天聊了面试准备和晚饭，情绪偏低落。' },
+  { date: day(-1), text: '提到最近失眠，聊了很久工作压力。' }
+]
+
+const messages: ChatMessage[] = [
+  { id: 'm1', role: 'user', content: '今天好累', kind: 'text', createdAt: `${day(0)}T21:12:00+08:00` },
+  { id: 'm2', role: 'assistant', content: '怎么了，工作上的事吗', kind: 'text', createdAt: `${day(0)}T21:12:20+08:00` },
+  { id: 'm3', role: 'user', content: '嗯，又加班了', kind: 'text', createdAt: `${day(0)}T21:13:00+08:00` }
+]
+
+const emoji: Emoji[] = Array.from({ length: 12 }, (_, i) => ({
+  id: `e${i + 1}`,
+  url: `https://placehold.co/160x160/fbe6df/2f2a25?text=%E8%A1%A8%E6%83%85${i + 1}`,
+  emoTags: [['开心', '难过', '无语', '撒娇'][i % 4]],
+  sceneTags: [['打招呼', '晚安', '安慰'][i % 3]],
+  enabled: i % 5 !== 0
+}))
+
+const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0, enabled: true }
+
+const push: PushConfig = {
+  enabled: true,
+  morning: { start: '08:30', end: '09:30' },
+  night: { start: '22:30', end: '23:30' },
+  idleHours: 6, dailyLimit: 3, quietStart: '23:30', quietEnd: '08:00'
+}
+
+const pushHistory: PushRecord[] = [
+  { id: 'x1', type: 'followup', content: '昨天烧到 38 度，今天好点了吗', sentAt: `${day(-1)}T09:12:00+08:00`, replied: true },
+  { id: 'x2', type: 'idle', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00`, replied: false }
+]
+
+const settings: Settings = { model: 'deepseek-flash', temperature: 0.8, dailyBudget: 1.0, contextRounds: 20 }
+
+const logs: LogLine[] = [
+  { ts: `${day(0)}T12:00:05+08:00`, level: 'info', msg: '记忆抽取完成：新增 3 条事实' },
+  { ts: `${day(0)}T09:12:00+08:00`, level: 'info', msg: '主动消息已发送（followup）' },
+  { ts: `${day(-1)}T23:02:00+08:00`, level: 'warn', msg: '模型响应超时，已重试成功' }
+]
+
+const promptPreview: PromptPreview = {
+  persona: '# 小满\n\n24 岁，杭州……',
+  facts: '称呼：阿满；城市：杭州；咖啡：冰美式',
+  memories: '（昨日摘要）提到面试和失眠',
+  history: 'user: 今天好累\nassistant: 怎么了…',
+  user: '今天好累',
+  totalTokens: 3120
+}
+
+function pageOf<T>(items: T[], path: string): Page<T> {
+  const q = new URLSearchParams(path.split('?')[1] ?? '')
+  const p = Number(q.get('page') ?? 1)
+  const s = Number(q.get('size') ?? 20)
+  const start = (p - 1) * s
+  return { items: items.slice(start, start + s), total: items.length }
+}
+
+export function mockFor<T>(path: string, method: string, _body?: unknown): T {
+  const p = path.split('?')[0]
+  const w = (v: unknown) => v as T
+
+  if (p === '/auth/login') return w({ ok: true })
+  if (p === '/auth/logout') return w({ ok: true })
+  if (p === '/status') return w(status)
+  if (p === '/usage') return w(usage)
+  if (p === '/personas' && method === 'GET') return w(personas)
+  if (p.startsWith('/personas')) return w({ ok: true })
+  if (p === '/prompt/preview') return w(promptPreview)
+  if (p === '/facts/pending') return w({ items: facts.filter(f => f.status === 'pending'), total: 1 })
+  if (p === '/facts') return w(pageOf(facts, path))
+  if (p.startsWith('/facts')) return w({ ok: true })
+  if (p === '/summaries') return w(summaries)
+  if (p === '/messages') return w(pageOf(messages, path))
+  if (p === '/memory/extract') return w({ ok: true, jobId: 'job-1' })
+  if (p === '/emoji') return w(pageOf(emoji, path))
+  if (p.startsWith('/emoji')) return w({ ok: true })
+  if (p === '/voice/config') return w(voice)
+  if (p === '/voice/test') return w({ fileUrl: '/files/tts/test.silk' })
+  if (p === '/push/config') return w(push)
+  if (p === '/push/history') return w(pageOf(pushHistory, path))
+  if (p === '/push/test') return w({ ok: true })
+  if (p === '/settings') return w(settings)
+  if (p === '/logs') return w(logs)
+  return w({})
+}

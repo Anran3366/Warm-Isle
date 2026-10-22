@@ -6,6 +6,8 @@ target/
 
 # Node
 node_modules/
+.npm-cache/
+web/.npm-cache/
 web/node_modules/
 web/dist/
 web/.vite/
