@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：图片预筛超时从 8s 放宽到 20s（CPU 推理冷启动 4–6s 易超时），并给 guard 加 healthcheck（兼作模型预热）；新增 GUARD_TIMEOUT_MS 配置项
+- 影响：后端配置 / 部署
+- 提交：见本次提交
+
 ## 2026-10-23 13:55
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

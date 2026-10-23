@@ -35,7 +35,7 @@ qqbot:
     vision-model: ${VISION_MODEL:deepseek-chat}
     guard-url: ${IMAGE_GUARD_URL:http://127.0.0.1:8081}
     guard-enabled: true
-    guard-timeout-ms: 8000
+    guard-timeout-ms: ${GUARD_TIMEOUT_MS:20000}
   # 白名单用环境变量 QQBOT_WHITELIST=123456,789012 配置；留空表示不限制
 
 logging:
