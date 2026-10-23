@@ -541,3 +541,10 @@
 - 变更：聊天记录改为 SSE 实时推送（消息落库即推送到后台），轮询降为 15 秒兜底；单页最多条数由 100 提到 500，前端一次取 300 条
 - 影响：后端（MessageEventBus/MessageStore/MemoryAdminController）/ 前端（ChatView）
 - 提交：dd91baf
+
+## 2026-10-24 02:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：PWA 由「等待确认更新」改为「自动更新」，避免部署后浏览器一直跑旧缓存（表情自动入库开关看不到变化就是缓存导致）
+- 影响：前端（vite.config.ts）
+- 提交：待填

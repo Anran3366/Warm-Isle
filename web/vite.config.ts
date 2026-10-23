@@ -28,7 +28,7 @@ export default defineConfig({
       dts: 'src/components.d.ts'
     }),
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png'],
       manifest: {
         name: 'AI Companion 管理后台',
