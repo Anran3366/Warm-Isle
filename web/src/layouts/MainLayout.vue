@@ -62,6 +62,11 @@
           <h1 class="page-title">{{ title }}</h1>
         </div>
         <div class="header-right">
+          <el-select v-if="bots.length > 1" v-model="activeBot" size="small" class="bot-select"
+                     @change="switchBot">
+            <el-option v-for="b in bots" :key="b.id" :value="b.id"
+                       :label="(b.name || ('账号' + b.id)) + (b.qqId ? ' · ' + b.qqId : '')" />
+          </el-select>
           <el-tag v-if="!isMobile" :type="status?.bot.online ? 'success' : 'info'" size="small" effect="plain">
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
@@ -119,6 +124,8 @@ const { isDark, toggleDark } = useTheme()
 const route = useRoute()
 const router = useRouter()
 const status = ref<StatusResp | null>(null)
+const bots = ref<{ id: number, name?: string, qqId?: number }[]>([])
+const activeBot = ref<number>(Number(localStorage.getItem('activeBotId')) || 1)
 const title = computed(() => (route.meta.title as string) ?? '')
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
@@ -193,12 +200,25 @@ onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
   try { status.value = normalizeStatus(await api<unknown>('/status')) } catch { /* 顶栏失败不阻塞页面 */ }
+  try {
+    const r = await api<{ items: { id: number, name?: string, qqId?: number }[] }>('/account/list')
+    bots.value = r.items ?? []
+    if (!bots.value.some(b => b.id === activeBot.value) && bots.value.length) {
+      activeBot.value = bots.value[0].id
+      localStorage.setItem('activeBotId', String(activeBot.value))
+    }
+  } catch { /* 忽略 */ }
 })
 
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', checkMobile)
 })
+
+function switchBot(id: number) {
+  localStorage.setItem('activeBotId', String(id))
+  window.location.reload()
+}
 
 async function logout() {
   try { await api('/auth/logout', { method: 'POST' }) } catch { /* 会话已失效也继续退出 */ }
@@ -225,6 +245,7 @@ async function logout() {
 }
 .header-left { display: flex; align-items: center; gap: 8px; }
 .user-select { width: 150px; }
+.bot-select { width: 180px; }
 .header-right { display: flex; align-items: center; gap: 12px; }
 .muted { color: var(--c-text-2); font-size: 13px; }
 .main { padding: 24px; overflow: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }

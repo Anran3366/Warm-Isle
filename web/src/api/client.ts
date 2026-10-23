@@ -79,6 +79,11 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
   if (activeQq) {
     ;(init.headers as Record<string, string>)['X-QQ-Id'] = activeQq
   }
+  // 当前查看的机器人账号（没有则后端用默认账号）
+  const activeBot = localStorage.getItem('activeBotId')
+  if (activeBot) {
+    ;(init.headers as Record<string, string>)['X-Bot-Id'] = activeBot
+  }
 
   let res: Response
   try {

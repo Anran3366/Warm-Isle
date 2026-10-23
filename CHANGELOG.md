@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 19:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复「人设/记忆/主动消息看起来没隔离」——根因是前端未告知当前机器人。新增 BotContextFilter（读 X-Bot-Id），前端所有请求带该头，顶栏加机器人切换器（多账号时显示）。验证：bot1 人设=小满，bot2 人设为空
+- 影响：后端 / 前端
+- 提交：见本次提交
+
 ## 2026-10-23 19:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
