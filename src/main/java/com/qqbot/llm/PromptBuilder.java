@@ -74,12 +74,28 @@ public class PromptBuilder {
         int maxHistory = Math.max(0, props.getLlm().getHistoryRounds() * 2);
         int from = Math.max(0, history.size() - maxHistory);
         StringBuilder historyText = new StringBuilder();
+        StringBuilder mediaNotes = new StringBuilder();
         for (ChatMessage m : history.subList(from, history.size())) {
+            if (isMediaMarker(m)) {
+                continue;
+            }
             historyText.append("user".equals(m.role()) ? "对方：" : "我：")
                     .append(m.content()).append('\n');
         }
         for (ChatMessage m : history.subList(from, history.size())) {
+            if (isMediaMarker(m)) {
+                if (mediaNotes.length() > 0) {
+                    mediaNotes.append('、');
+                }
+                mediaNotes.append(m.content().length() > 24 ? m.content().substring(0, 24) : m.content());
+                continue;
+            }
             messages.add(Map.of("role", m.role(), "content", m.content()));
+        }
+        // 表情包/语音的记录只作为「我发过什么」的提示，不能当成可以照抄的回复
+        if (mediaNotes.length() > 0) {
+            messages.add(Map.of("role", "system",
+                    "content", "系统记录：你最近发过这些内容（原样已隐藏，不要复述、不要输出括号标记）：" + mediaNotes));
         }
         String knowledge = retrieval.contextFor(userText);
         if (!knowledge.isBlank()) {
@@ -97,6 +113,15 @@ public class PromptBuilder {
         return last != null ? last : new LastPrompt("", "", "", "", 0);
     }
 
+    /** 表情包/语音这类「系统代发」的记录，不能直接进对话历史（模型会照抄） */
+    private boolean isMediaMarker(ChatMessage m) {
+        if (!"assistant".equals(m.role()) || m.content() == null) {
+            return false;
+        }
+        String c = m.content().trim();
+        return c.startsWith("（表情包") || c.startsWith("（语音");
+    }
+
     private static final String SPEAKING_RULES = """
             说话方式（重要）：
             - 像发微信，短句为主，一次最多两句；超过 50 字就停一下，等对方回。
@@ -105,6 +130,7 @@ public class PromptBuilder {
             - 对方说得少你就更少；对方说得多可以多聊两句。
             - 不确定就直说“不太确定”，别编。
             - 历史里的“（语音）”“（表情包：…）”是系统替你发的，你不用输出这种标记，也不要模仿。
+            - 任何情况下都不要以（表情包）（语音）这类括号标记开头回复，直接说人话。
             """;
 
     /** 当前心情（无情绪状态时为空） */
