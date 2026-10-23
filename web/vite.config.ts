@@ -9,9 +9,9 @@ import pkg from './package.json'
 
 const buildTime = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' })
 
-// base 必须是 './'：产物要被打进 jar 的 static 目录，由 Spring Boot 提供
+// base 用 '/'：前端是 history 路由（/m/:token、/account），相对路径会在深层路由下 404
 export default defineConfig({
-  base: './',
+  base: '/',
   define: {
     __APP_VERSION__: JSON.stringify(pkg.version),
     __BUILD_TIME__: JSON.stringify(buildTime)
