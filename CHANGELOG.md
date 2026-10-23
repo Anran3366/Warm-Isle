@@ -561,4 +561,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：临时增加 /api/account/{id}/debug/action 调试端点，用于确认 NapCat 是否支持好友申请相关 action（排查后台收不到好友申请）
 - 影响：后端（AccountController/AccountService）
-- 提交：待填
+- 提交：8b1017f
