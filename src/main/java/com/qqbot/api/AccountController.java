@@ -49,6 +49,30 @@ public class AccountController {
                 .header("Cache-Control", "no-store").body(png);
     }
 
+    /** 该机器人账号的好友列表（用于可聊天 QQ 选择） */
+    @GetMapping("/{id}/friends")
+    public Map<String, Object> friends(@PathVariable long id) {
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            com.qqbot.bot.OneBotClient client = account.client(id);
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            if (client == null || !client.isConnected()) {
+                body.put("ok", false);
+                body.put("message", "该机器人账号未在线");
+                body.put("items", java.util.List.of());
+                return body;
+            }
+            try {
+                body.put("ok", true);
+                body.put("items", client.getFriendList());
+            } catch (Exception e) {
+                body.put("ok", false);
+                body.put("message", e.getMessage());
+                body.put("items", java.util.List.of());
+            }
+            return body;
+        });
+    }
+
     /** 刷新登录二维码（账号离线时重启该实例，重新生成二维码） */
     @PostMapping("/{id}/qrcode/refresh")
     public Map<String, Object> refreshQrcode(@PathVariable long id) throws Exception {

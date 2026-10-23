@@ -113,10 +113,26 @@
           <span v-if="!wlDraft.length" class="wl-empty">未限制（任何人都能聊）</span>
         </div>
         <div class="wl-add">
-          <el-input v-model="newQq" placeholder="输入 QQ 号" style="max-width: 220px" @keyup.enter="addDraft" />
+          <el-select
+            v-model="newQq"
+            filterable
+            clearable
+            allow-create
+            default-first-option
+            :loading="friendsLoading"
+            placeholder="搜索昵称或输入 QQ"
+            style="width: 240px"
+          >
+            <el-option
+              v-for="f in friendOptions"
+              :key="f.qqId"
+              :value="String(f.qqId)"
+              :label="(f.remark || f.nickname || '好友') + ' (' + f.qqId + ')'"
+            />
+          </el-select>
           <el-button @click="addDraft">添加</el-button>
         </div>
-        <p class="wl-tip">留空表示不限制。输入后点「添加」；直接点保存也会把输入框里的号加进去。</p>
+        <p class="wl-tip">从好友列表里搜昵称或 QQ 选择；也可以直接输入 QQ 号。留空表示不限制。</p>
       </div>
       <template #footer>
         <el-button @click="wlVisible = false">取消</el-button>
@@ -173,6 +189,8 @@ const whitelists = ref<Record<number, number[]>>({})
 const wlVisible = ref(false)
 const wlAccount = ref<Account | null>(null)
 const wlDraft = ref<number[]>([])
+const friendOptions = ref<Array<{ qqId: number; nickname: string; remark: string }>>([])
+const friendsLoading = ref(false)
 
 interface FriendRequestRow {
   id: number
@@ -331,11 +349,23 @@ function stopPoll() {
   if (timer) window.clearInterval(timer)
   timer = undefined}
 
-function openWl(a: Account) {
+async function openWl(a: Account) {
   wlAccount.value = a
   wlDraft.value = [...(whitelists.value[a.id] ?? [])]
   newQq.value = ''
   wlVisible.value = true
+  friendOptions.value = []
+  friendsLoading.value = true
+  try {
+    const r = await api<{ items: Array<{ qqId: number; nickname: string; remark: string }> }>(
+      `/account/${a.id}/friends`
+    )
+    friendOptions.value = r.items ?? []
+  } catch {
+    friendOptions.value = []
+  } finally {
+    friendsLoading.value = false
+  }
 }
 
 async function addDraft() {

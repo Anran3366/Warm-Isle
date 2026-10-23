@@ -625,3 +625,10 @@
 - 变更：添加账号时可选「迁移旧账号数据」——新建后把旧账号的聊天记录/记忆/人设/配置复制到新库，再删除旧账号；取消「默认账号不可删除」，改为至少保留一个账号
 - 影响：后端（AccountService/AccountController）/ 前端（AccountView）
 - 提交：ccad7b6
+
+## 2026-10-24 02:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：可聊天 QQ 配置改为从机器人好友列表模糊搜索选择（保留手动输入），新增 /api/account/{id}/friends 接口
+- 影响：后端（OneBotClient/AccountController）/ 前端（AccountView）
+- 提交：待填

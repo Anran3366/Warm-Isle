@@ -199,6 +199,25 @@ public class OneBotClient {
         return response.path("data");
     }
 
+    /** 好友列表（qq + 昵称 + 备注），用于后台白名单选择 */
+    public java.util.List<java.util.Map<String, Object>> getFriendList() {
+        JsonNode response = callAction("get_friend_list", mapper.createObjectNode(), 15_000);
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        for (JsonNode node : response.path("data")) {
+            long qq = node.path("user_id").asLong(0);
+            if (qq <= 0) {
+                continue;
+            }
+            java.util.Map<String, Object> item = new java.util.LinkedHashMap<>();
+            item.put("qqId", qq);
+            item.put("nickname", node.path("nickname").asText(""));
+            item.put("remark", node.path("remark").asText(""));
+            list.add(item);
+        }
+        list.sort(java.util.Comparator.comparingLong(m -> ((Number) m.get("qqId")).longValue()));
+        return list;
+    }
+
     /**
      * 发表 QQ 空间说说。
      *
