@@ -582,4 +582,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：SSE 订阅/推送增加日志，用于排查聊天记录实时刷新不生效
 - 影响：后端（MessageEventBus）
-- 提交：待填
+- 提交：d73c8a7
