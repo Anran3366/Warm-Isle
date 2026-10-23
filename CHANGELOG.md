@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 21:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复机器人账号页重复提示——「登录成功」同时由轮询和列表刷新各弹一次，改为单次；删除加防重入，避免重复确认
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-10-23 21:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

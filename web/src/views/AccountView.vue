@@ -84,6 +84,7 @@ interface Account {
 const items = ref<Account[]>([])
 const loading = ref(false)
 const creating = ref(false)
+const deleting = ref<number | null>(null)
 
 const qrVisible = ref(false)
 const qrSrc = ref('')
@@ -96,6 +97,7 @@ const wlDraft = ref<number[]>([])
 const newQq = ref('')
 const wlSaving = ref(false)
 let timer: number | undefined
+let successShown = false
 
 async function load() {
   loading.value = true
@@ -113,7 +115,6 @@ async function load() {
       if (fresh?.online) {
         stopPoll()
         qrVisible.value = false
-        ElMessage.success(`已上线：${fresh.qqId ?? ''}`)
       }
     }
   } catch (e: any) {
@@ -144,6 +145,7 @@ async function createAccount() {
 
 function openQr(a: Account) {
   current.value = a
+  successShown = false
   qrSrc.value = ''
   qrHint.value = '等待 NapCat 生成二维码…'
   qrVisible.value = true
@@ -159,7 +161,10 @@ function poll() {
       if (a.online) {
         stopPoll()
         qrVisible.value = false
-        ElMessage.success(`已上线：${a.qqId ?? ''}`)
+        if (!successShown) {
+          successShown = true
+          ElMessage.success(`已上线：${a.qqId ?? ''}`)
+        }
         await load()
         return
       }
@@ -215,13 +220,16 @@ async function removeQq(id: number, qq: number) {
 }
 
 async function removeAccount(a: Account) {
+  if (deleting.value !== null) return
   await ElMessageBox.confirm(`删除「${a.name || a.id}」？容器和数据都会被删除，不可恢复`, '删除账号', { type: 'warning' })
+  deleting.value = a.id
   const r = await api<{ ok: boolean, message?: string }>(`/account/${a.id}`, { method: 'DELETE' })
   if (!r.ok) {
     ElMessage.error(r.message ?? '删除失败')
     return
   }
   ElMessage.success('已删除')
+  deleting.value = null
   await load()
 }
 
