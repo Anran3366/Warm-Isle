@@ -65,3 +65,6 @@ deploy/linux/data/
 
 # 前端生产构建配置（非密钥，需入库）
 !web/.env.production
+
+# 临时二维码截图
+napcat-login-qr*.png

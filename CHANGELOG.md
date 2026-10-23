@@ -17,7 +17,7 @@
 
 ## 2026-10-23 16:50
 
-- 设备：AnRandeMacBookPro.local · macOS 15.1.1 · anran · DSH Agent
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
 - 变更：修复扫码授权页白屏——Vite base 从 './' 改为 '/'。此前 /m/:token 下相对资源被解析成 /m/assets/xxx.js 导致 404
 - 影响：前端构建
 - 提交：见本次提交
