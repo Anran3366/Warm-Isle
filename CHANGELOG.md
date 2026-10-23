@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 17:10
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号方案（B）启动：确定「每账号一个独立 SQLite + 每账号一个 NapCat 容器」架构，新增 docs/multi-account-design.md 与 BotContext 上下文基础设施（本阶段不改变现有行为）
+- 影响：文档 / 后端基础
+- 提交：见本次提交
+
 ## 2026-10-23 16:50
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
