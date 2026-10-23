@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: ai-companion
+  servlet:
+    multipart:
+      max-file-size: 30MB
+      max-request-size: 35MB
   # 从仓库根目录的 .env 读取敏感配置（.env 已被 .gitignore 排除）
   jackson:
     default-property-inclusion: non_null

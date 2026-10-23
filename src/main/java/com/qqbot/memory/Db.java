@@ -130,6 +130,47 @@ public class Db {
             """,
             "CREATE INDEX IF NOT EXISTS idx_proactive_qq_time ON proactive_log(qq_id, sent_at)",
             """
+            CREATE TABLE IF NOT EXISTS knowledge_docs (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              filename TEXT NOT NULL,
+              stored_name TEXT NOT NULL,
+              category TEXT NOT NULL DEFAULT '未分类',
+              status TEXT NOT NULL DEFAULT 'pending',
+              error TEXT,
+              size INTEGER NOT NULL DEFAULT 0,
+              chunk_count INTEGER NOT NULL DEFAULT 0,
+              uploaded_at TEXT NOT NULL,
+              processed_at TEXT,
+              enabled INTEGER NOT NULL DEFAULT 1
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_kdocs_status ON knowledge_docs(status)",
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_chunks (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              doc_id INTEGER NOT NULL,
+              category TEXT NOT NULL,
+              kind TEXT NOT NULL,
+              text TEXT NOT NULL,
+              hash TEXT,
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_kchunks_doc ON knowledge_chunks(doc_id)",
+            "CREATE INDEX IF NOT EXISTS idx_kchunks_cat ON knowledge_chunks(category, kind)",
+            """
+            CREATE TABLE IF NOT EXISTS knowledge_categories (
+              name TEXT PRIMARY KEY,
+              sort INTEGER NOT NULL DEFAULT 0
+            )
+            """,
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('可爱', 1)",
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('温柔', 2)",
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('傲娇', 3)",
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('日常', 4)",
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('聊天记录', 5)",
+            "INSERT OR IGNORE INTO knowledge_categories(name, sort) VALUES ('知识', 6)",
+            """
             CREATE TABLE IF NOT EXISTS proactive_state (
               qq_id INTEGER PRIMARY KEY,
               last_user_at TEXT,

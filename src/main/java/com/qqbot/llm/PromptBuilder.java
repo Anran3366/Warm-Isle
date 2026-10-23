@@ -38,16 +38,22 @@ public class PromptBuilder {
                              String user, int totalTokens) {
     }
 
-    public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas) {
+    private final com.qqbot.knowledge.KnowledgeStyleService styles;
+
+    public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
+                         com.qqbot.knowledge.KnowledgeStyleService styles) {
         this.props = props;
         this.facts = facts;
         this.personas = personas;
+        this.styles = styles;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
         String personaText = personaText();
         String factsBlock = profileBlock(userId);
+        String styleBlock = styleBlock();
         String system = personaText
+                + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n当前时间：" + LocalDateTime.now().format(TIME)
                 + "。回答要像真人发微信，不要复述时间。"
                 + (factsBlock.isEmpty() ? "" : "\n" + factsBlock);
@@ -75,6 +81,20 @@ public class PromptBuilder {
     /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */
     public LastPrompt preview() {
         return last != null ? last : new LastPrompt("", "", "", "", 0);
+    }
+
+    /** 从知识库轮换出来的说话风格样本 */
+    private String styleBlock() {
+        try {
+            String sample = styles.current();
+            if (sample == null || sample.isBlank()) {
+                return "";
+            }
+            return "参考下面的说话方式（只学语气、节奏和用词，绝对不要照抄内容，也不要提到这些句子）：\n"
+                    + sample;
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     private String personaText() {

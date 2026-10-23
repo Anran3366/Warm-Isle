@@ -114,7 +114,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
   ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled,
-  CircleClose
+  CircleClose, Files
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
@@ -143,6 +143,7 @@ const menuItems = [
   { path: '/chat', icon: 'ChatLineSquare', label: '聊天记录' },
   { path: '/persona', icon: 'User', label: '人设' },
   { path: '/memory', icon: 'Collection', label: '记忆' },
+  { path: '/knowledge', icon: 'Files', label: '知识库' },
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
   { path: '/voice', icon: 'Microphone', label: '语音' },
   { path: '/push', icon: 'ChatDotRound', label: '主动消息' },
