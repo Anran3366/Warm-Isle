@@ -477,4 +477,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：后台机器人账号页新增「好友申请」表格（机器人账号/好友账号/好友名称/同意/拒绝）；后端捕获 OneBot request 事件入库、提供跨账号汇总与同意/拒绝接口（set_friend_add_request）
 - 影响：后端（MessageDispatcher/OneBotClient/FriendRequestStore/FriendRequestController/Db）/ 前端（AccountView）
-- 提交：待填
+- 提交：49d4385
