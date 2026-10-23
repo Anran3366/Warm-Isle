@@ -307,6 +307,13 @@ function resetFilters() {
 onMounted(() => {
   loadUsers()
   loadData()
+  startRealtime()
+  startStream()
+})
+
+onBeforeUnmount(() => {
+  stopRealtime()
+  stopStream()
 })
 </script>
 
