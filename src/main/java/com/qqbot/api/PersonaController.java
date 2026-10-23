@@ -10,6 +10,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.LinkedHashMap;
@@ -30,8 +31,8 @@ public class PersonaController {
     }
 
     @GetMapping("/personas")
-    public List<Map<String, Object>> list() {
-        return personas.list().stream().map(this::toJson).toList();
+    public List<Map<String, Object>> list(@RequestParam(required = false) Long botId) {
+        return withBot(botId, () -> personas.list().stream().map(this::toJson).toList());
     }
 
     @PostMapping("/personas")
@@ -65,12 +66,23 @@ public class PersonaController {
     }
 
     @PostMapping("/personas/{id}/activate")
-    public Map<String, Object> activate(@PathVariable long id) {
-        if (personas.byId(id) == null) {
-            return Map.of("code", "PERSONA_NOT_FOUND", "message", "人设不存在");
+    public Map<String, Object> activate(@PathVariable long id,
+                                        @RequestParam(required = false) Long botId) {
+        return withBot(botId, () -> {
+            if (personas.byId(id) == null) {
+                return Map.of("code", "PERSONA_NOT_FOUND", "message", "人设不存在");
+            }
+            personas.activate(id);
+            return Map.of("ok", true);
+        });
+    }
+
+    /** 指定账号时，在对应账号上下文里执行（不同账号可以各用一份人设） */
+    private <T> T withBot(Long botId, java.util.function.Supplier<T> action) {
+        if (botId != null && botId > 0) {
+            return com.qqbot.bot.BotContext.call(botId, action);
         }
-        personas.activate(id);
-        return Map.of("ok", true);
+        return action.get();
     }
 
     /** 最近一次回复实际使用的 prompt 分段 */

@@ -653,3 +653,10 @@
 - 变更：回滚「共用同一份数据」，恢复为「复制旧账号数据」——旧账号保留，新账号是独立快照，之后各聊各的
 - 影响：后端（GlobalDb/BotDataResolver/Db/AccountService/AccountController）/ 前端（AccountView）
 - 提交：64158d1
+
+## 2026-10-24 04:00
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：人设页新增「配置账号」选择器，可指定给哪个机器人账号启用人设；personas 接口支持 botId 参数
+- 影响：后端（PersonaController）/ 前端（PersonaView）
+- 提交：待填

@@ -6,6 +6,20 @@
     </div>
 
     <template v-else-if="!error">
+      <div class="card account-bar">
+        <span class="bar-label">配置账号</span>
+        <el-select v-model="selectedBot" size="small" style="width: 220px" @change="loadData">
+          <el-option
+            v-for="b in bots"
+            :key="b.id"
+            :value="b.id"
+            :label="(b.name || ('账号 ' + b.id)) + (b.qqId ? ' · ' + b.qqId : '')"
+          />
+        </el-select>
+        <span class="bar-hint">人设的「启用」只对当前选择的账号生效</span>
+        <div class="bar-spacer" />
+        <el-button size="small" @click="loadBots">刷新账号</el-button>
+      </div>
       <div class="persona-layout">
         <div class="card sidebar">
           <div class="sidebar-head">
@@ -157,6 +171,20 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const personas = ref<Persona[]>([])
+const bots = ref<Array<{ id: number; name?: string; qqId?: number }>>([])
+const selectedBot = ref<number>(Number(localStorage.getItem('activeBotId')) || 1)
+
+async function loadBots() {
+  try {
+    const r = await api<{ items: Array<{ id: number; name?: string; qqId?: number }> }>('/account/list')
+    bots.value = r.items ?? []
+    if (!bots.value.some(b => b.id === selectedBot.value) && bots.value.length) {
+      selectedBot.value = bots.value[0].id
+    }
+  } catch {
+    bots.value = []
+  }
+}
 const selected = ref<Persona | null>(null)
 const selectedId = ref('')
 const editName = ref('')
@@ -241,7 +269,7 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const list = await api<Persona[]>('/personas')
+    const list = await api<Persona[]>('/personas?botId=' + selectedBot.value)
     personas.value = list
     const active = list.find(p => p.active)
     if (active) selectPersona(active)
@@ -397,6 +425,7 @@ async function doCopy(text: string) {
 }
 
 onMounted(() => {
+  loadBots()
   loadData()
   loadPreview()
   window.addEventListener('resize', handleResize)
@@ -423,6 +452,10 @@ onActivated(() => {
 </script>
 
 <style scoped>
+.account-bar { display: flex; align-items: center; gap: 10px; padding: 12px 16px; margin-bottom: 14px; }
+.bar-label { font-size: 13px; color: var(--c-text-2); }
+.bar-hint { font-size: 12px; color: var(--c-text-2); }
+.bar-spacer { flex: 1; }
 .persona-page { display: flex; flex-direction: column; gap: 16px; }
 .skeleton-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; }
 .persona-layout { display: grid; grid-template-columns: 280px 1fr; gap: 16px; min-height: 560px; }
