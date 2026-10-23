@@ -554,4 +554,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增 scripts/deploy-now.ps1，push 后立即触发云端部署并等待结果，直接输出「已上线 + 提交号 + 容器状态」，不再等 5 分钟定时器
 - 影响：脚本 / 部署
-- 提交：待填
+- 提交：f0183ae
