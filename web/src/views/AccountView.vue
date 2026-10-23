@@ -32,7 +32,7 @@
         <div class="actions">
           <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
           <el-button size="small" type="danger" plain :disabled="!a.online" @click="logout(a)">下线</el-button>
-          <el-button size="small" type="danger" link :disabled="a.id === 1" @click="removeAccount(a)">删除</el-button>
+          <el-button size="small" type="danger" link @click="removeAccount(a)">删除</el-button>
         </div>
       </div>
       <el-empty v-if="!loading && !items.length" description="还没有账号" :image-size="80" />
@@ -71,6 +71,40 @@
       </el-table>
       <el-empty v-if="!requestsLoading && !requests.length" description="暂无待审核的好友申请" :image-size="70" />
     </div>
+
+    <el-dialog v-model="createVisible" title="添加机器人账号" width="440px">
+      <el-form label-width="96px">
+        <el-form-item label="账号名称">
+          <el-input v-model="createName" placeholder="例如：小满" maxlength="20" />
+        </el-form-item>
+        <el-form-item label="迁移数据">
+          <el-switch v-model="migrateEnabled" />
+          <span class="form-hint">勾选后把旧账号的数据搬过来，然后删除旧账号</span>
+        </el-form-item>
+        <el-form-item v-if="migrateEnabled" label="旧账号">
+          <el-select v-model="migrateFrom" placeholder="选择要迁移的账号" style="width: 100%">
+            <el-option
+              v-for="a in items"
+              :key="a.id"
+              :value="a.id"
+              :label="(a.name || ('账号 ' + a.id)) + (a.qqId ? ' · ' + a.qqId : '')"
+            />
+          </el-select>
+        </el-form-item>
+        <el-alert
+          v-if="migrateEnabled && migrateFrom"
+          type="warning"
+          :closable="false"
+          show-icon
+          title="旧账号会被删除"
+          description="聊天记录、记忆、人设、配置会复制到新账号；旧账号的容器与数据库随后删除，不可恢复。"
+        />
+      </el-form>
+      <template #footer>
+        <el-button @click="createVisible = false">取消</el-button>
+        <el-button type="primary" :loading="creating" @click="doCreate">创建并扫码</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="wlVisible" :title="`可聊天的 QQ · ${wlAccount?.name ?? ''}`" width="420px">
       <div class="wl-dialog">
@@ -120,6 +154,10 @@ interface Account {
 const items = ref<Account[]>([])
 const loading = ref(false)
 const creating = ref(false)
+const createVisible = ref(false)
+const createName = ref('')
+const migrateEnabled = ref(false)
+const migrateFrom = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 
 const qrVisible = ref(false)
@@ -178,16 +216,44 @@ async function load() {
   }
 }
 
-async function createAccount() {
+function createAccount() {
+  createName.value = `账号 ${items.value.length + 1}`
+  migrateEnabled.value = false
+  migrateFrom.value = null
+  createVisible.value = true
+}
+
+async function doCreate() {
+  if (migrateEnabled.value && !migrateFrom.value) {
+    ElMessage.warning('请选择要迁移数据的旧账号')
+    return
+  }
   creating.value = true
   try {
-    const r = await api<{ ok: boolean, id: number, message?: string }>('/account/create', {
+    const r = await api<{
+      ok: boolean
+      id: number
+      message?: string
+      migrated?: boolean
+      migrateMessage?: string
+    }>('/account/create', {
       method: 'POST',
-      body: { name: `账号 ${items.value.length + 1}` }
+      body: {
+        name: createName.value.trim() || `账号 ${items.value.length + 1}`,
+        migrateFrom: migrateEnabled.value ? migrateFrom.value : null
+      }
     })
     if (!r.ok) {
       ElMessage.error(r.message ?? '创建失败')
       return
+    }
+    createVisible.value = false
+    if (migrateEnabled.value && r.migrated) {
+      ElMessage.success('已创建新账号，旧账号数据已迁移并删除旧账号')
+    } else if (migrateEnabled.value && r.migrateMessage) {
+      ElMessage.warning('新账号已创建，但迁移失败：' + r.migrateMessage)
+    } else {
+      ElMessage.success('已创建新账号')
     }
     await load()
     const a = items.value.find(x => x.id === r.id)
@@ -402,7 +468,8 @@ onBeforeUnmount(stopPoll)
 .wl-dialog { display: flex; flex-direction: column; gap: 12px; }
 .wl-tags { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; }
 .wl-add { display: flex; gap: 8px; }
-.wl-tip { margin: 0; font-size: 12px; color: var(--c-text-2); }
+'.wl-tip { margin: 0; font-size: 12px; color: var(--c-text-2); }
+.form-hint { font-size: 12px; color: var(--c-text-2); margin-left: 8px; }'
 .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .qr-img { width: 240px; height: 240px; border-radius: 12px; background: #fff; padding: 8px; }
 .qr-empty { width: 240px; height: 240px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2); }

@@ -28,11 +28,15 @@ public class AccountController {
         return Map.of("items", items);
     }
 
-    /** 新建一个独立 NapCat 实例（不碰现有账号） */
+    /** 新建一个独立 NapCat 实例（不碰现有账号）；可选把某个旧账号的数据迁移过来 */
     @PostMapping("/create")
     public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) throws Exception {
         String name = body == null ? null : String.valueOf(body.getOrDefault("name", ""));
-        return account.create(name);
+        Long migrateFrom = null;
+        if (body != null && body.get("migrateFrom") instanceof Number n && n.longValue() > 0) {
+            migrateFrom = n.longValue();
+        }
+        return account.create(name, migrateFrom);
     }
 
     @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)

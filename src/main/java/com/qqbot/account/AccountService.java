@@ -11,6 +11,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.DriverManager;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.Statement;
@@ -112,6 +113,15 @@ public class AccountService {
     // ---------- 新增账号 ----------
 
     public Map<String, Object> create(String name) throws Exception {
+        return create(name, null);
+    }
+
+    /**
+     * 新建账号。
+     *
+     * @param migrateFrom 要迁移数据的旧账号 id；传 null 表示全新账号
+     */
+    public Map<String, Object> create(String name, Long migrateFrom) throws Exception {
         long id;
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement(
@@ -143,11 +153,95 @@ public class AccountService {
             updateAccount(id, container, "ws://" + container + ":3001", wsPort, uiPort);
             registry.start(id, "ws://" + container + ":3001");
             log.info("已创建机器人实例 id={} container={} wsPort={}", id, container, wsPort);
-            return Map.of("ok", true, "id", id, "container", container);
+
+            Map<String, Object> result = new java.util.LinkedHashMap<>();
+            result.put("ok", true);
+            result.put("id", id);
+            result.put("container", container);
+
+            // 可选：把旧账号的数据整份搬过来，然后删掉旧账号
+            if (migrateFrom != null && migrateFrom > 0 && migrateFrom != id) {
+                try {
+                    migrateData(migrateFrom, id);
+                    delete(migrateFrom);
+                    result.put("migrated", true);
+                    result.put("migratedFrom", migrateFrom);
+                    log.info("账号数据迁移完成 from={} to={}", migrateFrom, id);
+                } catch (Exception e) {
+                    result.put("migrated", false);
+                    result.put("migrateMessage", String.valueOf(e.getMessage()));
+                    log.warn("账号数据迁移失败 from={} to={}: {}", migrateFrom, id, e.getMessage());
+                }
+            } else {
+                result.put("migrated", false);
+            }
+            return result;
         } catch (Exception e) {
             log.warn("创建实例失败: {}", e.getMessage());
             return Map.of("ok", false, "id", id, "message", String.valueOf(e.getMessage()));
         }
+    }
+
+    /** 把旧账号库里的业务数据整份复制到新账号库（表结构取两边交集列） */
+    private void migrateData(long fromId, long toId) throws Exception {
+        Path from = Path.of("/app/data/bots", fromId + ".db");
+        Path to = Path.of("/app/data/bots", toId + ".db");
+        if (!Files.exists(from)) {
+            throw new IllegalStateException("旧账号的数据库不存在，无法迁移");
+        }
+        Files.createDirectories(to.getParent());
+        String[] tables = {
+                "messages", "facts", "summaries", "followups", "usage", "settings",
+                "personas", "proactive_state", "proactive_log", "emotional_memory",
+                "user_mood", "friend_profile", "qzone_post", "friend_request"
+        };
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + to)) {
+            try (Statement s = c.createStatement()) {
+                s.execute("PRAGMA journal_mode=WAL");
+                for (String ddl : com.qqbot.memory.Db.SCHEMA) {
+                    s.execute(ddl);
+                }
+                s.execute("ATTACH DATABASE '" + from.toAbsolutePath().toString().replace("'", "''") + "' AS src");
+            }
+            for (String table : tables) {
+                List<String> cols = commonColumns(c, table);
+                if (cols.isEmpty()) {
+                    continue;
+                }
+                String list = String.join(",", cols);
+                try (Statement s = c.createStatement()) {
+                    s.execute("INSERT OR REPLACE INTO main." + table + "(" + list + ") SELECT " + list + " FROM src." + table);
+                }
+            }
+            try (Statement s = c.createStatement()) {
+                s.execute("DETACH DATABASE src");
+            }
+        }
+    }
+
+    private List<String> commonColumns(Connection c, String table) {
+        List<String> main = columns(c, "main", table);
+        List<String> src = columns(c, "src", table);
+        List<String> out = new java.util.ArrayList<>();
+        for (String col : main) {
+            if (src.contains(col)) {
+                out.add(col);
+            }
+        }
+        return out;
+    }
+
+    private List<String> columns(Connection c, String schema, String table) {
+        List<String> cols = new java.util.ArrayList<>();
+        try (Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("PRAGMA " + schema + ".table_info(" + table + ")")) {
+            while (rs.next()) {
+                cols.add(rs.getString("name"));
+            }
+        } catch (Exception ignored) {
+            // 表不存在
+        }
+        return cols;
     }
 
     private void prepareDirs(long id) throws IOException {
@@ -266,8 +360,12 @@ public class AccountService {
         if (row == null) {
             return Map.of("ok", false, "message", "账号不存在");
         }
-        if (id <= 1) {
-            return Map.of("ok", false, "message", "默认账号不能删除");
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM bot_accounts");
+             ResultSet rs = ps.executeQuery()) {
+            if (rs.next() && rs.getInt(1) <= 1) {
+                return Map.of("ok", false, "message", "至少保留一个账号");
+            }
         }
         registry.stop(id);
         String container = String.valueOf(row.get("container"));
