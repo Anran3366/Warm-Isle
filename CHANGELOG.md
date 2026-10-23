@@ -659,4 +659,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：人设页新增「配置账号」选择器，可指定给哪个机器人账号启用人设；personas 接口支持 botId 参数
 - 影响：后端（PersonaController）/ 前端（PersonaView）
-- 提交：待填
+- 提交：306c0e2
