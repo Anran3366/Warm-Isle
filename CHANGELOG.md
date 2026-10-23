@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 17:40
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号阶段 1 完成——Db 按 BotContext 切到 data/bots/<qq>.db，首次打开懒建表；启动时把旧 qqbot.db 自动迁移为 bots/1526792601.db（含 WAL），线上验证迁移后 44 条消息完整、登录正常
+- 影响：后端 / 数据库 / 部署
+- 提交：见本次提交
+
 ## 2026-10-23 17:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

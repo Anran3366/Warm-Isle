@@ -20,6 +20,7 @@ public class BotProperties {
     private final Admin admin = new Admin();
     private final Voice voice = new Voice();
     private final Reply reply = new Reply();
+    private final Bot bot = new Bot();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -54,6 +55,23 @@ public class BotProperties {
 
     public Reply getReply() {
         return reply;
+    }
+
+    public Bot getBot() {
+        return bot;
+    }
+
+    /** 多账号：默认账号（迁移旧库时用） */
+    public static class Bot {
+        private long defaultId = 1526792601L;
+
+        public long getDefaultId() {
+            return defaultId;
+        }
+
+        public void setDefaultId(long defaultId) {
+            this.defaultId = defaultId;
+        }
     }
 
     /** 聊天中发语音的策略 */

@@ -27,6 +27,8 @@ qqbot:
   persona:
     name: ${BOT_NAME:小满}
   # 回复形态：像人发微信（拆条 + 打字延迟）
+  bot:
+    default-id: ${BOT_DEFAULT_ID:1526792601}
   reply:
     max-chars: ${REPLY_MAX_CHARS:60}
     split-delay-ms: ${REPLY_SPLIT_DELAY_MS:1200}

@@ -220,20 +220,56 @@ public class Db {
     };
 
     private final Path path;
-    private final String url;
+    private final Path botsDir;
+    private final long defaultBotId;
+    private final java.util.Set<Long> ready = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public Db(BotProperties props) {
         this.path = Path.of(props.getDb().getPath()).toAbsolutePath();
-        this.url = "jdbc:sqlite:" + path;
+        this.botsDir = path.getParent().resolve("bots");
+        this.defaultBotId = props.getBot().getDefaultId();
     }
 
     @PostConstruct
     public void init() {
+        migrateLegacy();
         try {
-            if (path.getParent() != null) {
-                Files.createDirectories(path.getParent());
+            open();
+        } catch (Exception e) {
+            throw new IllegalStateException("初始化 SQLite 失败: " + e.getMessage(), e);
+        }
+    }
+
+    /** 旧库迁到 bots/<默认账号>.db（只做一次，失败保留原库） */
+    private void migrateLegacy() {
+        try {
+            Path target = botsDir.resolve(defaultBotId + ".db");
+            if (Files.exists(target) || !Files.exists(path)) {
+                return;
             }
-            try (Connection c = open(); Statement s = c.createStatement()) {
+            Files.createDirectories(botsDir);
+            Files.copy(path, target);
+            Path wal = Path.of(path + "-wal");
+            Path shm = Path.of(path + "-shm");
+            if (Files.exists(wal)) {
+                Files.copy(wal, Path.of(target + "-wal"));
+            }
+            if (Files.exists(shm)) {
+                Files.copy(shm, Path.of(target + "-shm"));
+            }
+            log.info("旧库已迁移: {} -> {}", path, target);
+        } catch (Exception e) {
+            log.error("旧库迁移失败，继续使用原库: {}", e.getMessage());
+        }
+    }
+
+    private void initSchema(Path dbPath) {
+        try {
+            if (dbPath.getParent() != null) {
+                Files.createDirectories(dbPath.getParent());
+            }
+            try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + dbPath);
+                 Statement s = c.createStatement()) {
                 s.execute("PRAGMA journal_mode=WAL");
                 s.execute("PRAGMA synchronous=NORMAL");
                 for (String ddl : SCHEMA) {
@@ -247,14 +283,23 @@ public class Db {
                     }
                 }
             }
-            log.info("SQLite 就绪: {}", path);
+            log.info("SQLite 就绪: {}", dbPath);
         } catch (Exception e) {
             throw new IllegalStateException("初始化 SQLite 失败: " + e.getMessage(), e);
         }
     }
 
     public Connection open() throws SQLException {
-        Connection c = DriverManager.getConnection(url);
+        Long ctx = com.qqbot.bot.BotContext.get();
+        return open(ctx == null ? defaultBotId : ctx);
+    }
+
+    public Connection open(long botId) throws SQLException {
+        Path p = botsDir.resolve(botId + ".db");
+        if (ready.add(botId)) {
+            initSchema(p);
+        }
+        Connection c = DriverManager.getConnection("jdbc:sqlite:" + p);
         try (Statement s = c.createStatement()) {
             s.execute("PRAGMA busy_timeout=5000");
         }
