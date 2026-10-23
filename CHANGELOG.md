@@ -603,4 +603,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：手动「抽取记忆」改为抽取所有聊过天的用户（不再只抽当前用户），返回用户数与总条数
 - 影响：后端（MemoryAdminController）/ 前端（MemoryView）
-- 提交：待填
+- 提交：aeb47de
