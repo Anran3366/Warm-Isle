@@ -62,3 +62,6 @@ src/main/resources/static/*
 
 # Linux 部署本地数据
 deploy/linux/data/
+
+# 前端生产构建配置（非密钥，需入库）
+!web/.env.production
