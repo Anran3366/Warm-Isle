@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 18:50
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号阶段 3b——实现「添加账号=新建独立 NapCat 实例」：Docker Engine API 创建容器（独立端口 3002/6102、独立数据目录），共享二维码目录；新增 /api/account/list|create|{id}/qrcode|{id}/logout；登录后自动补齐 onebot11 的 WebSocket 配置并重启连接、回填 QQ 号；后台账号页改为多账号列表
+- 影响：后端 / 前端 / 部署
+- 提交：见本次提交
+
 ## 2026-10-23 18:30
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

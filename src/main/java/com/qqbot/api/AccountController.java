@@ -3,14 +3,12 @@ package com.qqbot.api;
 import com.qqbot.account.AccountService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
 import java.util.Map;
 
-/** 机器人账号：状态、扫码登录、下线 */
+/** 机器人账号：列表、新建实例、二维码、下线 */
 @RestController
 @RequestMapping("/api/account")
 public class AccountController {
@@ -21,31 +19,36 @@ public class AccountController {
         this.account = account;
     }
 
-    @GetMapping
-    public Map<String, Object> status() {
-        return account.status();
+    @GetMapping("/list")
+    public Map<String, Object> list() throws Exception {
+        List<Map<String, Object>> items = account.list();
+        return Map.of("items", items);
     }
 
-    /** 添加/重新登录：重启 NapCat，前端轮询二维码 */
-    @PostMapping("/login")
-    public Map<String, Object> login() {
-        return account.startLogin();
+    /** 新建一个独立 NapCat 实例（不碰现有账号） */
+    @PostMapping("/create")
+    public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) throws Exception {
+        String name = body == null ? null : String.valueOf(body.getOrDefault("name", ""));
+        return account.create(name);
     }
 
-    @GetMapping(value = "/qrcode", produces = MediaType.IMAGE_PNG_VALUE)
-    public ResponseEntity<byte[]> qrcode() throws Exception {
-        byte[] png = account.qrcode();
+    @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)
+    public ResponseEntity<byte[]> qrcode(@PathVariable long id) throws Exception {
+        byte[] png = account.qrcode(id);
         if (png == null) {
             return ResponseEntity.notFound().build();
         }
-        return ResponseEntity.ok()
-                .contentType(MediaType.IMAGE_PNG)
-                .header("Cache-Control", "no-store")
-                .body(png);
+        return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
+                .header("Cache-Control", "no-store").body(png);
     }
 
-    @PostMapping("/logout")
-    public Map<String, Object> logout() {
-        return account.logout();
+    @PostMapping("/{id}/logout")
+    public Map<String, Object> logout(@PathVariable long id) throws Exception {
+        return account.logout(id);
+    }
+
+    @GetMapping("/{id}")
+    public Map<String, Object> get(@PathVariable long id) throws Exception {
+        return account.get(id);
     }
 }

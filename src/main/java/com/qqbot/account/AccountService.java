@@ -1,135 +1,329 @@
 package com.qqbot.account;
 
 import com.qqbot.bot.OneBotClient;
+import com.qqbot.bot.OneBotRegistry;
+import com.qqbot.memory.GlobalDb;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.FileTime;
-import java.time.Instant;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.Statement;
 import java.time.LocalDateTime;
-import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 /**
- * 机器人账号管理：通过 Docker Socket 控制 NapCat 容器（登录/下线）。
- * 二维码由 NapCat 写入 cache 目录，qqbot 以只读方式读取后展示。
+ * 机器人账号管理：每个账号一个独立 NapCat 容器。
+ * 通过 docker.sock 调 Engine API（容器内已装 curl），不依赖 docker CLI。
  */
 @Service
 public class AccountService {
 
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String SOCKET = "/var/run/docker.sock";
-    private static final String CONTAINER = "napcat";
-    private static final Path QR = Path.of("/app/napcat-cache/qrcode.png");
-    private static final Path PAUSE_FLAG = Path.of("/app/data/watchdog.pause");
+    private static final String IMAGE = "mlikiowa/napcat-docker:latest";
 
-    private final com.qqbot.bot.OneBotRegistry registry;
+    private final GlobalDb globalDb;
+    private final OneBotRegistry registry;
+    private final com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+    private final String hostDir;
+    private final String network;
 
-    public AccountService(com.qqbot.bot.OneBotRegistry registry) {
+    public AccountService(GlobalDb globalDb, OneBotRegistry registry,
+                          org.springframework.core.env.Environment env) {
+        this.globalDb = globalDb;
         this.registry = registry;
+        this.hostDir = env.getProperty("ACCOUNT_HOST_DIR", "/opt/qqbot-src/deploy/linux/data/napcat-accounts");
+        this.network = env.getProperty("ACCOUNT_COMPOSE_NETWORK", "ai-companion_default");
     }
 
-    public Map<String, Object> status() {
-        Map<String, Object> body = new LinkedHashMap<>();
-        OneBotClient c = registry.defaultClient();
-        boolean connected = c != null && c.isConnected();
-        body.put("online", connected);
-        body.put("selfId", c == null ? 0 : c.getSelfId());
-        body.put("connectedAt", c == null ? null : c.getConnectedAt());
-        body.put("container", containerState());
-        body.put("qrcodeAvailable", qrFresh());
-        body.put("qrcodeAt", qrTime());
-        return body;
-    }
+    // ---------- 查询 ----------
 
-    /** 开始登录：停掉旧实例再启动，NapCat 会生成新的二维码 */
-    public Map<String, Object> startLogin() {
-        clearPause();
-        boolean ok = true;
-        String message = "";
-        try {
-            docker("stop", CONTAINER);
-            Thread.sleep(1500);
-            docker("start", CONTAINER);
-            log.info("NapCat 已重启，等待扫码");
-        } catch (Exception e) {
-            ok = false;
-            message = String.valueOf(e.getMessage());
-            log.warn("重启 NapCat 失败: {}", message);
+    public List<Map<String, Object>> list() throws Exception {
+        List<Map<String, Object>> out = new ArrayList<>();
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("SELECT * FROM bot_accounts ORDER BY id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                out.add(row(rs));
+            }
         }
-        return Map.of("ok", ok, "message", message);
+        return out;
     }
 
-    /** 下线：停止容器，并暂停看门狗，避免它自动拉起 */
-    public Map<String, Object> logout() {
-        try {
-            markPause();
-            docker("stop", CONTAINER);
-            log.info("NapCat 已下线（看门狗暂停）");
-            return Map.of("ok", true);
-        } catch (Exception e) {
-            return Map.of("ok", false, "message", String.valueOf(e.getMessage()));
+    public Map<String, Object> get(long id) throws Exception {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("SELECT * FROM bot_accounts WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? row(rs) : null;
+            }
         }
     }
 
-    public byte[] qrcode() throws IOException {
-        if (!Files.exists(QR)) {
+    private Map<String, Object> row(ResultSet rs) throws Exception {
+        long id = rs.getLong("id");
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", id);
+        m.put("qqId", rs.getLong("qq_id"));
+        m.put("name", rs.getString("name"));
+        m.put("container", rs.getString("container"));
+        m.put("wsUrl", rs.getString("ws_url"));
+        m.put("wsPort", rs.getInt("ws_port"));
+        m.put("uiPort", rs.getInt("ui_port"));
+        m.put("enabled", rs.getInt("enabled") == 1);
+        m.put("createdAt", rs.getString("created_at"));
+        OneBotClient client = registry.get(id);
+        boolean online = client != null && client.isConnected();
+        m.put("online", online);
+        if (online && client.getSelfId() > 0) {
+            m.put("qqId", client.getSelfId());
+            syncQq(id, client.getSelfId());
+        }
+        m.put("qrcode", qrFile(id) != null);
+        return m;
+    }
+
+    /** 登录后回填真实 QQ 号 */
+    private void syncQq(long id, long qq) {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE bot_accounts SET qq_id=? WHERE id=? AND (qq_id IS NULL OR qq_id<>?)")) {
+            ps.setLong(1, qq);
+            ps.setLong(2, id);
+            ps.setLong(3, qq);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 回填失败不影响使用
+        }
+    }
+
+    // ---------- 新增账号 ----------
+
+    public Map<String, Object> create(String name) throws Exception {
+        long id;
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO bot_accounts(name, container, ws_url, ws_port, ui_port, created_at, enabled)"
+                             + " VALUES(?,?,?,?,?,?,1)", Statement.RETURN_GENERATED_KEYS)) {
+            ps.setString(1, name == null || name.isBlank() ? "新账号" : name);
+            ps.setString(2, "pending");
+            ps.setString(3, "pending");
+            ps.setInt(4, 0);
+            ps.setInt(5, 0);
+            ps.setString(6, LocalDateTime.now().format(TS));
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                id = rs.next() ? rs.getLong(1) : -1;
+            }
+        }
+        if (id <= 0) {
+            throw new IllegalStateException("创建账号记录失败");
+        }
+
+        int wsPort = 3000 + (int) id;
+        int uiPort = 6100 + (int) id;
+        String container = "napcat-" + id;
+        try {
+            prepareDirs(id);
+            dockerCreate(id, container, wsPort, uiPort);
+            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                    "http://localhost/containers/" + container + "/start");
+            updateAccount(id, container, "ws://" + container + ":3001", wsPort, uiPort);
+            registry.start(id, "ws://" + container + ":3001");
+            log.info("已创建机器人实例 id={} container={} wsPort={}", id, container, wsPort);
+            return Map.of("ok", true, "id", id, "container", container);
+        } catch (Exception e) {
+            log.warn("创建实例失败: {}", e.getMessage());
+            return Map.of("ok", false, "id", id, "message", String.valueOf(e.getMessage()));
+        }
+    }
+
+    private void prepareDirs(long id) throws IOException {
+        Path base = Path.of("/app/napcat-accounts", String.valueOf(id));
+        Files.createDirectories(base.resolve("config"));
+        Files.createDirectories(base.resolve("qq"));
+        Files.createDirectories(base.resolve("cache"));
+    }
+
+    private void updateAccount(long id, String container, String wsUrl, int wsPort, int uiPort) throws Exception {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE bot_accounts SET container=?, ws_url=?, ws_port=?, ui_port=? WHERE id=?")) {
+            ps.setString(1, container);
+            ps.setString(2, wsUrl);
+            ps.setInt(3, wsPort);
+            ps.setInt(4, uiPort);
+            ps.setLong(5, id);
+            ps.executeUpdate();
+        }
+    }
+
+    /** 用 Engine API 创建容器：独立数据目录、独立端口、加入同一网络 */
+    private void dockerCreate(long id, String container, int wsPort, int uiPort) throws Exception {
+        String base = hostDir + "/" + id;
+        String body = """
+                {
+                  "Image": "%s",
+                  "Env": ["NAPCAT_UID=1000", "NAPCAT_GID=1000"],
+                  "ExposedPorts": {"3001/tcp": {}, "6099/tcp": {}},
+                  "HostConfig": {
+                    "Binds": [
+                      "%s/config:/app/napcat/config",
+                      "%s/qq:/app/.config/QQ",
+                      "%s/cache:/app/napcat/cache"
+                    ],
+                    "PortBindings": {
+                      "3001/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}],
+                      "6099/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}]
+                    },
+                    "RestartPolicy": {"Name": "unless-stopped"},
+                    "ShmSize": 268435456,
+                    "NetworkMode": "%s"
+                  }
+                }
+                """.formatted(IMAGE, base, base, base, wsPort, uiPort, network);
+
+        String response = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                "-H", "Content-Type: application/json",
+                "--data-binary", "@-", "http://localhost/containers/create?name=" + container);
+        if (response.contains("\"message\"")) {
+            throw new IllegalStateException("创建容器失败: " + response);
+        }
+    }
+
+    // ---------- 二维码 ----------
+
+    public Path qrFile(long id) {
+        Path p = Path.of("/app/napcat-accounts", String.valueOf(id), "cache", "qrcode.png");
+        if (id == 1 && !Files.exists(p)) {
+            // 兼容旧的单实例挂载
+            p = Path.of("/app/napcat-cache", "qrcode.png");
+        }
+        try {
+            if (Files.exists(p) && Files.getLastModifiedTime(p).toInstant()
+                    .isAfter(java.time.Instant.now().minusSeconds(300))) {
+                return p;
+            }
+        } catch (Exception ignored) {
             return null;
         }
-        return Files.readAllBytes(QR);
+        return null;
     }
 
-    public boolean qrFresh() {
+    public byte[] qrcode(long id) throws IOException {
+        Path p = qrFile(id);
+        return p == null ? null : Files.readAllBytes(p);
+    }
+
+    // ---------- 下线 ----------
+
+    public Map<String, Object> logout(long id) throws Exception {
+        Map<String, Object> row = get(id);
+        if (row == null) {
+            return Map.of("ok", false, "message", "账号不存在");
+        }
+        registry.stop(id);
+        String container = String.valueOf(row.get("container"));
         try {
-            if (!Files.exists(QR)) {
-                return false;
+            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                    "http://localhost/containers/" + container + "/stop");
+        } catch (Exception e) {
+            log.warn("停止容器失败 {}: {}", container, e.getMessage());
+        }
+        return Map.of("ok", true);
+    }
+
+    private String execWithStdin(String input, String... cmd) throws Exception {
+        ProcessBuilder pb = new ProcessBuilder(cmd);
+        pb.redirectErrorStream(true);
+        Process p = pb.start();
+        try (var os = p.getOutputStream()) {
+            os.write(input.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        String out = new String(p.getInputStream().readAllBytes());
+        if (!p.waitFor(30, TimeUnit.SECONDS)) {
+            p.destroyForcibly();
+            throw new IllegalStateException("docker 调用超时");
+        }
+        if (p.exitValue() != 0) {
+            throw new IllegalStateException("docker 调用失败: " + out.trim());
+        }
+        return out;
+    }
+
+    /**
+     * 新实例登录后 NapCat 会写 onebot11_<qq>.json，但默认没开 WS。
+     * 这里轮询发现后补上 WS 配置、重启一次、登记 QQ 号并建立连接。
+     */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 15_000, initialDelay = 20_000)
+    public void configureNewAccounts() {
+        try {
+            for (Map<String, Object> a : list()) {
+                long id = ((Number) a.get("id")).longValue();
+                long qq = ((Number) a.get("qqId")).longValue();
+                if (qq > 0) {
+                    continue;
+                }
+                Path dir = Path.of("/app/napcat-accounts", String.valueOf(id), "config");
+                if (!Files.isDirectory(dir)) {
+                    continue;
+                }
+                try (var files = Files.list(dir)) {
+                    Path cfg = files.filter(f -> f.getFileName().toString().startsWith("onebot11_")
+                                    && f.getFileName().toString().endsWith(".json"))
+                            .findFirst().orElse(null);
+                    if (cfg == null) {
+                        continue;
+                    }
+                    String name = cfg.getFileName().toString();
+                    long realQq = Long.parseLong(name.replaceAll("\\D", ""));
+                    patchWebsocket(cfg);
+                    try (Connection c = globalDb.open();
+                         PreparedStatement ps = c.prepareStatement("UPDATE bot_accounts SET qq_id=? WHERE id=?")) {
+                        ps.setLong(1, realQq);
+                        ps.setLong(2, id);
+                        ps.executeUpdate();
+                    }
+                    exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                            "http://localhost/containers/napcat-" + id + "/restart");
+                    registry.start(id, "ws://napcat-" + id + ":3001");
+                    log.info("新账号已配置 WS 并重启: id={} qq={}", id, realQq);
+                }
             }
-            FileTime t = Files.getLastModifiedTime(QR);
-            return t.toInstant().isAfter(Instant.now().minusSeconds(180));
         } catch (Exception e) {
-            return false;
+            log.warn("检查新账号配置失败: {}", e.getMessage());
         }
     }
 
-    public String qrTime() {
-        try {
-            FileTime t = Files.getLastModifiedTime(QR);
-            return LocalDateTime.ofInstant(t.toInstant(), ZoneId.systemDefault()).toString();
-        } catch (Exception e) {
-            return null;
-        }
-    }
-
-    private String containerState() {
-        try {
-            String json = dockerGet("/containers/" + CONTAINER + "/json");
-            int i = json.indexOf("\"Status\"");
-            if (i < 0) {
-                return "unknown";
-            }
-            int start = json.indexOf('"', i + 8) + 1;
-            int end = json.indexOf('"', start);
-            return start > 0 && end > start ? json.substring(start, end) : "unknown";
-        } catch (Exception e) {
-            return "unknown";
-        }
-    }
-
-    private String dockerGet(String path) throws Exception {
-        return exec("curl", "-s", "--unix-socket", SOCKET, "http://localhost" + path);
-    }
-
-    /** 通过 docker.sock 调 Engine API（不依赖 docker CLI） */
-    private String docker(String action, String container) throws Exception {
-        String url = "http://localhost/containers/" + container + "/" + action;
-        return exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET, url);
+    private void patchWebsocket(Path cfg) throws Exception {
+        var root = (com.fasterxml.jackson.databind.node.ObjectNode) mapper.readTree(cfg.toFile());
+        var networkNode = root.has("network") ? root.get("network") : root.putObject("network");
+        var wsArray = mapper.createArrayNode();
+        var server = wsArray.addObject();
+        server.put("name", "qqbot-ws");
+        server.put("enable", true);
+        server.put("host", "0.0.0.0");
+        server.put("port", 3001);
+        server.put("messagePostFormat", "array");
+        server.put("reportSelfMessage", false);
+        server.put("token", "qqbot-local-token");
+        server.put("enableForcePushEvent", true);
+        server.put("debug", false);
+        server.put("heartInterval", 30000);
+        ((com.fasterxml.jackson.databind.node.ObjectNode) networkNode).set("websocketServers", wsArray);
+        mapper.writerWithDefaultPrettyPrinter().writeValue(cfg.toFile(), root);
     }
 
     private String exec(String... cmd) throws Exception {
@@ -145,18 +339,5 @@ public class AccountService {
             throw new IllegalStateException("docker 调用失败: " + out.trim());
         }
         return out;
-    }
-
-    private void markPause() throws IOException {
-        Files.createDirectories(PAUSE_FLAG.getParent());
-        Files.writeString(PAUSE_FLAG, LocalDateTime.now().toString());
-    }
-
-    private void clearPause() {
-        try {
-            Files.deleteIfExists(PAUSE_FLAG);
-        } catch (Exception ignored) {
-            // 删除失败不影响登录
-        }
     }
 }

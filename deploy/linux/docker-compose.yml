@@ -60,6 +60,8 @@ services:
       - JAVA_OPTS=-Xms256m -Xmx512m -Dfile.encoding=UTF-8
       - NAPCAT_WS_URL=ws://napcat:3001
       - IMAGE_GUARD_URL=http://guard:8081
+      - ACCOUNT_HOST_DIR=/opt/qqbot-src/deploy/linux/data/napcat-accounts
+      - ACCOUNT_COMPOSE_NETWORK=ai-companion_default
     depends_on:
       - napcat
       - guard
@@ -68,6 +70,8 @@ services:
       - ./data/logs:/app/logs
       # 读取 NapCat 二维码（账号管理）
       - ./data/napcat/cache:/app/napcat-cache:ro
+      # 多账号：每个实例的配置/二维码目录（qqbot 需读写以准备目录、读取二维码）
+      - ./data/napcat-accounts:/app/napcat-accounts
       # 允许控制 NapCat 容器（重启/停用），仅本机
       - /var/run/docker.sock:/var/run/docker.sock
     ports:

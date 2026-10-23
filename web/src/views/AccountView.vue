@@ -1,31 +1,39 @@
 <template>
   <div>
-    <p class="page-desc">管理机器人 QQ 账号：扫码登录、查看状态、下线</p>
+    <p class="page-desc">每个账号是一个独立的 NapCat 实例，互不影响；扫码登录、下线都在这里</p>
 
-    <div class="card account-card" v-loading="loading">
-      <div class="avatar">{{ online ? '🟢' : '⚪' }}</div>
-      <div class="info">
-        <div class="row">
-          <span class="name">{{ selfId ? 'QQ ' + selfId : '未登录' }}</span>
-          <el-tag size="small" :type="online ? 'success' : 'info'">{{ online ? '在线' : '离线' }}</el-tag>
-        </div>
-        <div class="meta">
-          <span>容器：{{ container }}</span>
-          <span v-if="connectedAt">连接于 {{ connectedAt }}</span>
-        </div>
-      </div>
-      <div class="actions">
-        <el-button type="primary" :loading="starting" @click="startLogin">
-          {{ online ? '重新登录' : '添加账号' }}
-        </el-button>
-        <el-button type="danger" plain :disabled="!online" :loading="loggingOut" @click="logout">下线</el-button>
-      </div>
+    <div class="toolbar">
+      <el-button type="primary" :loading="creating" @click="createAccount">添加账号</el-button>
+      <el-button @click="load" :loading="loading">刷新</el-button>
+      <span class="hint">已添加 {{ items.length }} 个</span>
     </div>
 
-    <el-dialog v-model="qrVisible" title="用手机 QQ 扫码登录机器人" width="360px" @closed="stopPolling">
+    <div class="list">
+      <div v-for="a in items" :key="a.id" class="card account-item">
+        <div class="avatar">{{ a.online ? '🟢' : '⚪' }}</div>
+        <div class="info">
+          <div class="row">
+            <span class="name">{{ a.name || ('账号 ' + a.id) }}</span>
+            <el-tag size="small" :type="a.online ? 'success' : 'info'">{{ a.online ? '在线' : '离线' }}</el-tag>
+            <el-tag v-if="a.qqId" size="small" type="primary">QQ {{ a.qqId }}</el-tag>
+          </div>
+          <div class="meta">
+            <span>{{ a.container }}</span>
+            <span>WS {{ a.wsPort }}</span>
+          </div>
+        </div>
+        <div class="actions">
+          <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
+          <el-button size="small" type="danger" plain :disabled="!a.online" @click="logout(a)">下线</el-button>
+        </div>
+      </div>
+      <el-empty v-if="!loading && !items.length" description="还没有账号" :image-size="80" />
+    </div>
+
+    <el-dialog v-model="qrVisible" :title="`扫码登录 · ${current?.name ?? ''}`" width="360px" @closed="stopPoll">
       <div class="qr-wrap">
-        <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="登录二维码" />
-        <div v-else class="qr-empty">二维码生成中…（NapCat 重启约需 10–20 秒）</div>
+        <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" />
+        <div v-else class="qr-empty">二维码生成中…（新实例启动约 10–20 秒）</div>
         <p class="qr-hint">{{ qrHint }}</p>
       </div>
     </el-dialog>
@@ -37,121 +45,122 @@ import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { api } from '@/api/client'
 
+interface Account {
+  id: number
+  qqId?: number
+  name?: string
+  container: string
+  wsPort: number
+  online: boolean
+  qrcode?: boolean
+}
+
+const items = ref<Account[]>([])
 const loading = ref(false)
-const online = ref(false)
-const selfId = ref(0)
-const container = ref('unknown')
-const connectedAt = ref('')
-const starting = ref(false)
-const loggingOut = ref(false)
+const creating = ref(false)
 
 const qrVisible = ref(false)
 const qrSrc = ref('')
 const qrHint = ref('')
+const current = ref<Account | null>(null)
 let timer: number | undefined
-let attempts = 0
 
 async function load() {
   loading.value = true
   try {
-    const s = await api<{ online: boolean, selfId: number, container: string, connectedAt?: string }>('/account')
-    online.value = s.online
-    selfId.value = s.selfId
-    container.value = s.container
-    connectedAt.value = s.connectedAt ?? ''
+    const r = await api<{ items: Account[] }>('/account/list')
+    items.value = r.items ?? []
+    if (current.value) {
+      const fresh = items.value.find(x => x.id === current.value!.id)
+      if (fresh?.online) {
+        stopPoll()
+        qrVisible.value = false
+        ElMessage.success(`已上线：${fresh.qqId ?? ''}`)
+      }
+    }
   } catch (e: any) {
-    ElMessage.error(e?.message ?? '读取账号状态失败')
+    ElMessage.error(e?.message ?? '加载失败')
   } finally {
     loading.value = false
   }
 }
 
-async function startLogin() {
-  if (online.value) {
-    await ElMessageBox.confirm('重新登录会先让当前账号下线，确定继续？', '提示', { type: 'warning' })
-  }
-  starting.value = true
-  qrSrc.value = ''
-  qrHint.value = '正在重启 NapCat…'
-  qrVisible.value = true
-  attempts = 0
+async function createAccount() {
+  creating.value = true
   try {
-    await api('/account/login', { method: 'POST' })
-    poll()
-  } catch (e: any) {
-    ElMessage.error(e?.message ?? '启动登录失败')
+    const r = await api<{ ok: boolean, id: number, message?: string }>('/account/create', {
+      method: 'POST',
+      body: { name: `账号 ${items.value.length + 1}` }
+    })
+    if (!r.ok) {
+      ElMessage.error(r.message ?? '创建失败')
+      return
+    }
+    await load()
+    const a = items.value.find(x => x.id === r.id)
+    if (a) openQr(a)
   } finally {
-    starting.value = false
+    creating.value = false
   }
+}
+
+function openQr(a: Account) {
+  current.value = a
+  qrSrc.value = ''
+  qrHint.value = '等待 NapCat 生成二维码…'
+  qrVisible.value = true
+  poll()
 }
 
 function poll() {
-  stopPolling()
+  stopPoll()
   timer = window.setInterval(async () => {
-    attempts++
+    if (!current.value) return
     try {
-      const s = await api<{ online: boolean, selfId: number, qrcodeAvailable: boolean }>('/account')
-      if (s.online) {
-        qrHint.value = `登录成功，QQ ${s.selfId}`
-        stopPolling()
+      const a = await api<Account>(`/account/${current.value.id}`)
+      if (a.online) {
+        stopPoll()
         qrVisible.value = false
+        ElMessage.success(`已上线：${a.qqId ?? ''}`)
         await load()
-        ElMessage.success(`机器人已上线：${s.selfId}`)
         return
       }
-      if (s.qrcodeAvailable) {
-        qrSrc.value = `/api/account/qrcode?ts=${Date.now()}`
-        qrHint.value = attempts < 15 ? '请用手机 QQ 扫码' : '二维码可能已过期，可关闭重试'
-      } else {
-        qrHint.value = '等待 NapCat 生成二维码…'
+      if (a.qrcode) {
+        qrSrc.value = `/api/account/${a.id}/qrcode?ts=${Date.now()}`
+        qrHint.value = '用手机 QQ 扫码登录'
       }
-    } catch { /* 忽略单次失败 */ }
+    } catch { /* 忽略 */ }
   }, 2000)
 }
 
-function stopPolling() {
+function stopPoll() {
   if (timer) window.clearInterval(timer)
   timer = undefined
 }
 
-async function logout() {
-  await ElMessageBox.confirm('下线后机器人将停止回复，看门狗也会暂停。确定？', '确认下线', { type: 'warning' })
-  loggingOut.value = true
-  try {
-    await api('/account/logout', { method: 'POST' })
-    ElMessage.success('已下线')
-    await load()
-  } catch (e: any) {
-    ElMessage.error(e?.message ?? '下线失败')
-  } finally {
-    loggingOut.value = false
-  }
+async function logout(a: Account) {
+  await ElMessageBox.confirm(`下线「${a.name || a.id}」？该号将停止回复`, '确认', { type: 'warning' })
+  await api(`/account/${a.id}/logout`, { method: 'POST' })
+  ElMessage.success('已下线')
+  await load()
 }
 
 onMounted(load)
-onBeforeUnmount(stopPolling)
+onBeforeUnmount(stopPoll)
 </script>
 
 <style scoped>
-.account-card { display: flex; align-items: center; gap: 18px; padding: 22px; }
-.avatar {
-  width: 62px; height: 62px; border-radius: 18px; display: grid; place-items: center;
-  font-size: 26px; background: var(--c-bg-soft, #f3f5fa);
-}
+.toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+.hint { font-size: 12px; color: var(--c-text-2); }
+.list { display: flex; flex-direction: column; gap: 12px; }
+.account-item { display: flex; align-items: center; gap: 16px; padding: 18px; }
+.avatar { width: 52px; height: 52px; border-radius: 16px; display: grid; place-items: center; font-size: 22px; background: var(--c-bg-soft, #f3f5fa); }
 .info { flex: 1; display: flex; flex-direction: column; gap: 6px; }
-.row { display: flex; align-items: center; gap: 10px; }
-.name { font-size: 17px; font-weight: 600; }
-.meta { display: flex; gap: 16px; font-size: 12px; color: var(--c-text-2); flex-wrap: wrap; }
-.actions { display: flex; gap: 10px; }
+.row { display: flex; align-items: center; gap: 8px; }
+.name { font-weight: 600; }
+.meta { display: flex; gap: 14px; font-size: 12px; color: var(--c-text-2); }
 .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.qr-img { width: 260px; height: 260px; border-radius: 12px; background: #fff; padding: 8px; }
-.qr-empty {
-  width: 260px; height: 260px; display: grid; place-items: center; text-align: center;
-  border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2);
-}
+.qr-img { width: 240px; height: 240px; border-radius: 12px; background: #fff; padding: 8px; }
+.qr-empty { width: 240px; height: 240px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2); }
 .qr-hint { margin: 0; font-size: 13px; color: var(--c-text-2); }
-@media (max-width: 720px) {
-  .account-card { flex-wrap: wrap; }
-  .actions { width: 100%; }
-}
 </style>
