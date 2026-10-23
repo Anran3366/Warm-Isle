@@ -104,13 +104,22 @@ E:\qqbot\scripts\restore-db.bat "E:\backup\qqbot\qqbot-20261022-213703.db"
 > 备份只写本地磁盘，不做异地。要防灾可再同步到网盘/另一块盘。
 ## 8. 管理后台登录
 
-- 密码配置在 `E:\qqbot\.env` 的 `ADMIN_PASSWORD`，改完重启服务生效
+- 初始密码来自部署配置 `.env` 的 `ADMIN_PASSWORD`（云端：`/opt/qqbot-src/deploy/linux/.env`；Windows：`E:\qqbot\.env`）
 - 登录：`POST /api/auth/login  {"password":"..."}` → 返回 `{"ok":true}` 并种 HttpOnly cookie（7 天）
 - 除 `login`、`/api/ping` 外，所有 `/api/**` 都需要登录，未登录返回 401
-- 忘记密码：直接改 `.env` 里的 `ADMIN_PASSWORD` 再 `nssm restart qqbot`
+- **改密码**：后台「设置 → 登录密码」，需输入当前密码；新密码以加盐 SHA-256 存到 `shared.db` 的 `settings.admin.passwordHash`，改完所有旧会话失效（当前浏览器自动换新 cookie），**重启不丢**
+- **忘记密码（两条路）**
+  1. 删掉自定义密码，回落到 `.env` 的 `ADMIN_PASSWORD`：
+     ```bash
+     sqlite3 /opt/qqbot-src/deploy/linux/data/qqbot/shared.db \
+       "delete from settings where key='admin.passwordHash';"
+     sudo docker restart qqbot
+     ```
+  2. 直接改 `.env` 的 `ADMIN_PASSWORD` 并重启（仅在没设过自定义密码时生效）
 - 用 curl 自测：
-  ```bat
-  curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login -H "Content-Type: application/json" --data-binary "@login.json"
+  ```bash
+  curl -c cookies.txt -X POST http://127.0.0.1:8080/api/auth/login \
+    -H "Content-Type: application/json" --data-binary "@login.json"
   curl -b cookies.txt http://127.0.0.1:8080/api/status
   ```
 ## 9. 关于 .env 的编码
@@ -177,3 +186,21 @@ tar czf /tmp/qqbot-backup-$(date +%F).tar.gz global.db shared.db bots/
 ```
 
 建议每天备份 `global.db + shared.db + bots/` 三者，缺一不可。
+
+## 10. 聊天记录与主动消息
+
+**聊天记录页**（后台 → 聊天记录）
+- 用户筛选：全部用户 / 指定 QQ（`GET /api/messages?qqId=0` 表示全部）
+- 时间筛选：今天 / 近 3 天 / 近 7 天 / 近 30 天 或自定义起止（后端 `from`/`to` 生效）
+- 关键词：在已加载的结果里本地过滤并高亮
+- 每条用户消息上方会标注 `QQ xxx`，头像显示号码后 4 位
+
+**主动消息**
+- 调度每 60 秒一次，**逐个机器人账号**在各自上下文里判断与发送，计数/停手状态按号隔离
+- 触发类型：跟进到期 > 早安(08:30–09:30) > 晚安(22:30–23:25) > 沉默(≥6h，09:00–23:00)
+- 硬限制：23:30–08:00 静默、每天 ≤3 条、两条间隔 ≥2 小时；发 1 条不回 6h 追问，累计 12h 停手
+- 手动测试（绕过时间窗，仍要求对应的 NapCat 连接在线）：
+  ```bash
+  curl -b cookies.txt -X POST http://127.0.0.1:8080/api/push/test \
+    -H "Content-Type: application/json" -d '{"type":"silence"}'
+  ```

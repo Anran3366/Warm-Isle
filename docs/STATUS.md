@@ -42,6 +42,7 @@ data/
 - `GET /api/auth/qr/{token}` 查询状态
 - `POST /api/auth/qr/{token}/approve` 手机提交授权码
 - `POST /api/auth/qr/{token}/claim` PC 领取会话
+- `POST /api/auth/password` 修改后台授权码（加盐哈希存 shared.db，改后旧会话失效）
 
 ### 机器人账号
 - `GET /api/account/list` 列表（含在线状态、QQ 号）
@@ -56,6 +57,7 @@ data/
 - `/api/personas` `/api/facts` `/api/summaries` `/api/push/*` `/api/emoji/*` `/api/voice/*`
 - `/api/knowledge/*`（上传支持 `parseType=persona|style|raw`）
 - `/api/topic-block` `/api/settings` `/api/usage` `/api/logs` `/api/system`
+- `/api/messages` 聊天记录：`qqId=0` 看全部用户、`from/to` 按时间过滤；`/api/messages/users` 返回出现过的 QQ
 
 > 所有业务接口通过请求头 `X-Bot-Id` 指定机器人账号，缺省为 1。
 
@@ -65,7 +67,7 @@ data/
 |---|---|---|
 | 知识库解析 | 每天 00:05–06:05 | 只在窗口内跑；可用内存 <500MB 自动暂停 |
 | 记忆抽取 | 每天 12:00 | 事实卡 + 摘要 |
-| 主动消息 | 每 1 分钟检查 | 按配置的时段与频率 |
+| 主动消息 | 每 1 分钟检查 | 按配置的时段与频率；**逐个机器人账号**在自己的上下文里判断与发送 |
 | 看门狗 | 每 5 分钟 | 掉线重启 + 二维码邮件；手动下线时暂停 |
 | 自动部署 | 每 5 分钟 | 仅代码变动才重建 |
 | 日志归档 | 每天 | 保留 30 天 |
@@ -76,4 +78,6 @@ data/
 - 前端用 hash 路由（`/#/...`），扫码地址必须带 `#`；
 - PWA Service Worker 会缓存旧页面，部署后需硬刷新；
 - 自动部署重建期间页面会 502 约 1.5 分钟；
-- 语音条有 4 小时冷却与每日上限（冷却暂不可配）。
+'- 语音条有 4 小时冷却与每日上限（每日上限可配，冷却暂不可配）；
+- 后台无 `X-Bot-Id` 头的请求（如手动测试接口）会落到默认 QQ 号库，可能和账号库不一致；
+- 聊天记录页的时间筛选在后端生效，关键词筛选在前端本地过滤。'

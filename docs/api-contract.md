@@ -24,6 +24,12 @@
 ### POST /api/auth/logout
 响应：`{ "ok": true }`
 
+### POST /api/auth/password
+修改后台授权码（需要已登录）。密码以加盐 SHA-256 存入 `shared.db` 的 `settings.admin.passwordHash`，改完所有旧会话失效，并给当前浏览器换发新 cookie。
+请求：`{ "currentPassword": "旧密码", "newPassword": "新密码（≥6 位）" }`
+响应：`{ "ok": true }`
+错误：401 `{ "code": "AUTH_FAILED", "message": "当前密码不正确" }`；400 `{ "code": "INVALID_PASSWORD", "message": "新密码至少 6 位" }`
+
 ---
 
 ## 2. 状态与用量
@@ -112,9 +118,18 @@
 [{ "date": "2026-10-21", "text": "今天聊了…" }]
 ```
 
-### GET /api/messages?q=&from=&to=&page=1&size=50
+### GET /api/messages?qqId=&q=&from=&to=&page=1&size=50
+- `qqId`：省略 = 当前账号默认用户；传 `0` = **全部用户混合**；传具体 QQ 号 = 只看该用户
+- `from` / `to`：`YYYY-MM-DD` 或 `YYYY-MM-DD HH:mm:ss`（含边界）
+- `q`：内容模糊匹配
 ```json
-{ "items": [{ "id": "m1", "role": "user", "content": "…", "kind": "text", "createdAt": "…" }], "total": 1200 }
+{ "items": [{ "id": "m1", "qqId": "444119999", "role": "user", "content": "…", "kind": "text", "createdAt": "…" }], "total": 1200 }
+```
+
+### GET /api/messages/users
+返回当前机器人账号下出现过的用户，用于聊天记录页的「全部用户 / 指定 QQ」筛选。
+```json
+[ { "qqId": 444119999 } ]
 ```
 
 ### POST /api/memory/extract
