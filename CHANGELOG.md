@@ -555,3 +555,10 @@
 - 变更：新增 scripts/deploy-now.ps1，push 后立即触发云端部署并等待结果，直接输出「已上线 + 提交号 + 容器状态」，不再等 5 分钟定时器
 - 影响：脚本 / 部署
 - 提交：f0183ae
+
+## 2026-10-24 03:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：临时增加 /api/account/{id}/debug/action 调试端点，用于确认 NapCat 是否支持好友申请相关 action（排查后台收不到好友申请）
+- 影响：后端（AccountController/AccountService）
+- 提交：待填

@@ -228,6 +228,11 @@ public class AccountService {
     }
 
     /** 刷新登录二维码：重启该账号的 NapCat 容器，等待新二维码落盘 */
+    /** 当前账号的 WS 客户端（可能为 null） */
+    public com.qqbot.bot.OneBotClient client(long id) {
+        return registry.get(id);
+    }
+
     public Map<String, Object> refreshQrcode(long id) throws Exception {
         Map<String, Object> row = get(id);
         if (row == null) {

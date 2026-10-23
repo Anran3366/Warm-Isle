@@ -51,6 +51,22 @@ public class AccountController {
         return account.refreshQrcode(id);
     }
 
+    /** 临时调试：直接调 NapCat 的 OneBot action */
+    @GetMapping("/{id}/debug/action")
+    public Map<String, Object> debugAction(@PathVariable long id, @RequestParam String action) {
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            com.qqbot.bot.OneBotClient client = account.client(id);
+            if (client == null) {
+                return Map.of("ok", false, "message", "未连接");
+            }
+            try {
+                var node = client.callAction(action, null, 8000);
+                return Map.of("ok", true, "data", node.toString());
+            } catch (Exception e) {
+                return Map.of("ok", false, "message", e.getMessage());
+            }
+        });
+    }
     @DeleteMapping("/{id}")
     public Map<String, Object> delete(@PathVariable long id) throws Exception {
         return account.delete(id);
