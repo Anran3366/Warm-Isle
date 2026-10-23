@@ -2,6 +2,7 @@ package com.qqbot.emoji;
 
 import com.qqbot.bot.OneBotClient;
 import com.qqbot.memory.Emoji;
+import com.qqbot.memory.EmojiStore;
 import com.qqbot.memory.MessageStore;
 import com.qqbot.memory.SettingStore;
 import org.slf4j.Logger;
@@ -9,23 +10,29 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
- * 聊天里偶尔补一张表情：每 N 条回复最多一张，且只发标签匹配的。
+ * 聊天里偶尔补一张表情：优先让模型从候选里挑（看描述），失败回退标签匹配。
+ * 频控：每 N 条回复最多一张、同一张每天不超过 2 次、不连续发同一种情绪。
  */
 @Service
 public class ChatEmojiReplier {
 
     private static final Logger log = LoggerFactory.getLogger(ChatEmojiReplier.class);
     private static final int MIN_REPLIES_BETWEEN = 8;
+    private static final int PER_EMOJI_DAILY_LIMIT = 2;
 
     private final EmojiPicker picker;
+    private final EmojiSelector selector;
     private final EmojiService emojiService;
+    private final EmojiStore store;
     private final SettingStore settings;
     private final MessageStore messages;
 
-    public ChatEmojiReplier(EmojiPicker picker, EmojiService emojiService,
-                            SettingStore settings, MessageStore messages) {
+    public ChatEmojiReplier(EmojiPicker picker, EmojiSelector selector, EmojiService emojiService,
+                            EmojiStore store, SettingStore settings, MessageStore messages) {
         this.picker = picker;
+        this.selector = selector;
         this.emojiService = emojiService;
+        this.store = store;
         this.settings = settings;
         this.messages = messages;
     }
@@ -44,19 +51,64 @@ public class ChatEmojiReplier {
                 settings.set("emoji.sinceLast", String.valueOf(since));
                 return;
             }
-            Emoji emoji = picker.pick(userText);
+            Emoji emoji = choose(userId, userText);
             if (emoji == null) {
                 settings.set("emoji.sinceLast", String.valueOf(since));
                 return;
             }
             byte[] bytes = emojiService.read(emoji);
             client.sendPrivateImage(userId, bytes);
+            store.markSent(emoji.id(), userId, emoji.primaryEmotion());
             messages.add(userId, "assistant", "（表情包：" + safe(emoji.emoTags()) + "）", "emoji");
             settings.set("emoji.sinceLast", "0");
-            log.info("发出表情 id={} 给 {}", emoji.id(), userId);
+            log.info("发出表情 id={} 情绪={} 给 {}", emoji.id(), emoji.primaryEmotion(), userId);
         } catch (Exception e) {
             log.warn("发表情失败: {}", e.getMessage());
         }
+    }
+
+    /** 供「回复里带 [[表情:…]]」的路径使用 */
+    public boolean sendChosen(long userId, String intent, OneBotClient client) {
+        try {
+            if (client == null || !client.isConnected()) {
+                return false;
+            }
+            Emoji emoji = choose(userId, intent);
+            if (emoji == null) {
+                return false;
+            }
+            client.sendPrivateImage(userId, emojiService.read(emoji));
+            store.markSent(emoji.id(), userId, emoji.primaryEmotion());
+            messages.add(userId, "assistant", "（表情包：" + safe(emoji.emoTags()) + "）", "emoji");
+            return true;
+        } catch (Exception e) {
+            log.warn("发表情失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
+    private Emoji choose(long userId, String userText) {
+        Emoji chosen = null;
+        EmojiSelector.Choice choice = selector.choose(userId, userText);
+        if (choice != null) {
+            chosen = choice.emoji();
+            log.info("模型挑表情 id={} 理由={}", chosen.id(), choice.reason());
+        }
+        if (chosen == null) {
+            chosen = picker.pick(userText);
+        }
+        if (chosen == null) {
+            return null;
+        }
+        if (store.sentToday(chosen.id()) >= PER_EMOJI_DAILY_LIMIT) {
+            return null;
+        }
+        String lastEmotion = store.lastEmotionTo(userId);
+        if (lastEmotion != null && !lastEmotion.isBlank()
+                && lastEmotion.equals(chosen.primaryEmotion())) {
+            return null;
+        }
+        return chosen;
     }
 
     private String safe(String s) {

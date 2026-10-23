@@ -168,6 +168,15 @@ public class MessageDispatcher {
                 moods.observe(userId, userText);
                 emotional.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
+                String emojiIntent = null;
+                if (reply != null) {
+                    java.util.regex.Matcher m = java.util.regex.Pattern
+                            .compile("\\[\\[表情[:：]([^\\]]{0,30})\\]\\]").matcher(reply);
+                    if (m.find()) {
+                        emojiIntent = m.group(1).trim();
+                        reply = m.replaceAll("").trim();
+                    }
+                }
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = registry.get(botId);
                     if (client != null) {
@@ -182,7 +191,13 @@ public class MessageDispatcher {
                                     composer.sleep(composer.betweenDelay());
                                 }
                             }
-                            emojiReplier.maybeSend(userId, userText, client);
+                            if (emojiIntent != null && !emojiIntent.isBlank()) {
+                                if (!emojiReplier.sendChosen(userId, emojiIntent, client)) {
+                                    emojiReplier.maybeSend(userId, userText, client);
+                                }
+                            } else {
+                                emojiReplier.maybeSend(userId, userText, client);
+                            }
                         }
                     }
                 }

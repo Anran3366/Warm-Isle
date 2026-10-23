@@ -54,11 +54,12 @@ public class EmojiController {
     @GetMapping
     public Map<String, Object> list(@RequestParam(required = false) String q,
                                     @RequestParam(required = false) Boolean enabled,
+                                    @RequestParam(required = false) String status,
                                     @RequestParam(defaultValue = "1") int page,
                                     @RequestParam(defaultValue = "24") int size) {
         int p = Math.max(1, page);
         int s = Math.min(100, Math.max(1, size));
-        EmojiStore.Page result = store.page(q, enabled, (p - 1) * s, s);
+        EmojiStore.Page result = store.page(q, enabled, status, (p - 1) * s, s);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", result.items().stream().map(this::toJson).toList());
         body.put("total", result.total());
@@ -72,7 +73,7 @@ public class EmojiController {
                                       @RequestParam(required = false) String sceneTags,
                                       @RequestParam(required = false) String description) {
         try {
-            EmojiService.Saved saved = service.save(file, emoTags, sceneTags, description);
+            EmojiService.Saved saved = service.save(file, emoTags, sceneTags, description, null);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
             body.put("id", String.valueOf(saved.id()));
@@ -159,6 +160,9 @@ public class EmojiController {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", String.valueOf(e.id()));
         m.put("description", e.description());
+        m.put("status", e.status() == null ? "approved" : e.status());
+        m.put("sentCount", e.sentCount());
+        m.put("lastSentAt", e.lastSentAt());
         m.put("emoTags", e.emoTags());
         m.put("sceneTags", e.sceneTags());
         m.put("enabled", e.enabled());
@@ -179,6 +183,18 @@ public class EmojiController {
     }
 
     /** 调试：立刻走一次「聊天中发表情」的判断 */
+    @PostMapping("/{id}/approve")
+    public Map<String, Object> approve(@PathVariable long id) {
+        store.setStatus(id, "approved");
+        return Map.of("ok", true, "status", "approved");
+    }
+
+    @PostMapping("/{id}/reject")
+    public Map<String, Object> reject(@PathVariable long id) {
+        store.setStatus(id, "rejected");
+        return Map.of("ok", true, "status", "rejected");
+    }
+
     @PostMapping("/chat-test")
     public Map<String, Object> chatTest(@RequestBody(required = false) Map<String, Object> body) {
         String text = body != null && body.get("text") != null ? String.valueOf(body.get("text")) : "好开心呀";

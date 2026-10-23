@@ -97,6 +97,9 @@ public class Db {
               emo_tags TEXT,
               scene_tags TEXT,
               description TEXT,
+              status TEXT NOT NULL DEFAULT 'approved',
+              sent_count INTEGER NOT NULL DEFAULT 0,
+              last_sent_at TEXT,
               enabled INTEGER NOT NULL DEFAULT 1,
               created_at TEXT
             )
@@ -229,7 +232,11 @@ public class Db {
             "ALTER TABLE proactive_log ADD COLUMN channel TEXT",
             "ALTER TABLE proactive_log ADD COLUMN hook TEXT",
             "ALTER TABLE proactive_log ADD COLUMN bubble_count INTEGER NOT NULL DEFAULT 1",
-            "ALTER TABLE proactive_log ADD COLUMN reply_latency_sec INTEGER"
+            "ALTER TABLE proactive_log ADD COLUMN reply_latency_sec INTEGER",
+            "ALTER TABLE emoji ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'",
+            "ALTER TABLE emoji ADD COLUMN sent_count INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE emoji ADD COLUMN last_sent_at TEXT",
+            "CREATE TABLE IF NOT EXISTS emoji_send_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emoji_id INTEGER NOT NULL, qq_id INTEGER NOT NULL, emotion TEXT, sent_at TEXT NOT NULL, replied_at TEXT)"
     };
 
     private final Path path;

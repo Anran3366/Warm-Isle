@@ -45,7 +45,7 @@ public class EmojiPicker {
 
     /** @return 选中的表情，或 null */
     public Emoji pick(String userText) {
-        List<Emoji> all = store.page(null, true, 0, 200).items();
+        List<Emoji> all = store.usable(200);
         if (all.isEmpty()) {
             return null;
         }

@@ -150,7 +150,9 @@ export function normalizeEmoji(raw: unknown): Emoji {
     sceneTags: splitTags(value.sceneTags),
     description: String(value.description ?? ''),
     enabled: Boolean(value.enabled),
-    source: value.source === 'auto' ? 'auto' : 'upload'
+    source: value.source === 'auto' ? 'auto' : 'upload',
+    status: value.status ?? 'approved',
+    sentCount: Number(value.sentCount ?? 0)
   }
 }
 

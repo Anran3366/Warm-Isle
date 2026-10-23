@@ -33,6 +33,11 @@
             <el-radio-button value="upload">手动 {{ uploadCount }}</el-radio-button>
             <el-radio-button value="auto">自动 {{ autoCount }}</el-radio-button>
           </el-radio-group>
+          <el-radio-group v-model="statusFilter" size="small" @change="loadData">
+            <el-radio-button value="all">全部状态</el-radio-button>
+            <el-radio-button value="pending">待审核</el-radio-button>
+            <el-radio-button value="approved">已通过</el-radio-button>
+          </el-radio-group>
           <el-select
             v-if="tagOptions.length"
             v-model="tagFilter"
@@ -99,6 +104,7 @@
             <div v-else class="emoji-overlay">
               <el-switch v-model="em.enabled" size="small" :aria-label="'切换' + em.emoTags.join('') + '的启用状态'" @change="toggleEnabled(em)" />
             </div>
+            <div v-if="em.status === 'pending'" class="pending-badge">待审</div>
             <div v-if="mockMode" class="source-badge" :class="'source-' + em.source">
               {{ em.source === 'upload' ? '手动' : '自动' }}
             </div>
@@ -113,6 +119,8 @@
             <div v-if="em.description" class="emoji-desc" :title="em.description">{{ em.description }}</div>
           </div>
           <div class="emoji-actions">
+            <el-button v-if="em.status === 'pending'" text size="small" type="success" @click="approve(em)">通过</el-button>
+            <el-button v-if="em.status === 'pending'" text size="small" type="warning" @click="reject(em)">拒绝</el-button>
             <el-button text size="small" type="primary" @click="openEdit(em)">编辑</el-button>
             <el-button text size="small" @click="testSend(em)">试发</el-button>
             <el-button text size="small" type="danger" @click="removeEmoji(em)">删除</el-button>
@@ -210,6 +218,7 @@ import EmptyState from '@/components/EmptyState.vue'
 import emptyEmoji from '@/assets/illustrations/empty-emoji.svg'
 
 const emojis = ref<Emoji[]>([])
+const statusFilter = ref('all')
 const loading = ref(true)
 const error = ref('')
 const showEdit = ref(false)
@@ -256,7 +265,7 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const page = await api<Page<unknown> & { tags?: Record<string, number> }>('/emoji?page=1&size=100')
+    const page = await api<Page<unknown> & { tags?: Record<string, number> }>('/emoji?page=1&size=100&status=' + statusFilter.value)
     emojis.value = normalizeEmojis(page.items)
     if (page.tags && Object.keys(page.tags).length > 0) {
       tagStats.value = page.tags
@@ -356,6 +365,18 @@ async function testSend(em: Emoji) {
   } catch (e: any) {
     ElMessage.error(e?.message ?? '试发失败')
   }
+}
+
+async function approve(em: Emoji) {
+  await api(`/emoji/${em.id}/approve`, { method: 'POST' })
+  em.status = 'approved'
+  ElMessage.success('已通过，可用作聊天表情')
+}
+
+async function reject(em: Emoji) {
+  await api(`/emoji/${em.id}/reject`, { method: 'POST' })
+  em.status = 'rejected'
+  ElMessage.success('已拒绝，不会用于聊天')
 }
 
 async function removeEmoji(em: Emoji) {
@@ -494,6 +515,12 @@ onMounted(() => loadData())
 .emoji-overlay {
   position: absolute; top: 8px; right: 8px;
   background: rgba(255,255,255,0.85); border-radius: 8px; padding: 4px 6px;
+}
+.pending-badge {
+  position: absolute; top: 8px; left: 8px;
+  padding: 2px 8px; border-radius: 6px;
+  font-size: 11px; font-weight: 600;
+  background: rgba(230, 162, 60, 0.9); color: #fff;
 }
 .source-badge {
   position: absolute; bottom: 8px; left: 8px;

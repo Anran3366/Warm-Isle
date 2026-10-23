@@ -429,3 +429,10 @@
 - 变更：主动消息 v2——随机延迟 + 活跃时段对齐、CALM/PING/SULK/BACKOFF/REENTRY/DND 状态机、「去洗澡/吃饭」1 小时短时跟进、两次不回改退避几天后再出现、低成本 ping（表情/拍一拍）、1–3 条气泡、内容去索取感与黑名单过滤、回复追踪（replied_at/latency）、每日上限与追问/退避/早晚概率可配；新增 ProactivePlanner 单元测试
 - 影响：后端（proactive 包、MessageDispatcher、OneBotClient）/ 前端（推送页新增配置项）
 - 提交：8297554
+
+## 2026-10-23 21:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：表情包按优先级全做——模型从候选（带描述）中挑表情；回复可内嵌 [[表情:意图]] 由后端发图；自动入库改为待审核（通过后才会被使用）；同一张每天最多 2 次、同情绪不连发；记录发送次数/最近发送/是否被回应；后台支持状态筛选与通过/拒绝
+- 影响：后端（emoji 包 / EmojiStore / EmojiController / PromptBuilder / MessageDispatcher / Db）/ 前端（EmojiView）
+- 提交：待填

@@ -47,6 +47,9 @@ export interface Emoji {
   enabled: boolean
   /** upload: 后台上传；auto: 聊天中收到并自动入库 */
   source: 'upload' | 'auto'
+  status?: 'approved' | 'pending' | 'rejected'
+  sentCount?: number
+  lastSentAt?: string
 }
 
 export interface VoiceProfileView {
