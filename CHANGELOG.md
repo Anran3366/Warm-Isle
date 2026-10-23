@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：① 图片消息改为 kind=image 且内容加「【图片】」前缀，历史回看可见；② 新增 NapCat 掉线看门狗（重启 + 二维码邮件告警，5 分钟一次、最多 5 次）
+- 影响：后端 / 运维脚本
+- 提交：见本次提交
+
 ## 2026-10-23 14:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

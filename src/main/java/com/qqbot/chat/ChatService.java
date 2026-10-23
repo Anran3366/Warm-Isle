@@ -44,13 +44,20 @@ public class ChatService {
      * 生成一条回复；失败返回 null（调用方决定是否发兜底话术）。
      */
     public String reply(long userId, String userText) {
-        return reply(userId, userText, null);
+        return reply(userId, userText, null, "text");
     }
 
     /**
      * @param suffix 追加在回复末尾的一句话（例如被冷落后的抱怨），没有则传 null
      */
     public String reply(long userId, String userText, String suffix) {
+        return reply(userId, userText, suffix, "text");
+    }
+
+    /**
+     * @param userKind 用户消息类型：text / image
+     */
+    public String reply(long userId, String userText, String suffix, String userKind) {
         int limit = Math.max(1, props.getLlm().getHistoryRounds() * 2);
         List<ChatMessage> history;
         try {
@@ -68,7 +75,7 @@ public class ChatService {
             log.warn("今日预算用尽，跳过模型调用");
             String fallback = "今天聊得有点多啦，先歇会儿，明天再找你～";
             try {
-                messages.add(userId, "user", userText, "text");
+                messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
                 messages.add(userId, "assistant", fallback, "budget");
             } catch (Exception ignored) {
                 // 记录失败不影响兜底回复
@@ -91,7 +98,7 @@ public class ChatService {
         }
 
         try {
-            messages.add(userId, "user", userText, "text");
+            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", replyText, "text");
             usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
                     llm.cost(result.promptTokens(), result.completionTokens()));
@@ -103,8 +110,12 @@ public class ChatService {
 
     /** 记录一轮对话（话题拦截等不走模型时用） */
     public void recordExchange(long userId, String userText, String reply, String kind) {
+        recordExchange(userId, userText, reply, kind, "text");
+    }
+
+    public void recordExchange(long userId, String userText, String reply, String kind, String userKind) {
         try {
-            messages.add(userId, "user", userText, "text");
+            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", reply, kind);
         } catch (Exception e) {
             log.warn("记录对话失败: {}", e.getMessage());
@@ -113,8 +124,12 @@ public class ChatService {
 
     /** 只记录用户消息（静默拦截时用） */
     public void recordUserOnly(long userId, String userText) {
+        recordUserOnly(userId, userText, "text");
+    }
+
+    public void recordUserOnly(long userId, String userText, String userKind) {
         try {
-            messages.add(userId, "user", userText, "text");
+            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
         } catch (Exception e) {
             log.warn("记录消息失败: {}", e.getMessage());
         }

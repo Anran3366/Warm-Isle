@@ -102,8 +102,9 @@ public class MessageDispatcher {
         worker.submit(() -> {
             try {
                 String userText = incoming.text();
+                boolean hasImage = !incoming.images().isEmpty();
 
-                if (!incoming.images().isEmpty()) {
+                if (hasImage) {
                     ImageService.Result img = imageService.describe(userId, incoming.images(), incoming.text().isBlank());
                     if (img.blocked()) {
                         OneBotClient c = clientProvider.getIfAvailable();
@@ -120,6 +121,12 @@ public class MessageDispatcher {
                         userText = (userText + " " + img.description()).trim();
                     }
                 }
+                if (hasImage) {
+                    // 让历史记录里能看出「这里发过图」
+                    userText = "【图片】" + userText;
+                }
+                String userKind = hasImage ? "image" : "text";
+
                 if (userText.isBlank()) {
                     return;
                 }
@@ -130,10 +137,10 @@ public class MessageDispatcher {
                     String blockReply = topicBlock.reply(blocked);
                     OneBotClient blockClient = clientProvider.getIfAvailable();
                     if (blockReply == null) {
-                        chatService.recordUserOnly(userId, userText);
+                        chatService.recordUserOnly(userId, userText, userKind);
                         return;
                     }
-                    chatService.recordExchange(userId, userText, blockReply, "topic-block");
+                    chatService.recordExchange(userId, userText, blockReply, "topic-block", userKind);
                     if (blockClient != null) {
                         blockClient.sendPrivate(userId, blockReply);
                     }
@@ -142,7 +149,7 @@ public class MessageDispatcher {
 
                 String suffix = proactive.onUserMessage(userId);
                 proactive.maybeCreateFollowup(userId, userText);
-                String reply = chatService.reply(userId, userText, suffix);
+                String reply = chatService.reply(userId, userText, suffix, userKind);
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();
                     if (client != null) {
