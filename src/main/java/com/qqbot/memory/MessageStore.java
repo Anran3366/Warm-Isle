@@ -22,22 +22,47 @@ public class MessageStore {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private final Db db;
+    private final MessageEventBus events;
 
-    public MessageStore(Db db) {
+    public MessageStore(Db db, MessageEventBus events) {
         this.db = db;
+        this.events = events;
     }
 
     public void add(long qqId, String role, String content, String kind) {
         String sql = "INSERT INTO messages(qq_id, role, content, kind, created_at) VALUES(?,?,?,?,?)";
-        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+        String createdAt = LocalDateTime.now().format(TS);
+        long id = 0;
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(sql, java.sql.Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, qqId);
             ps.setString(2, role);
             ps.setString(3, content);
             ps.setString(4, kind == null ? "text" : kind);
-            ps.setString(5, LocalDateTime.now().format(TS));
+            ps.setString(5, createdAt);
             ps.executeUpdate();
+            try (ResultSet keys = ps.getGeneratedKeys()) {
+                if (keys.next()) {
+                    id = keys.getLong(1);
+                }
+            }
         } catch (Exception e) {
             throw new IllegalStateException("写入消息失败: " + e.getMessage(), e);
+        }
+        try {
+            Long botId = com.qqbot.bot.BotContext.get();
+            if (id > 0) {
+                java.util.Map<String, Object> payload = new java.util.LinkedHashMap<>();
+                payload.put("id", id);
+                payload.put("qqId", qqId);
+                payload.put("role", role);
+                payload.put("content", content);
+                payload.put("kind", kind == null ? "text" : kind);
+                payload.put("createdAt", createdAt);
+                events.publish(botId == null ? 1L : botId, payload);
+            }
+        } catch (Exception ignored) {
+            // 推送失败不影响落库
         }
     }
 

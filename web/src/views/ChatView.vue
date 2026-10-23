@@ -86,7 +86,7 @@ defineOptions({ name: 'ChatView' })
 import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Search, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
-import { normalizeMessages } from '@/api/adapters'
+import { normalizeMessage, normalizeMessages } from '@/api/adapters'
 import type { ChatMessage, Page } from '@/api/types'
 import EmptyState from '@/components/EmptyState.vue'
 import emptyLogs from '@/assets/illustrations/empty-logs.svg'
@@ -226,7 +226,7 @@ async function loadData(silent = false) {
   try {
     const params = new URLSearchParams({
       page: '1',
-      size: '200',
+      size: '300',
       qqId: String(selectedQq.value)
     })
     if (dateRange.value && dateRange.value.length === 2) {
@@ -248,13 +248,42 @@ async function loadData(silent = false) {
 }
 
 let refreshTimer: number | undefined
+let stream: EventSource | undefined
+
+function appendLive(m: ChatMessage) {
+  if (!m.id) return
+  if (selectedQq.value !== 0 && String(selectedQq.value) !== String(m.qqId)) return
+  if (messages.value.some(x => x.id === m.id)) return
+  messages.value = [...messages.value, m].sort((a, b) => Number(a.id) - Number(b.id))
+}
+
+function startStream() {
+  stopStream()
+  const botId = localStorage.getItem('activeBotId') || '1'
+  try {
+    stream = new EventSource(`/api/messages/stream?botId=${botId}`)
+    stream.addEventListener('message', (ev: MessageEvent) => {
+      try {
+        appendLive(normalizeMessage(JSON.parse(ev.data)))
+      } catch { /* 忽略坏消息 */ }
+    })
+  } catch {
+    // 浏览器不支持或不支持 SSE 时退回轮询
+  }
+}
+
+function stopStream() {
+  if (stream) stream.close()
+  stream = undefined
+}
 
 function startRealtime() {
   if (refreshTimer) window.clearInterval(refreshTimer)
+  // SSE 为主，轮询兜底（断线、切后台回来时补齐）
   refreshTimer = window.setInterval(() => {
     if (document.visibilityState !== 'visible') return
     loadData(true)
-  }, 4000)
+  }, 15000)
 }
 
 function stopRealtime() {

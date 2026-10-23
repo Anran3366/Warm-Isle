@@ -534,3 +534,10 @@
 - 变更：设置页「聊天表情自动入库」开关接上真实配置（emoji.autoCollect），去掉「后端暂未支持」的只读提示
 - 影响：后端（SettingsService）/ 前端（SettingsView）
 - 提交：f0dfba7
+
+## 2026-10-24 02:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：聊天记录改为 SSE 实时推送（消息落库即推送到后台），轮询降为 15 秒兜底；单页最多条数由 100 提到 500，前端一次取 300 条
+- 影响：后端（MessageEventBus/MessageStore/MemoryAdminController）/ 前端（ChatView）
+- 提交：待填

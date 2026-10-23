@@ -34,16 +34,19 @@ public class MemoryAdminController {
     private final MemoryExtractor extractor;
     private final UserResolver users;
     private final com.qqbot.memory.Db db;
+    private final com.qqbot.memory.MessageEventBus messageEvents;
 
     public MemoryAdminController(FactStore facts, SummaryStore summaries, MessageStore messages,
                                  MemoryExtractor extractor, UserResolver users,
-                                 com.qqbot.memory.Db db) {
+                                 com.qqbot.memory.Db db,
+                                 com.qqbot.memory.MessageEventBus messageEvents) {
         this.facts = facts;
         this.summaries = summaries;
         this.messages = messages;
         this.extractor = extractor;
         this.users = users;
         this.db = db;
+        this.messageEvents = messageEvents;
     }
 
     @GetMapping("/facts")
@@ -55,7 +58,7 @@ public class MemoryAdminController {
                                          @RequestParam(defaultValue = "1") int page,
                                          @RequestParam(defaultValue = "20") int size) {
         int p = Math.max(1, page);
-        int s = Math.min(100, Math.max(1, size));
+        int s = Math.min(500, Math.max(1, size));
         Map<Long, String> nicknames = nicknames();
         List<Map<String, Object>> items = new ArrayList<>();
         long total = 0;
@@ -170,6 +173,13 @@ public class MemoryAdminController {
         return out;
     }
 
+    /** 新消息实时推送（SSE） */
+    @GetMapping("/messages/stream")
+    public org.springframework.web.servlet.mvc.method.annotation.SseEmitter messageStream(
+            @RequestParam(defaultValue = "1") long botId) {
+        return messageEvents.subscribe(botId);
+    }
+
     @GetMapping("/messages")
     public Map<String, Object> listMessages(@RequestParam(required = false) Long qqId,
                                             @RequestParam(required = false) String q,
@@ -180,7 +190,7 @@ public class MemoryAdminController {
         // qqId=0 表示查看「全部用户」混合记录
         long uid = (qqId != null && qqId == 0L) ? 0L : users.resolve(qqId);
         int p = Math.max(1, page);
-        int s = Math.min(100, Math.max(1, size));
+        int s = Math.min(500, Math.max(1, size));
         List<MessageItem> list = messages.searchPage(uid, q, from, to, (p - 1) * s, s);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("items", list);
