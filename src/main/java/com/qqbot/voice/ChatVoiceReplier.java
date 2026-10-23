@@ -81,7 +81,8 @@ public class ChatVoiceReplier {
     }
 
     private boolean withinLimits() {
-        if (dailyCount() >= 3) {
+        int limit = props.getVoice().getDailyLimit();
+        if (limit <= 0 || dailyCount() >= limit) {
             return false;
         }
         String last = settings.get("voice.lastChatAt", null);

@@ -46,6 +46,10 @@
               </div>
             </div>
           </el-form-item>
+          <el-form-item label="每日语音上限">
+            <el-input-number v-model="form.dailyLimit" :min="0" :max="50" :step="1" />
+            <span class="field-hint inline">条/天（0 表示当天不发语音）</span>
+          </el-form-item>
           <el-form-item>
             <el-button type="primary" :loading="saving" @click="save">保存配置</el-button>
             <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
@@ -129,7 +133,7 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
-const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2 })
+const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2, dailyLimit: 3 })
 const chatProbability = ref(20)
 const voices = ref<string[]>([])
 const clone = ref({ enabled: false, hasRef: false, name: '' })
@@ -179,7 +183,8 @@ async function loadData() {
       voice: cfg.voice ?? '茉莉',
       speed: cfg.speed ?? 1.0,
       enabled: cfg.enabled ?? true,
-      chatProbability: cfg.chatProbability ?? 0.2
+      chatProbability: cfg.chatProbability ?? 0.2,
+      dailyLimit: cfg.dailyLimit ?? 3
     }
     chatProbability.value = Math.round((cfg.chatProbability ?? 0.2) * 100)
     voices.value = cfg.voices?.length ? cfg.voices : [form.value.voice]

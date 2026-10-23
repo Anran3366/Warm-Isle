@@ -72,7 +72,7 @@ const emoji: Emoji[] = Array.from({ length: 12 }, (_, i) => ({
   source: i % 3 === 0 ? 'auto' : 'upload'
 }))
 
-const voice: VoiceConfig = { provider: 'mimo', voice: 'female_warm', speed: 1.0, enabled: true }
+const voice: VoiceConfig = { provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2, dailyLimit: 3 }
 
 const push: PushConfig = {
   enabled: true,

@@ -148,8 +148,18 @@
 
 ### GET /api/voice/config
 ```json
-{ "provider": "mimo", "voice": "female_warm", "speed": 1.0, "enabled": true }
+{
+  "provider": "mimo",
+  "voice": "茉莉",
+  "speed": 1.0,
+  "enabled": true,
+  "chatProbability": 0.2,
+  "dailyLimit": 3
+}
 ```
+
+`chatProbability`：聊天中发语音的概率（0–1）。
+`dailyLimit`：每天最多主动发几条语音，0 表示当天不发。
 
 ### PUT /api/voice/config
 请求同上字段（部分更新）

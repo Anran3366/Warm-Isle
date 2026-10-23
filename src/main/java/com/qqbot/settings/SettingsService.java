@@ -52,6 +52,8 @@ public class SettingsService {
             }
             props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
                     props.getVoice().getChatProbability()));
+            props.getVoice().setDailyLimit(parseInt(store.get("voice.dailyLimit", null),
+                    props.getVoice().getDailyLimit()));
             props.getAdmin().setDailyBudget(parseDouble(store.get(PREFIX + "dailyBudget", null),
                     props.getAdmin().getDailyBudget()));
             props.getLlm().setHistoryRounds(parseInt(store.get(PREFIX + "contextRounds", null),

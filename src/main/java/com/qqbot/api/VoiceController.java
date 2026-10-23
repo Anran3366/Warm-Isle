@@ -60,6 +60,7 @@ public class VoiceController {
         body.put("format", "wav");
         body.put("voices", VOICES);
         body.put("chatProbability", props.getVoice().getChatProbability());
+        body.put("dailyLimit", props.getVoice().getDailyLimit());
 
         Map<String, Object> cloneInfo = new LinkedHashMap<>();
         cloneInfo.put("enabled", clone.enabled());
@@ -74,6 +75,11 @@ public class VoiceController {
         voice.update(body);
         if (body.get("cloneEnabled") instanceof Boolean b) {
             clone.setEnabled(b);
+        }
+        if (body.get("dailyLimit") instanceof Number n) {
+            int limit = Math.max(0, Math.min(50, n.intValue()));
+            props.getVoice().setDailyLimit(limit);
+            settingsRef.set("voice.dailyLimit", String.valueOf(limit));
         }
         if (body.get("chatProbability") instanceof Number n) {
             double p = Math.max(0, Math.min(1, n.doubleValue()));

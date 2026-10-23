@@ -56,12 +56,23 @@ public class BotProperties {
         /** 用语音回复的概率（0~1），0 表示从不主动发 */
         private double chatProbability = 0.2;
 
+        /** 每天最多主动发几条语音（0 表示当天不发） */
+        private int dailyLimit = 3;
+
         public double getChatProbability() {
             return chatProbability;
         }
 
         public void setChatProbability(double chatProbability) {
             this.chatProbability = chatProbability;
+        }
+
+        public int getDailyLimit() {
+            return dailyLimit;
+        }
+
+        public void setDailyLimit(int dailyLimit) {
+            this.dailyLimit = dailyLimit;
         }
     }
 

@@ -56,12 +56,13 @@ export interface VoiceConfig {
   provider: string
   voice: string
   speed: number
+  chatProbability: number
+  dailyLimit: number
   enabled: boolean
   configured?: boolean
   model?: string
   format?: string
   voices?: string[]
-  chatProbability?: number
   nightFromHour?: number
   clone?: VoiceCloneInfo
 }
