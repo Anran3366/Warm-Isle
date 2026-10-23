@@ -43,6 +43,11 @@ public class SharedDb {
                 for (String ddl : Db.SCHEMA) {
                     s.execute(ddl);
                 }
+                try {
+                    s.execute("ALTER TABLE knowledge_docs ADD COLUMN parse_type TEXT NOT NULL DEFAULT 'style'");
+                } catch (Exception ignored) {
+                    // 列已存在
+                }
                 copyFromBot(c);
             }
             log.info("公用库就绪: {}", path);

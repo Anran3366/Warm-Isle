@@ -27,6 +27,9 @@
             <el-tag size="small" :type="row.category === 'auto' ? 'info' : 'primary'">{{ row.category }}</el-tag>
           </template>
         </el-table-column>
+        <el-table-column label="类型" width="100">
+          <template #default="{ row }">{{ typeText(row.parseType) }}</template>
+        </el-table-column>
         <el-table-column prop="chunkCount" label="切片" width="80" />
         <el-table-column prop="size" label="大小" width="100">
           <template #default="{ row }">{{ (row.size / 1024).toFixed(0) }} KB</template>
@@ -56,6 +59,14 @@
             <el-option label="自动判断（推荐）" value="auto" />
             <el-option v-for="c in categories" :key="c" :value="c" :label="c" />
           </el-select>
+        </el-form-item>
+        <el-form-item label="解析类型">
+          <el-select v-model="parseType" style="width: 100%">
+            <el-option label="生成人设（从小说抽取角色）" value="persona" />
+            <el-option label="台词风格（拆成说话样本）" value="style" />
+            <el-option label="仅入库（不处理）" value="raw" />
+          </el-select>
+          <div class="tip">解析在每天 00:05–06:05 自动执行，上传后先排队</div>
         </el-form-item>
         <el-form-item label="文件">
           <el-upload :auto-upload="false" :limit="1" :on-change="onPick" :file-list="fileList" accept=".md,.txt,.docx">
@@ -109,6 +120,7 @@ const processing = ref(false)
 
 const uploadVisible = ref(false)
 const uploadCategory = ref('auto')
+const parseType = ref('persona')
 const uploading = ref(false)
 const fileList = ref<UploadFile[]>([])
 const picked = ref<File | null>(null)
@@ -144,6 +156,10 @@ async function reload() {
   } finally { loading.value = false }
 }
 
+function typeText(t?: string) {
+  return ({ persona: '人设', style: '台词', raw: '仅入库' } as Record<string, string>)[t ?? 'style'] ?? '台词'
+}
+
 function statusText(s: string) {
   return ({ pending: '待处理', processing: '处理中', done: '已入库', failed: '失败' } as Record<string, string>)[s] ?? s
 }
@@ -163,6 +179,7 @@ async function doUpload() {
     const form = new FormData()
     form.append('file', picked.value)
     form.append('category', uploadCategory.value)
+    form.append('parseType', parseType.value)
     await api('/knowledge/upload', { method: 'POST', formData: form })
     ElMessage.success('已加入队列，可点「立即处理」或等凌晨自动处理')
     uploadVisible.value = false
@@ -178,7 +195,7 @@ async function processNow() {
   processing.value = true
   try {
     const r = await api<{ processed: number; failed: number }>('/knowledge/process', { method: 'POST' })
-    ElMessage.success(`处理完成：成功 ${r.processed}，失败 ${r.failed}`)
+    ElMessage.success(`处理完成：成功 ${r.processed ?? 0}，失败 ${r.failed ?? 0}`)
     await reload()
   } catch (e: any) {
     ElMessage.error(e?.message ?? '处理失败')

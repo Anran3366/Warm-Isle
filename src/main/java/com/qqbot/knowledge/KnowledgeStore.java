@@ -32,8 +32,8 @@ public class KnowledgeStore {
 
     // ---------- 文档 ----------
 
-    public long insertDoc(String filename, String storedName, long size, String category) throws Exception {
-        String sql = "INSERT INTO knowledge_docs(filename, stored_name, category, status, size, uploaded_at) VALUES(?,?,?,?,?,?)";
+    public long insertDoc(String filename, String storedName, long size, String category, String parseType) throws Exception {
+        String sql = "INSERT INTO knowledge_docs(filename, stored_name, category, status, size, uploaded_at, parse_type) VALUES(?,?,?,?,?,?,?)";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, filename);
             ps.setString(2, storedName);
@@ -41,6 +41,7 @@ public class KnowledgeStore {
             ps.setString(4, "pending");
             ps.setLong(5, size);
             ps.setString(6, now());
+            ps.setString(7, parseType == null || parseType.isBlank() ? "style" : parseType);
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 return rs.next() ? rs.getLong(1) : -1;
@@ -343,6 +344,11 @@ public class KnowledgeStore {
         m.put("uploadedAt", rs.getString("uploaded_at"));
         m.put("processedAt", rs.getString("processed_at"));
         m.put("enabled", rs.getInt("enabled") == 1);
+        try {
+            m.put("parseType", rs.getString("parse_type"));
+        } catch (Exception e) {
+            m.put("parseType", "style");
+        }
         return m;
     }
 }

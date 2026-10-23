@@ -25,11 +25,14 @@ public class KnowledgeService {
 
     private final KnowledgeStore store;
     private final DeepSeekClient llm;
+    private final com.qqbot.memory.PersonaStore personas;
     private final Path uploadDir = Path.of("data", "knowledge", "uploads");
 
-    public KnowledgeService(KnowledgeStore store, DeepSeekClient llm) {
+    public KnowledgeService(KnowledgeStore store, DeepSeekClient llm,
+                            com.qqbot.memory.PersonaStore personas) {
         this.store = store;
         this.llm = llm;
+        this.personas = personas;
         try {
             Files.createDirectories(uploadDir);
         } catch (IOException e) {
@@ -38,7 +41,7 @@ public class KnowledgeService {
     }
 
     /** 上传：落盘 + 入队，真正的清洗由定时任务或手动触发 */
-    public Map<String, Object> upload(MultipartFile file, String category) throws Exception {
+    public Map<String, Object> upload(MultipartFile file, String category, String parseType) throws Exception {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("文件为空");
         }
@@ -54,7 +57,7 @@ public class KnowledgeService {
         String stored = UUID.randomUUID().toString().replace("-", "") + ext;
         Files.createDirectories(uploadDir);
         file.transferTo(uploadDir.resolve(stored).toAbsolutePath());
-        long id = store.insertDoc(name, stored, file.getSize(), category);
+        long id = store.insertDoc(name, stored, file.getSize(), category, parseType);
         log.info("知识库上传: id={} file={} size={} category={}", id, name, file.getSize(), category);
         return Map.of("id", id, "filename", name, "status", "pending");
     }
@@ -70,10 +73,15 @@ public class KnowledgeService {
         try {
             List<Map<String, Object>> docs = store.pendingDocs(50);
             for (Map<String, Object> doc : docs) {
-                if (windowed && !inWindow()) {
+                if (windowed && !inModelWindow()) {
                     skipped++;
                     continue;
                 }
+                if (!memoryOk()) {
+                    skipped++;
+                    continue;
+                }
+                Thread.sleep(1500);
                 long id = ((Number) doc.get("id")).longValue();
                 try {
                     processOne(doc);
@@ -92,6 +100,46 @@ public class KnowledgeService {
             log.error("处理队列失败", e);
         }
         return Map.of("processed", done, "failed", failed, "skipped", skipped);
+    }
+
+    /** 00:05–06:05 之外不跑任何模型相关处理 */
+    @org.springframework.beans.factory.annotation.Value("${KNOWLEDGE_ALLOW_ANYTIME:false}")
+    private boolean allowAnytime;
+
+    public boolean inModelWindow() {
+        if (allowAnytime) {
+            return true;
+        }
+        java.time.LocalTime now = java.time.LocalTime.now();
+        return !now.isBefore(java.time.LocalTime.of(0, 5)) && now.isBefore(java.time.LocalTime.of(6, 5));
+    }
+
+    /** 剩余内存（MB），读不到返回 -1 */
+    private long availableMb() {
+        try {
+            for (String line : java.nio.file.Files.readAllLines(java.nio.file.Path.of("/proc/meminfo"))) {
+                if (line.startsWith("MemAvailable:")) {
+                    String d = line.replaceAll("\\D", "");
+                    return Long.parseLong(d) / 1024;
+                }
+            }
+        } catch (Exception ignored) {
+            // 非 Linux 或读取失败
+        }
+        return -1;
+    }
+
+    /** 清理前确认内存充足，避免把 NapCat 挤掉 */
+    private boolean memoryOk() {
+        long avail = availableMb();
+        if (avail < 0) {
+            return true;
+        }
+        if (avail < 500) {
+            log.warn("可用内存仅 {}MB，暂停解析", avail);
+            return false;
+        }
+        return true;
     }
 
     private void processOne(Map<String, Object> doc) throws Exception {
@@ -113,6 +161,15 @@ public class KnowledgeService {
         if (cleaned.isBlank()) {
             throw new IllegalStateException("清洗后没有有效文本");
         }
+
+        String parseType = String.valueOf(doc.getOrDefault("parseType", "style"));
+        if ("persona".equals(parseType)) {
+            String personaName = generatePersona(cleaned);
+            store.clearChunks(id);
+            store.updateStatus(id, "done", null, 0);
+            log.info("人设生成完成: doc={} persona={}", filename, personaName);
+            return;
+        }
         List<TextCleaner.Piece> pieces = TextCleaner.split(cleaned);
         if (pieces.isEmpty()) {
             throw new IllegalStateException("没有切出任何片段");
@@ -131,6 +188,33 @@ public class KnowledgeService {
         store.setCategory(id, finalCategory);
         store.updateStatus(id, "done", null, count);
         log.info("知识库入库: id={} file={} category={} chunks={}", id, filename, finalCategory, count);
+    }
+
+    /** 从小说文本里抽取一个角色，生成人设并入库，返回人设名 */
+    private String generatePersona(String text) throws Exception {
+        String sample = text.length() > 8000 ? text.substring(0, 8000) : text;
+        List<Map<String, String>> messages = new ArrayList<>();
+        messages.add(Map.of("role", "system", "content",
+                "你是角色分析师。从给定的小说片段里挑选一个最适合做聊天陪聊人设的角色，"
+                        + "输出严格的 JSON：{\"name\":\"角色名\",\"content\":\"第二人称的人设描述\"}。"
+                        + "content 要包含：身份、性格、说话方式（口头禅/语气）、对用户的态度、边界（不聊什么）。"
+                        + "只输出 JSON，不要解释。"));
+        messages.add(Map.of("role", "user", "content", sample));
+        LlmResult r = llm.chat(messages, 0.7, 600);
+        String out = r.content() == null ? "" : r.content().trim();
+        int start = out.indexOf('{');
+        int end = out.lastIndexOf('}');
+        if (start < 0 || end <= start) {
+            throw new IllegalStateException("模型未返回有效人设 JSON");
+        }
+        var node = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.substring(start, end + 1));
+        String name = node.path("name").asText("").trim();
+        String content = node.path("content").asText("").trim();
+        if (name.isEmpty() || content.isEmpty()) {
+            throw new IllegalStateException("人设缺少名称或内容");
+        }
+        personas.create(name, content);
+        return name;
     }
 
     /** category=auto 时用模型判断，失败回退「日常」 */
@@ -164,10 +248,7 @@ public class KnowledgeService {
         return "日常";
     }
 
-    private boolean inWindow() {
-        int h = LocalTime.now().getHour();
-        return h >= 0 && h < 6;
-    }
+
 
     private String truncate(String s) {
         if (s == null) {

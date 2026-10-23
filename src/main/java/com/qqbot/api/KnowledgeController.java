@@ -57,9 +57,10 @@ public class KnowledgeController {
 
     @PostMapping("/upload")
     public ResponseEntity<Map<String, Object>> upload(@RequestParam("file") MultipartFile file,
-                                                      @RequestParam(value = "category", required = false) String category) {
+                                                      @RequestParam(value = "category", required = false) String category,
+                                                      @RequestParam(value = "parseType", required = false) String parseType) {
         try {
-            return ResponseEntity.ok(service.upload(file, category));
+            return ResponseEntity.ok(service.upload(file, category, parseType));
         } catch (Exception e) {
             return ResponseEntity.badRequest().body(Map.of("code", "UPLOAD_FAILED", "message", String.valueOf(e.getMessage())));
         }
@@ -101,6 +102,10 @@ public class KnowledgeController {
     /** 手动触发清洗（不等定时任务） */
     @PostMapping("/process")
     public Map<String, Object> process() {
+        if (!service.inModelWindow()) {
+            return Map.of("code", "OUT_OF_WINDOW",
+                    "message", "解析任务只在每天 00:05–06:05 运行（避免占用模型额度/影响机器人）");
+        }
         return service.processPending(false);
     }
 

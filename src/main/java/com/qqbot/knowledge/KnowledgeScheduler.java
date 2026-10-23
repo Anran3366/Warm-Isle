@@ -20,7 +20,7 @@ public class KnowledgeScheduler {
         this.service = service;
     }
 
-    @Scheduled(cron = "0 0 0 * * *", zone = "Asia/Shanghai")
+    @Scheduled(cron = "0 5 0 * * *", zone = "Asia/Shanghai")
     public void nightly() {
         log.info("知识库定时处理开始");
         var result = service.processPending(true);
