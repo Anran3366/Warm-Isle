@@ -128,6 +128,56 @@ const pushHistory: PushRecord[] = [
   { id: 'x2', type: 'silence', content: '半天没动静，忙什么呢', sentAt: `${day(-2)}T16:40:00+08:00` }
 ]
 
+let expressionConfig = {
+  enabled: false,
+  qzone: {
+    enabled: false,
+    autoPost: false,
+    audienceMode: 'auto',
+    publicUgcRight: 4,
+    maxPerDay: 1,
+    includeImages: false,
+    quiet: { from: '23:30', to: '08:00' }
+  },
+  friends: { autoCategory: true, refreshHours: 6, nativeSync: false }
+}
+
+const expressionHistory = [
+  {
+    id: 1,
+    content: '今天路过一家咖啡店，坐了会儿。',
+    audience: 'public',
+    status: 'published',
+    createdAt: `${day(-1)} 15:20:00`,
+    publishedAt: `${day(-1)} 15:20:00`
+  }
+]
+
+const friendProfiles = [
+  {
+    qqId: 10001,
+    nickname: '阿满',
+    remark: '小满',
+    nativeCategoryName: '我的好友',
+    autoCategory: '特别关心',
+    messageCount: 286,
+    lastMessageAt: `${day(0)} 21:14:10`,
+    mood: 0.42,
+    reason: '消息 286 条，最近今天'
+  },
+  {
+    qqId: 10002,
+    nickname: '小林',
+    remark: '小林',
+    nativeCategoryName: '同事',
+    autoCategory: '常聊',
+    messageCount: 38,
+    lastMessageAt: `${day(-3)} 18:02:00`,
+    mood: -0.1,
+    reason: '消息 38 条，最近三天前'
+  }
+]
+
 let settings: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
@@ -243,6 +293,47 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
   if (p === '/push/test') return w({ ok: true })
+  if (p === '/expression/config') {
+    if (method === 'PUT' && body) {
+      const next = body as any
+      expressionConfig = {
+        ...expressionConfig,
+        ...next,
+        qzone: { ...expressionConfig.qzone, ...(next.qzone ?? {}), quiet: { ...expressionConfig.qzone.quiet, ...(next.qzone?.quiet ?? {}) } },
+        friends: { ...expressionConfig.friends, ...(next.friends ?? {}) }
+      }
+    }
+    return w(expressionConfig)
+  }
+  if (p === '/expression/qzone/draft') {
+    const b = (body ?? {}) as any
+    const targeted = Boolean(b.qqId)
+    return w({
+      content: b.hint ? `今天有点想说说：${b.hint}` : '今天路过一家咖啡店，坐了会儿。',
+      mood: 0.3,
+      moodText: '平静',
+      audience: targeted ? 'targeted' : 'public',
+      ugcRight: targeted ? 16 : 4,
+      targetUins: targeted ? [Number(b.qqId)] : [],
+      reason: targeted ? '内容有明确指向，只给相关用户看' : '普通生活分享'
+    })
+  }
+  if (p === '/expression/qzone/publish') {
+    const b = (body ?? {}) as any
+    const row = {
+      id: expressionHistory.length + 1,
+      content: String(b.content ?? ''),
+      audience: String(b.audience ?? 'public'),
+      status: 'published',
+      createdAt: `${day(0)} 20:10:00`,
+      publishedAt: `${day(0)} 20:10:00`
+    }
+    expressionHistory.unshift(row)
+    return w({ ok: true, status: 'published', tid: 'mock_' + row.id, audience: row.audience })
+  }
+  if (p === '/expression/qzone/history') return w(pageOf(expressionHistory, path))
+  if (p === '/friends') return w({ items: friendProfiles, counts: { '特别关心': 1, '常聊': 1 } })
+  if (p === '/friends/refresh') return w({ ok: true, friends: friendProfiles.length, updated: friendProfiles.length, nativeSync: false })
   if (p === '/settings') {
     if (method === 'PUT' && body) {
       const next = body as Partial<Settings>

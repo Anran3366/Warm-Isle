@@ -110,7 +110,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
   ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled,
-  CircleClose, Files, Cellphone
+  CircleClose, Files, Cellphone, MagicStick
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
@@ -142,6 +142,7 @@ const menuItems = [
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
   { path: '/voice', icon: 'Microphone', label: '语音' },
   { path: '/push', icon: 'ChatDotRound', label: '主动消息' },
+  { path: '/expression', icon: 'MagicStick', label: '人格表达' },
   { path: '/topic-block', icon: 'CircleClose', label: '话题屏蔽' },
   { path: '/settings', icon: 'Setting', label: '设置' },
   { path: '/logs', icon: 'Document', label: '日志' },
@@ -156,6 +157,7 @@ const routeLoaders: Record<string, () => Promise<any>> = {
   '/emoji': () => import('@/views/EmojiView.vue'),
   '/voice': () => import('@/views/VoiceView.vue'),
   '/push': () => import('@/views/PushView.vue'),
+  '/expression': () => import('@/views/ExpressionView.vue'),
   '/topic-block': () => import('@/views/TopicBlockView.vue'),
   '/settings': () => import('@/views/SettingsView.vue'),
   '/logs': () => import('@/views/LogsView.vue'),
@@ -181,6 +183,7 @@ const routeToComponent: Record<string, string> = {
   emoji: 'EmojiView',
   voice: 'VoiceView',
   push: 'PushView',
+  expression: 'ExpressionView',
   'topic-block': 'TopicBlockView',
   settings: 'SettingsView',
   logs: 'LogsView',

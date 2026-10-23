@@ -212,7 +212,40 @@ public class Db {
               tease_next INTEGER NOT NULL DEFAULT 0,
               updated_at TEXT
             )
+            """,
             """
+            CREATE TABLE IF NOT EXISTS friend_profile (
+              qq_id INTEGER PRIMARY KEY,
+              nickname TEXT,
+              remark TEXT,
+              native_category_id INTEGER,
+              native_category_name TEXT,
+              auto_category TEXT,
+              message_count INTEGER NOT NULL DEFAULT 0,
+              user_message_count INTEGER NOT NULL DEFAULT 0,
+              last_message_at TEXT,
+              mood REAL NOT NULL DEFAULT 0,
+              reason TEXT,
+              updated_at TEXT
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_friend_category ON friend_profile(auto_category)",
+            """
+            CREATE TABLE IF NOT EXISTS qzone_post (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER,
+              content TEXT NOT NULL,
+              audience TEXT NOT NULL,
+              ugc_right INTEGER NOT NULL,
+              target_uins TEXT,
+              tid TEXT,
+              status TEXT NOT NULL,
+              reason TEXT,
+              created_at TEXT NOT NULL,
+              published_at TEXT
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_qzone_created ON qzone_post(created_at)"
     };
 
     /** 一次性数据迁移：把早期中文类目对齐到契约里的英文枚举 */

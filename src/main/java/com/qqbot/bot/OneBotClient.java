@@ -16,6 +16,7 @@ import org.springframework.web.socket.handler.TextWebSocketHandler;
 
 import java.net.URI;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.*;
 
@@ -42,6 +43,8 @@ public class OneBotClient {
     private volatile WebSocketSession session;
     private volatile long selfId;
     private volatile long connectedAt;
+    /** echo -> 等待中的 action 响应；只用于需要读取返回值的扩展接口 */
+    private final Map<String, CompletableFuture<JsonNode>> pendingActions = new ConcurrentHashMap<>();
 
     public OneBotClient(long botId, String wsUrl, String accessToken,
                         MessageDispatcher dispatcher, ObjectMapper mapper) {
@@ -148,6 +151,96 @@ public class OneBotClient {
         }
     }
 
+    /**
+     * 调用需要读取返回值的 OneBot action。
+     * 现有 sendPrivate 等方法仍走单向发送，不受影响。
+     */
+    public JsonNode callAction(String action, ObjectNode params, long timeoutMs) {
+        String echo = action + "_" + System.nanoTime();
+        ObjectNode root = mapper.createObjectNode();
+        root.put("action", action);
+        root.set("params", params == null ? mapper.createObjectNode() : params);
+        root.put("echo", echo);
+
+        CompletableFuture<JsonNode> future = new CompletableFuture<>();
+        pendingActions.put(echo, future);
+        try {
+            send(root);
+            JsonNode response = future.get(timeoutMs, TimeUnit.MILLISECONDS);
+            int retcode = response.path("retcode").asInt(0);
+            String status = response.path("status").asText("ok");
+            if (retcode != 0 || "failed".equalsIgnoreCase(status)) {
+                String message = response.path("message").asText(
+                        response.path("wording").asText("NapCat 调用失败"));
+                throw new IllegalStateException(action + " 失败: " + message);
+            }
+            return response;
+        } catch (TimeoutException e) {
+            throw new IllegalStateException(action + " 超时", e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(action + " 被中断", e);
+        } catch (ExecutionException e) {
+            Throwable cause = e.getCause() == null ? e : e.getCause();
+            throw new IllegalStateException(action + " 失败: " + cause.getMessage(), cause);
+        } catch (Exception e) {
+            if (e instanceof IllegalStateException ise) {
+                throw ise;
+            }
+            throw new IllegalStateException(action + " 失败: " + e.getMessage(), e);
+        } finally {
+            pendingActions.remove(echo);
+        }
+    }
+
+    /** 获取带 QQ 原生分组的好友列表 */
+    public JsonNode getFriendsWithCategory() {
+        JsonNode response = callAction("get_friends_with_category", mapper.createObjectNode(), 15_000);
+        return response.path("data");
+    }
+
+    /**
+     * 发表 QQ 空间说说。
+     *
+     * @param ugcRight  1 所有人 / 4 好友 / 16 部分好友 / 64 仅自己 / 128 部分好友不可见
+     * @param targetUins ugcRight=16 或 128 时生效
+     * @return 说说 tid，可用于删除
+     */
+    public String sendQzoneMsg(String content, List<String> images, int ugcRight, List<Long> targetUins) {
+        ObjectNode params = mapper.createObjectNode();
+        params.put("content", content);
+        params.put("ugc_right", ugcRight);
+        if (images != null && !images.isEmpty()) {
+            ArrayNode arr = params.putArray("images");
+            for (String image : images) {
+                if (image != null && !image.isBlank()) {
+                    arr.add(image);
+                }
+            }
+        }
+        if (targetUins != null && !targetUins.isEmpty()) {
+            ArrayNode arr = params.putArray("target_uins");
+            for (Long uin : targetUins) {
+                if (uin != null && uin > 0) {
+                    arr.add(uin);
+                }
+            }
+        }
+        JsonNode response = callAction("send_qzone_msg", params, 20_000);
+        String tid = response.path("data").path("tid").asText("");
+        if (tid.isBlank()) {
+            throw new IllegalStateException("send_qzone_msg 没有返回 tid");
+        }
+        return tid;
+    }
+
+    /** 删除自己发的说说 */
+    public void deleteQzoneMsg(String tid) {
+        ObjectNode params = mapper.createObjectNode();
+        params.put("tid", tid);
+        callAction("delete_qzone_msg", params, 10_000);
+    }
+
     /** 发送私聊语音（NapCat 会自行转码为 silk） */
     public void sendPrivateRecord(long userId, byte[] audio) {
         try {
@@ -199,9 +292,15 @@ public class OneBotClient {
             String payload = message.getPayload();
             try {
                 JsonNode node = mapper.readTree(payload);
+                String echo = node.path("echo").asText("");
+                CompletableFuture<JsonNode> pending = echo.isEmpty() ? null : pendingActions.remove(echo);
+                if (pending != null) {
+                    pending.complete(node);
+                    return;
+                }
                 if (node.has("post_type")) {
                     dispatcher.onEvent(botId, node);
-                } else if ("login_info".equals(node.path("echo").asText())) {
+                } else if ("login_info".equals(echo)) {
                     long id = node.path("data").path("user_id").asLong(0);
                     if (id > 0) {
                         selfId = id;

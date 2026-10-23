@@ -1,0 +1,326 @@
+package com.qqbot.expression;
+
+import com.qqbot.bot.BotContext;
+import com.qqbot.bot.OneBotClient;
+import com.qqbot.bot.OneBotRegistry;
+import com.qqbot.chat.ChatMessage;
+import com.qqbot.chat.MoodService;
+import com.qqbot.config.BotProperties;
+import com.qqbot.llm.DeepSeekClient;
+import com.qqbot.memory.Db;
+import com.qqbot.memory.Fact;
+import com.qqbot.memory.FactStore;
+import com.qqbot.memory.MessageStore;
+import com.qqbot.proactive.ProactiveState;
+import com.qqbot.proactive.ProactiveStore;
+import com.qqbot.topic.TopicBlockService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Service;
+
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+/**
+ * QQ 空间说说：生成草稿、判断受众、发布与历史。
+ * 默认关闭，且默认不自动发布；先通过后台预览确认。
+ */
+@Service
+public class QzoneExpressionService {
+
+    private static final Logger log = LoggerFactory.getLogger(QzoneExpressionService.class);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+
+    private final ExpressionConfig config;
+    private final Db db;
+    private final OneBotRegistry registry;
+    private final MoodService moods;
+    private final ProactiveStore proactive;
+    private final MessageStore messages;
+    private final FactStore facts;
+    private final DeepSeekClient llm;
+    private final QzoneAudienceDecider audienceDecider;
+    private final BotProperties props;
+    private final TopicBlockService topicBlock;
+
+    public QzoneExpressionService(ExpressionConfig config, Db db, OneBotRegistry registry,
+                                  MoodService moods, ProactiveStore proactive, MessageStore messages,
+                                  FactStore facts, DeepSeekClient llm,
+                                  QzoneAudienceDecider audienceDecider, BotProperties props,
+                                  TopicBlockService topicBlock) {
+        this.config = config;
+        this.db = db;
+        this.registry = registry;
+        this.moods = moods;
+        this.proactive = proactive;
+        this.messages = messages;
+        this.facts = facts;
+        this.llm = llm;
+        this.audienceDecider = audienceDecider;
+        this.props = props;
+        this.topicBlock = topicBlock;
+    }
+
+    public Map<String, Object> draft(long qqId, String hint) {
+        String content = generate(qqId, hint);
+        ProactiveState state = proactive.get(qqId);
+        double mood = moods.mood(qqId);
+        String moodText = describeMood(mood, state);
+        boolean hasTarget = qqId > 0;
+        QzoneAudienceDecider.QzoneDecision decision = audienceDecider.decide(content, qqId, hasTarget, moodText);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("content", content);
+        result.put("mood", mood);
+        result.put("moodText", moodText);
+        result.put("audience", decision.audience().name().toLowerCase());
+        result.put("ugcRight", decision.ugcRight());
+        result.put("targetUins", decision.targetUins());
+        result.put("reason", decision.reason());
+        return result;
+    }
+
+    public Map<String, Object> publish(String content, long qqId, String requestedAudience,
+                                       List<String> images) {
+        if (!config.qzoneEnabled()) {
+            throw new IllegalStateException("说说功能未开启");
+        }
+        if (content == null || content.isBlank()) {
+            throw new IllegalArgumentException("说说内容不能为空");
+        }
+        if (topicBlock.check(content) != null) {
+            throw new IllegalArgumentException("内容命中话题屏蔽，不能发布");
+        }
+        if (isQuiet()) {
+            throw new IllegalStateException("当前是免打扰时段");
+        }
+        if (todayCount() >= config.maxPerDay()) {
+            throw new IllegalStateException("今天已经发过说说了");
+        }
+
+        ProactiveState state = proactive.get(qqId);
+        String moodText = describeMood(moods.mood(qqId), state);
+        QzoneAudienceDecider.QzoneDecision decision;
+        if (requestedAudience != null && !requestedAudience.isBlank()
+                && !"auto".equalsIgnoreCase(requestedAudience)) {
+            decision = override(requestedAudience, qqId, moodText);
+        } else {
+            decision = audienceDecider.decide(content, qqId, qqId > 0, moodText);
+        }
+
+        if (decision.audience() == QzoneAudienceDecider.QzoneAudience.SKIP) {
+            save(qqId, content, decision, "skipped", null);
+            Map<String, Object> skipped = new LinkedHashMap<>();
+            skipped.put("ok", false);
+            skipped.put("status", "skipped");
+            skipped.put("reason", decision.reason());
+            return skipped;
+        }
+
+        OneBotClient client = currentClient();
+        if (client == null || !client.isConnected()) {
+            throw new IllegalStateException("NapCat 未连接");
+        }
+        String tid = client.sendQzoneMsg(content, images, decision.ugcRight(), decision.targetUins());
+        save(qqId, content, decision, "published", tid);
+
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("ok", true);
+        result.put("status", "published");
+        result.put("tid", tid);
+        result.put("audience", decision.audience().name().toLowerCase());
+        result.put("ugcRight", decision.ugcRight());
+        result.put("targetUins", decision.targetUins());
+        result.put("reason", decision.reason());
+        return result;
+    }
+
+    public Map<String, Object> history(int page, int size) {
+        int p = Math.max(1, page);
+        int s = Math.min(100, Math.max(1, size));
+        List<Map<String, Object>> items = new ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, qq_id, content, audience, ugc_right, target_uins, tid, status, reason, "
+                             + "created_at, published_at FROM qzone_post ORDER BY id DESC LIMIT ? OFFSET ?")) {
+            ps.setInt(1, s);
+            ps.setInt(2, (p - 1) * s);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> item = new LinkedHashMap<>();
+                    item.put("id", rs.getLong("id"));
+                    item.put("qqId", rs.getLong("qq_id"));
+                    item.put("content", rs.getString("content"));
+                    item.put("audience", rs.getString("audience"));
+                    item.put("ugcRight", rs.getInt("ugc_right"));
+                    item.put("targetUins", rs.getString("target_uins"));
+                    item.put("tid", rs.getString("tid"));
+                    item.put("status", rs.getString("status"));
+                    item.put("reason", rs.getString("reason"));
+                    item.put("createdAt", rs.getString("created_at"));
+                    item.put("publishedAt", rs.getString("published_at"));
+                    items.add(item);
+                }
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("读取说说历史失败: " + e.getMessage(), e);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("items", items);
+        result.put("total", countAll());
+        return result;
+    }
+
+    private String generate(long qqId, String hint) {
+        List<ChatMessage> recent = messages.recent(qqId, 6);
+        List<Fact> active = facts.active(qqId);
+        StringBuilder context = new StringBuilder();
+        if (!recent.isEmpty()) {
+            context.append("最近聊天：\n");
+            for (ChatMessage m : recent) {
+                context.append("user".equals(m.role()) ? "对方：" : "我：").append(m.content()).append('\n');
+            }
+        }
+        if (!active.isEmpty()) {
+            context.append("关于对方的事实（不要直接暴露隐私）：\n");
+            int n = 0;
+            for (Fact f : active) {
+                if (n++ >= 8) {
+                    break;
+                }
+                context.append("- ").append(f.key()).append("：").append(f.value()).append('\n');
+            }
+        }
+        String prompt = """
+                你是 QQ 空间说说作者。根据下面背景写一条简短说说。
+                
+                要求：
+                1. 40-80 个汉字，口语化，像真人随手发的，不要标题、不要引号、不要解释。
+                2. 可以写生活小事、兴趣、天气、最近的心情；不要提 AI、不要报时间、不要列清单。
+                3. 不要直接写对方的姓名、QQ 号、住址、工作单位、病症等隐私。
+                4. 如果这条内容明显只和某个人有关，写成“只有 TA 能看懂”的程度，但不要出现隐私细节。
+                5. 只输出说说正文。
+                
+                背景：
+                %s
+                额外提示：%s
+                """.formatted(context, hint == null ? "无" : hint);
+        try {
+            var result = llm.chat(List.of(
+                    Map.of("role", "system", "content", props.getPersona().getPrompt()),
+                    Map.of("role", "user", "content", prompt)
+            ), 1.0, 160);
+            String text = result.content() == null ? "" : result.content().trim()
+                    .replaceAll("^[\"'“”]+|[\"'“”]+$", "");
+            if (text.isBlank()) {
+                throw new IllegalStateException("模型没有生成内容");
+            }
+            return text.length() > 120 ? text.substring(0, 120) : text;
+        } catch (Exception e) {
+            log.warn("生成说说失败，使用兜底文案: {}", e.getMessage());
+            return "今天有点想发呆，先这样吧。";
+        }
+    }
+
+    private QzoneAudienceDecider.QzoneDecision override(String requested, long qqId, String mood) {
+        return switch (requested.toLowerCase()) {
+            case "public" -> new QzoneAudienceDecider.QzoneDecision(
+                    QzoneAudienceDecider.QzoneAudience.PUBLIC, config.publicUgcRight(), List.of(), "手动指定公开");
+            case "targeted" -> qqId > 0
+                    ? new QzoneAudienceDecider.QzoneDecision(
+                    QzoneAudienceDecider.QzoneAudience.TARGETED, 16, List.of(qqId), "手动指定只给该用户")
+                    : new QzoneAudienceDecider.QzoneDecision(
+                    QzoneAudienceDecider.QzoneAudience.PRIVATE, 64, List.of(), "没有目标用户，改为仅自己");
+            case "private" -> new QzoneAudienceDecider.QzoneDecision(
+                    QzoneAudienceDecider.QzoneAudience.PRIVATE, 64, List.of(), "手动指定仅自己");
+            default -> audienceDecider.decide("", qqId, qqId > 0, mood);
+        };
+    }
+
+    private void save(long qqId, String content, QzoneAudienceDecider.QzoneDecision decision,
+                      String status, String tid) {
+        String now = LocalDateTime.now().format(TS);
+        String target = decision.targetUins().isEmpty() ? null : decision.targetUins().get(0).toString();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "INSERT INTO qzone_post(qq_id, content, audience, ugc_right, target_uins, tid, status, "
+                             + "reason, created_at, published_at) VALUES(?,?,?,?,?,?,?,?,?,?)")) {
+            ps.setLong(1, qqId);
+            ps.setString(2, content);
+            ps.setString(3, decision.audience().name().toLowerCase());
+            ps.setInt(4, decision.ugcRight());
+            ps.setString(5, target);
+            ps.setString(6, tid);
+            ps.setString(7, status);
+            ps.setString(8, decision.reason());
+            ps.setString(9, now);
+            ps.setString(10, "published".equals(status) ? now : null);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            log.warn("保存说说记录失败: {}", e.getMessage());
+        }
+    }
+
+    private int todayCount() {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COUNT(*) FROM qzone_post WHERE status='published' AND created_at>=?")) {
+            ps.setString(1, LocalDate.now() + " 00:00:00");
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private int countAll() {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM qzone_post");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private boolean isQuiet() {
+        LocalTime now = LocalTime.now();
+        LocalTime from = config.quietFrom();
+        LocalTime to = config.quietTo();
+        if (from.equals(to)) {
+            return false;
+        }
+        if (from.isBefore(to)) {
+            return !now.isBefore(from) && now.isBefore(to);
+        }
+        return !now.isBefore(from) || now.isBefore(to);
+    }
+
+    private String describeMood(double mood, ProactiveState state) {
+        if (state != null && state.mood() != null && !state.mood().isBlank()) {
+            return state.mood();
+        }
+        if (mood >= 0.4) {
+            return "开心";
+        }
+        if (mood <= -0.4) {
+            return "低落";
+        }
+        return "平静";
+    }
+
+    private OneBotClient currentClient() {
+        Long botId = BotContext.get();
+        return botId == null ? registry.defaultClient() : registry.get(botId);
+    }
+}
