@@ -76,6 +76,20 @@
             <el-input-number v-model="form.dailyLimit" :min="1" :max="10" />
             <span class="form-suffix">条/天</span>
           </el-form-item>
+          <el-form-item label="追问概率">
+            <el-slider v-model="form.nudgeProbability" :min="0" :max="1" :step="0.05" style="max-width: 320px" />
+            <span class="form-suffix">{{ Math.round((form.nudgeProbability ?? 0.4) * 100) }}%</span>
+          </el-form-item>
+          <el-form-item label="退避天数">
+            <el-input-number v-model="form.backoffMinDays" :min="1" :max="10" />
+            <span class="form-suffix">至</span>
+            <el-input-number v-model="form.backoffMaxDays" :min="1" :max="14" />
+            <span class="form-suffix">天（两次没回后）</span>
+          </el-form-item>
+          <el-form-item label="早安 / 晚安概率">
+            <el-slider v-model="form.morningProbability" :min="0" :max="1" :step="0.05" style="max-width: 150px" />
+            <el-slider v-model="form.eveningProbability" :min="0" :max="1" :step="0.05" style="max-width: 150px" />
+          </el-form-item>
           <el-form-item label="免打扰">
             <el-time-picker
               v-model="quietRange"
@@ -185,7 +199,16 @@ function defaultConfig(): PushConfig {
     nudgeAfterHours: 6,
     suspendAfterHours: 12,
     dailyLimit: 3,
-    quiet: { from: '23:30', to: '08:00' }
+    quiet: { from: '23:30', to: '08:00' },
+    nudgeProbability: 0.4,
+    nudgeMinHours: 2,
+    nudgeMaxHours: 5,
+    backoffMinDays: 2,
+    backoffMaxDays: 5,
+    morningProbability: 0.75,
+    eveningProbability: 0.75,
+    lowCostChance: 0.4,
+    maxBubbles: 2
   }
 }
 

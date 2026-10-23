@@ -1,62 +1,59 @@
 package com.qqbot.proactive;
 
 import com.qqbot.bot.OneBotClient;
+import com.qqbot.chat.EmotionalMemoryService;
+import com.qqbot.emoji.EmojiPicker;
+import com.qqbot.emoji.EmojiService;
+import com.qqbot.memory.Emoji;
 import com.qqbot.memory.MessageStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Random;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * 主动消息状态机。
+ * 主动消息：像人一样决定「要不要找、什么时候找、说什么」。
  *
- * 规则（来自用户需求）：
- * 1. 用户说「感冒了」→ 次日早上追问「感冒好点了吗？」
- * 2. 追问后几小时没回复 → 再问一次
- * 3. 第二次还不回 → 彻底停止主动消息
- * 4. 用户回来后 → 先抱怨一句「你昨天怎么不理我呢」
- * 5. 之后的下一次主动消息 → 调侃「你又想不理我啦？」
- *
- * 文案由 ProactiveComposer 生成（结合人设/记忆/历史，避免重复），失败时用随机模板。
- * 另外：23:30–08:00 静默、每天最多 3 条、两条之间至少 2 小时。
+ * 状态：CALM → MISS/PING → SULK → BACKOFF → REENTRY
+ * - 时机随机化，并对齐用户活跃时段
+ * - 用户说忙/去洗澡 → 短时跟进一次，然后当晚不再打扰
+ * - 两次不回进入退避，几天后再自然出现，不永久停手
+ * - 内容必须有由头，1–3 条短气泡，低压力时用表情/拍一拍
  */
 @Service
 public class ProactiveService {
 
     private static final Logger log = LoggerFactory.getLogger(ProactiveService.class);
-
-    private static final LocalTime QUIET_START = LocalTime.of(23, 30);
-    private static final LocalTime QUIET_END = LocalTime.of(8, 0);
-    private static final int NUDGE_AFTER_HOURS = 6;
-    private static final int SUSPEND_AFTER_HOURS = 12;
-    private static final int MIN_GAP_MINUTES = 120;
-    private static final int DAILY_LIMIT = 3;
-    /** 沉默型触发阈值 */
-    private static final int SILENCE_AFTER_HOURS = 6;
-    private static final LocalTime MORNING_FROM = LocalTime.of(8, 30);
-    private static final LocalTime MORNING_TO = LocalTime.of(9, 30);
-    private static final LocalTime EVENING_FROM = LocalTime.of(22, 30);
-    private static final LocalTime EVENING_TO = LocalTime.of(23, 25);
+    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final LocalTime ACTIVE_FROM = LocalTime.of(9, 0);
+    private static final LocalTime ACTIVE_TO = LocalTime.of(23, 0);
 
     private final ProactiveStore store;
     private final FollowupStore followups;
-    private final com.qqbot.chat.EmotionalMemoryService emotional;
+    private final EmotionalMemoryService emotional;
     private final MessageStore messages;
     private final IntentDetector intents;
     private final ProactiveComposer composer;
     private final PushConfig config;
     private final com.qqbot.bot.OneBotRegistry registry;
+    private final EmojiPicker emojiPicker;
+    private final EmojiService emojiService;
+    private final Random random = ThreadLocalRandom.current();
 
     public ProactiveService(ProactiveStore store, FollowupStore followups,
-                            com.qqbot.chat.EmotionalMemoryService emotional, MessageStore messages,
+                            EmotionalMemoryService emotional, MessageStore messages,
                             IntentDetector intents, ProactiveComposer composer, PushConfig config,
-                            com.qqbot.bot.OneBotRegistry registry) {
+                            com.qqbot.bot.OneBotRegistry registry,
+                            EmojiPicker emojiPicker, EmojiService emojiService) {
         this.store = store;
         this.followups = followups;
         this.emotional = emotional;
@@ -65,61 +62,11 @@ public class ProactiveService {
         this.composer = composer;
         this.config = config;
         this.registry = registry;
+        this.emojiPicker = emojiPicker;
+        this.emojiService = emojiService;
     }
 
-    // ---------- 与对话流程的交互 ----------
-
-    /**
-     * 用户发来消息时调用：解除「停止打扰」、清空未回复计数、结掉已发跟进。
-     *
-     * @return 需要补在回复后面的一句抱怨，没有则为 null
-     */
-    public String onUserMessage(long qqId) {
-        ProactiveState before = store.get(qqId);
-        store.touchUser(qqId);
-        followups.resolveAll(qqId);
-
-        if (!before.suspended()) {
-            return null;
-        }
-        store.setTeaseNext(qqId, true);
-        if (before.grievanceLevel() >= 2) {
-            return "你又想不理我啦？我可是真在担心你。";
-        }
-        return "你昨天怎么不理我呢？我在关心你哎。";
-    }
-
-    /** 用户提到感冒/面试之类的事，登记一条第二天要追问的跟进 */
-    public void maybeCreateFollowup(long qqId, String text) {
-        IntentDetector.Intent intent = intents.detect(text);
-        if (intent == null) {
-            return;
-        }
-        if (followups.hasOpen(qqId, intent.topic())) {
-            return;
-        }
-        LocalDateTime due = nextDueTime(LocalDateTime.now());
-        try {
-            followups.create(qqId, intent.topic(), intent.detail(), due);
-            log.info("登记跟进 qqId={} topic={} due={}", qqId, intent.topic(), due);
-        } catch (Exception e) {
-            log.warn("登记跟进失败: {}", e.getMessage());
-        }
-    }
-
-    private LocalDateTime nextDueTime(LocalDateTime now) {
-        if (now.getHour() >= 12) {
-            return now.toLocalDate().plusDays(1).atTime(8, 30)
-                    .plusMinutes((long) (Math.random() * 60));
-        }
-        LocalDateTime plus4h = now.plusHours(4);
-        if (plus4h.toLocalTime().isBefore(QUIET_END)) {
-            return now.toLocalDate().atTime(8, 30);
-        }
-        return plus4h;
-    }
-
-    // ---------- 定时器 ----------
+    // ---------------- 调度 ----------------
 
     @Scheduled(fixedDelay = 60_000, initialDelay = 45_000)
     public void tick() {
@@ -127,7 +74,6 @@ public class ProactiveService {
         if (isQuiet(now)) {
             return;
         }
-        // 多账号：每个机器人账号在自己的上下文里跑一遍（数据源会按 botId 切库）
         java.util.Collection<OneBotClient> clients = registry.all();
         if (clients.isEmpty()) {
             tickForCurrentContext(now);
@@ -157,225 +103,318 @@ public class ProactiveService {
     }
 
     private void tickUser(long qqId, LocalDateTime now) {
+        if (!config.enabled()) {
+            return;
+        }
         ProactiveState st = store.get(qqId);
-        if (st.suspended()) {
+        if (isDnd(st, now)) {
             return;
         }
         if (store.todayCount(qqId) >= config.dailyLimit()) {
             return;
         }
-        LocalDateTime lastProactive = parse(st.lastProactiveAt());
-        if (lastProactive != null && Duration.between(lastProactive, now).toMinutes() < MIN_GAP_MINUTES) {
+
+        // 1) 「去洗澡/吃饭」的短时跟进
+        LocalDateTime activityUntil = parse(st.activityUntil());
+        if (st.activityHint() != null && activityUntil != null && !now.isBefore(activityUntil)
+                && st.unansweredCount() == 0) {
+            String line = activityLine(st.activityHint());
+            sendBubbles(qqId, List.of(line), "check", st.activityHint(), "text");
+            store.setActivity(qqId, null, null);
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setNextEligible(qqId, now.plusHours(2));
             return;
         }
 
-        if (st.unansweredCount() == 0) {
-            // 情感记忆：两天前让对方难过的事，白天主动关心一次
-            var memory = emotional.takeDue(qqId, now);
-            if (memory != null) {
-                followups.create(qqId, memory.topic(), memory.detail(), now);
-                log.info("情感记忆转跟进 qqId={} topic={}", qqId, memory.topic());
-            }
-            Followup due = followups.nextDue(qqId, now);
-            if (due != null) {
-                sendFollowup(qqId, due, st);
+        // 2) 已经发过、还没回
+        if (st.unansweredCount() == 1) {
+            LocalDateTime last = parse(st.lastProactiveAt());
+            long hours = last == null ? 0 : Duration.between(last, now).toHours();
+            if (hours < config.nudgeMinHours()) {
                 return;
             }
-
-            // 日程型：早安 / 晚安，各每天一次
-            if (config.morningEnabled() && inWindow(now, config.morningFrom(), config.morningTo())
-                    && store.sentToday(qqId, "morning") == 0) {
-                sendScheduled(qqId, "morning", "现在是你日常的早安时间，主动跟对方打个招呼，可以顺带提一句你记得的事");
+            if (hours > config.nudgeMaxHours()) {
+                // 超过窗口就排到明天，不在深夜打扰
+                store.setNextEligible(qqId, ProactivePlanner.nextDayWindow(now, ACTIVE_FROM));
                 return;
             }
-            if (config.eveningEnabled() && inWindow(now, config.eveningFrom(), config.eveningTo())
-                    && store.sentToday(qqId, "evening") == 0) {
-                sendScheduled(qqId, "evening", "现在是晚上，主动跟对方说句晚安，语气放松，别太长");
-                return;
+            if (ProactivePlanner.roll(config.nudgeProbability(), random)
+                    && ProactivePlanner.inWindow(now, ACTIVE_FROM, ACTIVE_TO)) {
+                lowCostPing(qqId, st);
+                store.setMode(qqId, ProactiveMode.SULK);
+                store.setNextEligible(qqId, now.plusHours(config.nudgeMaxHours()));
+            } else {
+                store.setNextEligible(qqId, ProactivePlanner.nextDayWindow(now, ACTIVE_FROM));
             }
-
-            // 沉默型：6 小时没说话，白天主动找一下
-            if (silenceDue(st, now) && store.sentToday(qqId, "silence") == 0) {
-                sendScheduled(qqId, "silence", "你们已经好几个小时没说话了，你主动找个话头，可以提一句最近聊过的事");
-                return;
-            }
-        }
-
-        if (st.unansweredCount() == 1 && lastProactive != null
-                && Duration.between(lastProactive, now).toHours() >= config.nudgeAfterHours()) {
-            sendNudge(qqId, st);
             return;
         }
 
-        if (st.unansweredCount() >= 2 && lastProactive != null
-                && Duration.between(lastProactive, now).toHours() >= config.suspendAfterHours()) {
-            store.suspend(qqId);
-            followups.closeAll(qqId);
-            log.info("qqId={} 连续未回复，已停止主动消息", qqId);
+        // 3) 两次没回：退避，不是永久停
+        if (st.unansweredCount() >= 2) {
+            enterBackoff(qqId, st, now);
             return;
         }
 
-        // 早安/晚安/沉默型发了没回：24 小时后同样彻底停手
-        if (st.unansweredCount() >= 1 && lastProactive != null
-                && Duration.between(lastProactive, now).toHours() >= 24) {
-            store.suspend(qqId);
-            followups.closeAll(qqId);
-            log.info("qqId={} 主动消息 24 小时无回应，已停止主动消息", qqId);
+        // 4) 退避到期：重新出现
+        ProactiveMode mode = st.modeOr(ProactiveMode.CALM);
+        LocalDateTime eligible = parse(st.nextEligibleAt());
+        if (mode == ProactiveMode.BACKOFF) {
+            if (eligible == null || !now.isBefore(eligible)) {
+                reentry(qqId, st, now);
+            }
+            return;
         }
+
+        // 5) 正常：算下一次该什么时候
+        if (eligible == null) {
+            eligible = planFirst(qqId, st, now);
+            store.setNextEligible(qqId, eligible);
+        }
+        if (now.isBefore(eligible)) {
+            return;
+        }
+        firstMessage(qqId, st, now);
     }
 
-    private void sendFollowup(long qqId, Followup f, ProactiveState st) {
-        boolean morning = LocalDateTime.now().getHour() < 11;
-        String what = (f.detail() != null && !f.detail().isBlank()) ? f.detail() : f.topic();
-        String situation = "对方之前提到「" + what + "」，现在是" + (morning ? "第二天早上" : "之后")
-                + "，你主动关心一下这件事，别像客服，像朋友随口问一句";
-        if (st.teaseNext()) {
-            situation += "。另外上次你主动找她，她很久才回，你想轻轻抱怨一句，但别太凶";
+    /** 第一次主动：有跟进就用跟进，其次仪式，最后自我分享 */
+    private void firstMessage(long qqId, ProactiveState st, LocalDateTime now) {
+        var memory = emotional.takeDue(qqId, now);
+        if (memory != null) {
+            followups.create(qqId, memory.topic(), memory.detail(), now);
         }
-        String content = composer.compose(qqId, situation, f.topic());
-        if (st.teaseNext()) {
-            store.clearTease(qqId);
+        Followup due = followups.nextDue(qqId, now);
+        if (due != null) {
+            String text = composeSafe(qqId,
+                    "你想起来对方之前提过「" + due.topic() + "」，主动问一句后续，不要像客服回访",
+                    due.topic());
+            sendBubbles(qqId, split(text), "followup", due.topic(), "text");
+            followups.markSent(due.id());
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setNextEligible(qqId, null);
+            return;
         }
-        if (send(qqId, content)) {
-            followups.markSent(f.id());
-            store.recordProactive(qqId, "followup", content);
-            log.info("已发送跟进 qqId={} topic={} content={}", qqId, f.topic(), content);
+
+        boolean morning = ProactivePlanner.inWindow(now, config.morningFrom(), config.morningTo())
+                && config.morningEnabled() && store.sentToday(qqId, "morning") == 0;
+        if (morning && ProactivePlanner.roll(config.morningProbability(), random)) {
+            sendBubbles(qqId, split(composeSafe(qqId,
+                    "现在是你日常的早安时间，随口打个招呼，可以顺带提一句你记得的事", "早安")),
+                    "morning", null, "text");
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setNextEligible(qqId, null);
+            return;
         }
+        boolean evening = ProactivePlanner.inWindow(now, config.eveningFrom(), config.eveningTo())
+                && config.eveningEnabled() && store.sentToday(qqId, "evening") == 0;
+        if (evening && ProactivePlanner.roll(config.eveningProbability(), random)) {
+            sendBubbles(qqId, split(composeSafe(qqId,
+                    "现在挺晚了，随口说句晚安，语气放松，别太长", "晚安")),
+                    "evening", null, "text");
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setNextEligible(qqId, null);
+            return;
+        }
+
+        String hook = lastTopic(qqId);
+        String situation = hook == null
+                ? "你们有一阵没说话了，你想主动找个话头，可以说点自己的小事，不要索取回复"
+                : "你想接着「" + hook + "」这事随口聊一句，别像回访";
+        sendBubbles(qqId, split(composeSafe(qqId, situation, hook)), "silence", hook, "text");
+        store.setMode(qqId, ProactiveMode.PING);
+        store.setNextEligible(qqId, null);
     }
 
-    private void sendNudge(long qqId, ProactiveState st) {
-        Followup last = followups.lastSent(qqId);
-        String topic = last == null ? "" : last.topic();
-        String situation = "你已经问过一次" + (topic.isEmpty() ? "对方的情况" : topic)
-                + "，对方还没回，你有点在意，再问一次，但别显得黏人";
-        String content = composer.compose(qqId, situation, topic);
-        if (send(qqId, content)) {
-            store.recordProactive(qqId, "nudge", content);
-            log.info("已发送二次追问 qqId={} content={}", qqId, content);
+    private LocalDateTime planFirst(long qqId, ProactiveState st, LocalDateTime now) {
+        LocalDateTime base = parse(st.lastUserAt());
+        if (base == null) {
+            base = now;
         }
+        long delay = ProactivePlanner.silenceDelayMinutes(240, random);
+        LocalDateTime target = ProactivePlanner.alignToWindow(base.plusMinutes(delay), ACTIVE_FROM, ACTIVE_TO);
+        if (target.isBefore(now)) {
+            target = ProactivePlanner.alignToWindow(now, ACTIVE_FROM, ACTIVE_TO);
+        }
+        return target;
     }
 
-    /** 日程型 / 沉默型统一发送 */
-    private void sendScheduled(long qqId, String type, String situation) {
-        String content = composer.composeScheduled(qqId, type, situation);
-        if (send(qqId, content)) {
-            store.recordProactive(qqId, type, content);
-            log.info("已发送主动消息 qqId={} type={} content={}", qqId, type, content);
-        }
+    private void reentry(long qqId, ProactiveState st, LocalDateTime now) {
+        String text = composeSafe(qqId,
+                "你有一阵没找对方了，现在自然地出现，说点自己的生活小事，不要提之前的冷淡、不要索取回复",
+                null);
+        sendBubbles(qqId, split(text), "reentry", null, "text");
+        store.setMode(qqId, ProactiveMode.PING);
+        store.setReentryStage(qqId, st.reentryStage() + 1);
+        store.setNextEligible(qqId, null);
     }
 
-    private boolean inWindow(LocalDateTime now, LocalTime from, LocalTime to) {
-        LocalTime t = now.toLocalTime();
-        return !t.isBefore(from) && t.isBefore(to);
+    private void enterBackoff(long qqId, ProactiveState st, LocalDateTime now) {
+        int days = ProactivePlanner.backoffDays(st.reentryStage(),
+                config.backoffMinDays(), config.backoffMaxDays(), random);
+        store.setMode(qqId, ProactiveMode.BACKOFF);
+        store.setNextEligible(qqId, now.plusDays(days).with(ACTIVE_FROM));
+        store.setMood(qqId, "slightly_sulky", now.plusDays(1));
+        log.info("进入退避 qqId={} {} 天", qqId, days);
     }
 
-    /** 沉默型条件：距用户上次发言 ≥ 6 小时，且处于白天活跃时段 */
-    private boolean silenceDue(ProactiveState st, LocalDateTime now) {
-        if (now.getHour() < 9 || now.getHour() >= 23) {
-            return false;
+    /** 低成本 ping：优先表情，其次拍一拍，最后一句短句 */
+    private void lowCostPing(long qqId, ProactiveState st) {
+        Long ctx = com.qqbot.bot.BotContext.get();
+        OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
+        if (client == null || !client.isConnected()) {
+            return;
         }
-        LocalDateTime lastUser = parse(st.lastUserAt());
-        if (lastUser == null) {
-            return false;
+        if (ProactivePlanner.roll(config.lowCostChance(), random)) {
+            try {
+                Emoji emoji = emojiPicker.pick(lastUserText(qqId));
+                if (emoji != null) {
+                    client.sendPrivateImage(qqId, emojiService.read(emoji));
+                    store.recordProactive(qqId, "nudge", "（表情）", "sticker", "low_cost", 1);
+                    return;
+                }
+            } catch (Exception e) {
+                log.debug("发表情失败，降级: {}", e.getMessage());
+            }
         }
-        return Duration.between(lastUser, now).toHours() >= config.idleHours();
+        if (client.sendPoke(qqId)) {
+            store.recordProactive(qqId, "nudge", "（拍了拍你）", "poke", "low_cost", 1);
+            return;
+        }
+        sendBubbles(qqId, List.of("嗯？"), "nudge", null, "text");
     }
 
-    private boolean send(long qqId, String text) {
+    // ---------------- 发送 ----------------
+
+    private void sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
         Long ctx = com.qqbot.bot.BotContext.get();
         OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
         if (client == null || !client.isConnected()) {
             log.warn("NapCat 未连接，跳过主动消息 qqId={}", qqId);
-            return false;
+            return;
         }
-        client.sendPrivate(qqId, text);
+        if (bubbles == null || bubbles.isEmpty()) {
+            return;
+        }
+        StringBuilder all = new StringBuilder();
+        for (int i = 0; i < bubbles.size(); i++) {
+            String b = bubbles.get(i);
+            if (b == null || b.isBlank()) {
+                continue;
+            }
+            client.sendPrivate(qqId, b);
+            all.append(b);
+            if (i < bubbles.size() - 1) {
+                try {
+                    Thread.sleep(2000 + random.nextInt(3000));
+                } catch (InterruptedException ignored) {
+                    Thread.currentThread().interrupt();
+                }
+            }
+        }
+        if (all.length() == 0) {
+            return;
+        }
+        store.recordProactive(qqId, type, all.toString(), channel, hook, bubbles.size());
         try {
-            messages.add(qqId, "assistant", text, "proactive");
+            messages.add(qqId, "assistant", all.toString(), "proactive");
         } catch (Exception ignored) {
             // 记录失败不影响发送
         }
-        return true;
     }
 
-    private boolean isQuiet(LocalDateTime now) {
-        LocalTime t = now.toLocalTime();
-        return !t.isBefore(config.quietFrom()) || t.isBefore(config.quietTo());
+    private String composeSafe(long qqId, String situation, String topic) {
+        String text = composer.compose(qqId, situation, topic);
+        if (text == null || text.isBlank() || ProactivePlanner.hasNeediness(text)) {
+            text = naturalFallback(topic);
+        }
+        return text;
     }
 
-    private LocalDateTime parse(String s) {
-        if (s == null || s.isBlank()) {
+    private List<String> split(String text) {
+        List<String> bubbles = ProactivePlanner.splitBubbles(text, config.maxBubbles());
+        if (bubbles.isEmpty()) {
+            bubbles = List.of("嗯…刚想跟你说个事，算了你忙你的");
+        }
+        return bubbles;
+    }
+
+    private String naturalFallback(String topic) {
+        String[] pool = topic == null || topic.isBlank()
+                ? new String[]{"嗯…刚想跟你说个事", "刚看到个东西，想到你了", "在忙你的吧，我随口说一句",
+                "今天有点累，你呢"}
+                : new String[]{"突然想起你说的「" + topic + "」", "「" + topic + "」后来怎么样了",
+                "刚才想到你之前说的「" + topic + "」，随口问一句"};
+        return pool[random.nextInt(pool.length)];
+    }
+
+    private String activityLine(String hint) {
+        return switch (hint) {
+            case "洗澡" -> "怎么还没洗完呀";
+            case "吃饭" -> "吃上了没";
+            case "忙" -> "忙完了吗，不着急";
+            case "睡觉" -> "睡着了吗，晚安";
+            default -> "还在忙吗";
+        };
+    }
+
+    private String lastTopic(long qqId) {
+        String last = lastUserText(qqId);
+        if (last == null || last.isBlank()) {
             return null;
         }
+        return last.length() > 12 ? last.substring(0, 12) : last;
+    }
+
+    private String lastUserText(long qqId) {
         try {
-            return LocalDateTime.parse(s, java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
-        } catch (Exception e) {
-            return null;
+            List<com.qqbot.chat.ChatMessage> recent = messages.recent(qqId, 3);
+            for (int i = recent.size() - 1; i >= 0; i--) {
+                if ("user".equals(recent.get(i).role())) {
+                    return recent.get(i).content();
+                }
+            }
+        } catch (Exception ignored) {
+            // 忽略
         }
+        return null;
     }
 
-    // ---------- 供测试/调试 ----------
+    // ---------------- 对外接口（保持兼容） ----------------
 
-    /** 立即发一条指定类型的主动消息，忽略静默与频率限制 */
-    public String forceSend(long qqId, String type) {
-        ProactiveState st = store.get(qqId);
-        String content;
-        if ("morning".equalsIgnoreCase(type) || "evening".equalsIgnoreCase(type) || "silence".equalsIgnoreCase(type)) {
-            String situation = switch (type.toLowerCase()) {
-                case "morning" -> "现在是你日常的早安时间，主动跟对方打个招呼，可以顺带提一句你记得的事";
-                case "evening" -> "现在是晚上，主动跟对方说句晚安，语气放松，别太长";
-                default -> "你们已经好几个小时没说话了，你主动找个话头，可以提一句最近聊过的事";
-            };
-            String text = composer.composeScheduled(qqId, type.toLowerCase(), situation);
-            if (!send(qqId, text)) {
-                return null;
-            }
-            store.recordProactive(qqId, type.toLowerCase(), text);
-            return text;
-        }
-        if ("nudge".equalsIgnoreCase(type)) {
-            Followup last = followups.lastSent(qqId);
-            String topic = last == null ? "" : last.topic();
-            content = composer.compose(qqId, "你已经问过一次对方的情况，对方还没回，再问一次，别太黏", topic);
+    /** 用户说话：回到 CALM、清空未回复、识别「忙/洗澡/别发了」；返回给模型的情绪后缀 */
+    public String onUserMessage(long qqId, String text) {
+        if (ProactivePlanner.asksStop(text)) {
+            store.setDnd(qqId, LocalDateTime.now().plusYears(10));
+            log.info("用户要求别打扰 qqId={}", qqId);
         } else {
-            Followup pending = followups.nextDue(qqId, LocalDateTime.now().plusYears(10));
-            if (pending == null) {
-                pending = followups.lastSent(qqId);
-            }
-            String topic = pending == null ? "" : pending.topic();
-            String situation = topic.isEmpty() ? "你突然想找对方聊两句" : "对方之前说" + topic + "，你关心一下";
-            if (st.teaseNext()) {
-                situation += "。另外上次你主动找她，她很久才回，你想轻轻抱怨一句";
-            }
-            content = composer.compose(qqId, situation, topic);
-            if (st.teaseNext()) {
-                store.clearTease(qqId);
-            }
-            if (pending != null && "open".equals(pending.status())) {
-                followups.markSent(pending.id());
+            String hint = ProactivePlanner.activityHint(text);
+            if (hint != null) {
+                LocalDateTime until = "睡觉".equals(hint)
+                        ? ProactivePlanner.nextDayWindow(LocalDateTime.now(), ACTIVE_FROM)
+                        : LocalDateTime.now().plusHours(1);
+                store.setActivity(qqId, "睡觉".equals(hint) ? null : hint, until);
+            } else if (ProactivePlanner.asksBusy(text)) {
+                store.setNextEligible(qqId, LocalDateTime.now().plusHours(2));
             }
         }
-        if (!send(qqId, content)) {
-            return null;
+        store.touchUser(qqId);
+        store.clearDnd(qqId);
+        return null;
+    }
+
+    public void maybeCreateFollowup(long qqId, String text) {
+        try {
+            IntentDetector.Intent intent = intents.detect(text);
+            if (intent == null || intent.topic() == null) {
+                return;
+            }
+            if (followups.hasOpen(qqId, intent.topic())) {
+                return;
+            }
+            LocalDateTime due = LocalDateTime.now().plusDays(1).with(ACTIVE_FROM);
+            followups.create(qqId, intent.topic(), intent.detail(), due);
+        } catch (Exception e) {
+            log.warn("创建跟进失败: {}", e.getMessage());
         }
-        store.recordProactive(qqId, type, content);
-        return content;
-    }
-
-    /** 调试用：手动登记一条跟进 */
-    public void forceFollowup(long qqId, String topic, int hours) {
-        followups.create(qqId, topic, topic, LocalDateTime.now().plusHours(hours));
-    }
-
-    /** 调试用：立刻进入「停止打扰」状态 */
-    public void forceSuspend(long qqId) {
-        store.suspend(qqId);
-        followups.closeAll(qqId);
-    }
-
-    /** 调试用：清空演示数据，回到干净状态 */
-    public void reset(long qqId) {
-        followups.deleteAll(qqId);
-        store.reset(qqId);
     }
 
     public ProactiveState state(long qqId) {
@@ -383,15 +422,73 @@ public class ProactiveService {
     }
 
     public List<Followup> openFollowups(long qqId) {
-        List<Followup> list = new java.util.ArrayList<>();
-        Followup due = followups.nextDue(qqId, LocalDateTime.now().plusYears(10));
-        if (due != null) {
-            list.add(due);
+        return followups.openList(qqId);
+    }
+
+    public void reset(long qqId) {
+        store.reset(qqId);
+        followups.closeAll(qqId);
+    }
+
+    /** 调试用：登记一条跟进（hours 小时后到期） */
+    public void forceFollowup(long qqId, String topic, int hours) {
+        followups.create(qqId, topic, topic, LocalDateTime.now().plusHours(Math.max(1, hours)));
+    }
+
+    /** 调试用：立刻进入退避 */
+    public void forceSuspend(long qqId) {
+        store.setMode(qqId, ProactiveMode.BACKOFF);
+        store.setNextEligible(qqId, LocalDateTime.now().plusDays(3).with(ACTIVE_FROM));
+    }
+
+    /** 手动测试：绕过时间窗发一条 */
+    public String forceSend(long qqId, String type) {
+        LocalDateTime now = LocalDateTime.now();
+        String text;
+        if ("morning".equalsIgnoreCase(type) || "evening".equalsIgnoreCase(type)
+                || "silence".equalsIgnoreCase(type)) {
+            String situation = switch (type.toLowerCase()) {
+                case "morning" -> "现在是你日常的早安时间，随口打个招呼，可以顺带提一句你记得的事";
+                case "evening" -> "现在挺晚了，随口说句晚安，语气放松，别太长";
+                default -> "你们有一阵没说话了，你想主动找个话头，可以说点自己的小事";
+            };
+            text = composer.composeScheduled(qqId, type.toLowerCase(), situation);
+        } else {
+            text = composeSafe(qqId, "你想主动跟对方说一句话", null);
         }
-        Followup sent = followups.lastSent(qqId);
-        if (sent != null) {
-            list.add(sent);
+        if (text == null || text.isBlank()) {
+            return null;
         }
-        return list;
+        sendBubbles(qqId, split(text), type.toLowerCase(), null, "text");
+        store.setMode(qqId, ProactiveMode.PING);
+        return text;
+    }
+
+    private boolean isQuiet(LocalDateTime now) {
+        return ProactivePlanner.inWindow(now, config.quietFrom(), config.quietTo());
+    }
+
+    private boolean isDnd(ProactiveState st, LocalDateTime now) {
+        LocalDateTime until = parse(st.dndUntil());
+        if (until == null) {
+            return false;
+        }
+        if (until.isAfter(now)) {
+            return true;
+        }
+        store.clearDnd(st.qqId());
+        store.setMode(st.qqId(), ProactiveMode.CALM);
+        return false;
+    }
+
+    private LocalDateTime parse(String s) {
+        if (s == null || s.isBlank()) {
+            return null;
+        }
+        try {
+            return LocalDateTime.parse(s, TS);
+        } catch (Exception e) {
+            return null;
+        }
     }
 }

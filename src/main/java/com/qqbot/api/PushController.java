@@ -48,6 +48,11 @@ public class PushController {
         state.put("teaseNext", st.teaseNext());
         state.put("lastUserAt", st.lastUserAt());
         state.put("lastProactiveAt", st.lastProactiveAt());
+        state.put("mode", st.mode() == null ? "CALM" : st.mode().name());
+        state.put("mood", st.mood());
+        state.put("nextEligibleAt", st.nextEligibleAt());
+        state.put("dndUntil", st.dndUntil());
+        state.put("reentryStage", st.reentryStage());
         body.put("state", state);
         return body;
     }

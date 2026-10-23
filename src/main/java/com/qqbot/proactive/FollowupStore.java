@@ -59,6 +59,23 @@ public class FollowupStore {
         return null;
     }
 
+    /** 所有还没发的跟进（后台展示用） */
+    public java.util.List<Followup> openList(long qqId) {
+        String sql = "SELECT id, qq_id, topic, detail, due_at, status, sent_at FROM followups "
+                + "WHERE qq_id=? AND status='open' ORDER BY due_at ASC";
+        java.util.List<Followup> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    list.add(map(rs));
+                }
+            }
+        } catch (Exception e) {
+            return list;
+        }
+        return list;
+    }
     /** 最近一条已发但还没被回复的跟进 */
     public Followup lastSent(long qqId) {
         String sql = "SELECT id, qq_id, topic, detail, due_at, status, sent_at FROM followups "

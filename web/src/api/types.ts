@@ -111,6 +111,11 @@ export interface PushState {
   teaseNext: boolean
   lastUserAt: string | null
   lastProactiveAt: string | null
+  mode?: string
+  mood?: string | null
+  nextEligibleAt?: string | null
+  dndUntil?: string | null
+  reentryStage?: number
 }
 
 export interface PushConfig {
@@ -122,6 +127,17 @@ export interface PushConfig {
   suspendAfterHours: number
   dailyLimit: number
   quiet: { from: string; to: string }
+  nudgeProbability?: number
+  nudgeMinHours?: number
+  nudgeMaxHours?: number
+  backoffMinDays?: number
+  backoffMaxDays?: number
+  reentryMinDays?: number
+  reentryMaxDays?: number
+  morningProbability?: number
+  eveningProbability?: number
+  lowCostChance?: number
+  maxBubbles?: number
   state?: PushState
 }
 

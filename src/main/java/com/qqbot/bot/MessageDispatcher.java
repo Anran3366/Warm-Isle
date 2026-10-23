@@ -163,7 +163,7 @@ public class MessageDispatcher {
                     return;
                 }
 
-                String suffix = proactive.onUserMessage(userId);
+                String suffix = proactive.onUserMessage(userId, userText);
                 proactive.maybeCreateFollowup(userId, userText);
                 moods.observe(userId, userText);
                 emotional.observe(userId, userText);

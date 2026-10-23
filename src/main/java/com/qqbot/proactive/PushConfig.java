@@ -45,6 +45,17 @@ public class PushConfig {
         body.put("nudgeAfterHours", num("nudgeAfterHours", 6));
         body.put("suspendAfterHours", num("suspendAfterHours", 12));
         body.put("dailyLimit", num("dailyLimit", 3));
+        body.put("nudgeProbability", dbl("nudgeProbability", 0.4));
+        body.put("nudgeMinHours", num("nudgeMinHours", 2));
+        body.put("nudgeMaxHours", num("nudgeMaxHours", 5));
+        body.put("backoffMinDays", num("backoffMinDays", 2));
+        body.put("backoffMaxDays", num("backoffMaxDays", 5));
+        body.put("reentryMinDays", num("reentryMinDays", 2));
+        body.put("reentryMaxDays", num("reentryMaxDays", 5));
+        body.put("morningProbability", dbl("morningProbability", 0.75));
+        body.put("eveningProbability", dbl("eveningProbability", 0.75));
+        body.put("lowCostChance", dbl("lowCostChance", 0.4));
+        body.put("maxBubbles", num("maxBubbles", 2));
         body.put("quiet", quiet);
         return body;
     }
@@ -68,6 +79,17 @@ public class PushConfig {
         }
         if (body.get("dailyLimit") instanceof Number n) {
             store.set(K + "dailyLimit", String.valueOf(n.intValue()));
+        }
+        for (String key : new String[]{"nudgeProbability", "morningProbability", "eveningProbability", "lowCostChance"}) {
+            if (body.get(key) instanceof Number n) {
+                store.set(K + key, String.valueOf(n.doubleValue()));
+            }
+        }
+        for (String key : new String[]{"nudgeMinHours", "nudgeMaxHours", "backoffMinDays", "backoffMaxDays",
+                "reentryMinDays", "reentryMaxDays", "maxBubbles"}) {
+            if (body.get(key) instanceof Number n) {
+                store.set(K + key, String.valueOf(n.intValue()));
+            }
         }
         nested(body, "morning", "morning.");
         nested(body, "evening", "evening.");
@@ -142,6 +164,58 @@ public class PushConfig {
 
     public int dailyLimit() {
         return num("dailyLimit", 3);
+    }
+
+    public double nudgeProbability() {
+        return dbl("nudgeProbability", 0.4);
+    }
+
+    public int nudgeMinHours() {
+        return num("nudgeMinHours", 2);
+    }
+
+    public int nudgeMaxHours() {
+        return num("nudgeMaxHours", 5);
+    }
+
+    public int backoffMinDays() {
+        return num("backoffMinDays", 2);
+    }
+
+    public int backoffMaxDays() {
+        return num("backoffMaxDays", 5);
+    }
+
+    public int reentryMinDays() {
+        return num("reentryMinDays", 2);
+    }
+
+    public int reentryMaxDays() {
+        return num("reentryMaxDays", 5);
+    }
+
+    public double morningProbability() {
+        return dbl("morningProbability", 0.75);
+    }
+
+    public double eveningProbability() {
+        return dbl("eveningProbability", 0.75);
+    }
+
+    public double lowCostChance() {
+        return dbl("lowCostChance", 0.4);
+    }
+
+    public int maxBubbles() {
+        return Math.max(1, Math.min(3, num("maxBubbles", 2)));
+    }
+
+    private double dbl(String key, double fallback) {
+        try {
+            return Double.parseDouble(store.get(K + key, String.valueOf(fallback)));
+        } catch (Exception e) {
+            return fallback;
+        }
     }
 
     private boolean bool(String key, boolean fallback) {

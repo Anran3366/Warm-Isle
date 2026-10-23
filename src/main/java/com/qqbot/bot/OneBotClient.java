@@ -132,6 +132,22 @@ public class OneBotClient {
         }
     }
 
+    /** 拍一拍（NapCat 支持 friend_poke）；失败返回 false，调用方降级为文本 */
+    public boolean sendPoke(long userId) {
+        try {
+            ObjectNode root = mapper.createObjectNode();
+            root.put("action", "friend_poke");
+            ObjectNode params = root.putObject("params");
+            params.put("user_id", userId);
+            root.put("echo", "poke_" + System.nanoTime());
+            send(root);
+            return true;
+        } catch (Exception e) {
+            log.debug("拍一拍失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
     /** 发送私聊语音（NapCat 会自行转码为 silk） */
     public void sendPrivateRecord(long userId, byte[] audio) {
         try {

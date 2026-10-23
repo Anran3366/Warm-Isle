@@ -217,7 +217,19 @@ public class Db {
             "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
             "UPDATE facts SET category='preference' WHERE category='偏好'",
             "UPDATE facts SET category='relationship' WHERE category='关系'",
-            "UPDATE facts SET category='event' WHERE category IN ('日程','其他')"
+            "UPDATE facts SET category='event' WHERE category IN ('日程','其他')",
+            "ALTER TABLE proactive_state ADD COLUMN mode TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN next_eligible_at TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN dnd_until TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN mood TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN mood_until TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN reentry_stage INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE proactive_state ADD COLUMN activity_hint TEXT",
+            "ALTER TABLE proactive_state ADD COLUMN activity_until TEXT",
+            "ALTER TABLE proactive_log ADD COLUMN channel TEXT",
+            "ALTER TABLE proactive_log ADD COLUMN hook TEXT",
+            "ALTER TABLE proactive_log ADD COLUMN bubble_count INTEGER NOT NULL DEFAULT 1",
+            "ALTER TABLE proactive_log ADD COLUMN reply_latency_sec INTEGER"
     };
 
     private final Path path;
