@@ -39,13 +39,16 @@ public class PromptBuilder {
     }
 
     private final com.qqbot.knowledge.KnowledgeStyleService styles;
+    private final com.qqbot.knowledge.KnowledgeRetrievalService retrieval;
 
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
-                         com.qqbot.knowledge.KnowledgeStyleService styles) {
+                         com.qqbot.knowledge.KnowledgeStyleService styles,
+                         com.qqbot.knowledge.KnowledgeRetrievalService retrieval) {
         this.props = props;
         this.facts = facts;
         this.personas = personas;
         this.styles = styles;
+        this.retrieval = retrieval;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
@@ -70,6 +73,10 @@ public class PromptBuilder {
         }
         for (ChatMessage m : history.subList(from, history.size())) {
             messages.add(Map.of("role", m.role(), "content", m.content()));
+        }
+        String knowledge = retrieval.contextFor(userText);
+        if (!knowledge.isBlank()) {
+            messages.add(Map.of("role", "system", "content", knowledge));
         }
         messages.add(Map.of("role", "user", "content", userText));
 

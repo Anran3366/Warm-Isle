@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：接入知识检索——聊天时按问题关键词/二元组检索知识库 content 切片，命中（score≥6）才把 top-3 注入 prompt；二元组权重调为 2 提升中文召回
+- 影响：后端 / 提示词
+- 提交：见本次提交
+
 ## 2026-10-23 14:30
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

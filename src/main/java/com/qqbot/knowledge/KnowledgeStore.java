@@ -229,7 +229,7 @@ public class KnowledgeStore {
                             // 二元组部分匹配
                             for (int i = 0; i + 2 <= t.length(); i++) {
                                 if (text.contains(t.substring(i, i + 2))) {
-                                    score += 1;
+                                    score += 2;
                                 }
                             }
                         }
