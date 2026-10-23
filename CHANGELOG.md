@@ -442,4 +442,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复 shared.db 的表情表未执行新列迁移（status/sent_count/last_sent_at 与 emoji_send_log），导致列表为空、审核接口 500
 - 影响：后端（SharedDb）
-- 提交：待填
+- 提交：843f25e
