@@ -575,4 +575,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：非消息事件日志增加原始 JSON（截断 800 字），用于确认好友申请事件的真实结构
 - 影响：后端（OneBotClient）
-- 提交：待填
+- 提交：2dac4f2
