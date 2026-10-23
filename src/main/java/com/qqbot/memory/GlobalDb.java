@@ -82,11 +82,6 @@ public class GlobalDb {
                 for (String ddl : SCHEMA) {
                     s.execute(ddl);
                 }
-                try {
-                    s.execute("ALTER TABLE bot_accounts ADD COLUMN data_owner INTEGER");
-                } catch (Exception ignored) {
-                    // 列已存在
-                }
                 migrateAccounts(c);
                 seedDefaultAccount(c);
             }

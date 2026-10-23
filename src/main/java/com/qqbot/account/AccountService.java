@@ -37,17 +37,14 @@ public class AccountService {
 
     private final GlobalDb globalDb;
     private final OneBotRegistry registry;
-    private final com.qqbot.memory.BotDataResolver dataResolver;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final String hostDir;
     private final String network;
 
     public AccountService(GlobalDb globalDb, OneBotRegistry registry,
-                          com.qqbot.memory.BotDataResolver dataResolver,
                           org.springframework.core.env.Environment env) {
         this.globalDb = globalDb;
         this.registry = registry;
-        this.dataResolver = dataResolver;
         this.hostDir = env.getProperty("ACCOUNT_HOST_DIR", "/opt/qqbot-src/deploy/linux/data/napcat-accounts");
         this.network = env.getProperty("ACCOUNT_COMPOSE_NETWORK", "ai-companion_default");
     }
@@ -88,8 +85,6 @@ public class AccountService {
         m.put("uiPort", rs.getInt("ui_port"));
         m.put("enabled", rs.getInt("enabled") == 1);
         m.put("createdAt", rs.getString("created_at"));
-        long dataOwner = rs.getLong("data_owner");
-        m.put("dataOwner", rs.wasNull() ? null : dataOwner);
         OneBotClient client = registry.get(id);
         boolean online = client != null && client.isConnected();
         m.put("online", online);
@@ -118,16 +113,16 @@ public class AccountService {
     // ---------- 新增账号 ----------
 
     public Map<String, Object> create(String name) throws Exception {
-        return create(name, null, "new");
+        return create(name, null, false);
     }
 
     /**
      * 新建账号。
      *
-     * @param sourceId 旧账号 id
-     * @param mode     new=全新；share=共用旧账号的数据（同一份库）；move=迁移后删除旧账号
+     * @param migrateFrom 要复用数据的旧账号 id；传 null 表示全新账号
+     * @param copyOnly    true = 复制一份（旧账号保留）；false = 迁移（旧账号删除）
      */
-    public Map<String, Object> create(String name, Long sourceId, String mode) throws Exception {
+    public Map<String, Object> create(String name, Long migrateFrom, boolean copyOnly) throws Exception {
         long id;
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement(
@@ -165,34 +160,27 @@ public class AccountService {
             result.put("id", id);
             result.put("container", container);
 
-            // 可选：共用旧账号的数据（同一份库），或者迁移后删除旧账号
-            String finalMode = mode == null ? "new" : mode;
-            if (sourceId != null && sourceId > 0 && sourceId != id && !"new".equals(finalMode)) {
+            // 可选：复用旧账号的数据。copyOnly=true 只复制，旧账号保留
+            if (migrateFrom != null && migrateFrom > 0 && migrateFrom != id) {
                 try {
-                    if ("share".equals(finalMode)) {
-                        try (Connection c = globalDb.open();
-                             PreparedStatement ps = c.prepareStatement(
-                                     "UPDATE bot_accounts SET data_owner=? WHERE id=?")) {
-                            ps.setLong(1, sourceId);
-                            ps.setLong(2, id);
-                            ps.executeUpdate();
-                        }
-                        dataResolver.reload();
-                        result.put("shared", true);
-                        result.put("sharedFrom", sourceId);
-                        log.info("账号数据共用完成 from={} to={}", sourceId, id);
+                    migrateData(migrateFrom, id);
+                    if (copyOnly) {
+                        result.put("copied", true);
+                        result.put("copiedFrom", migrateFrom);
+                        log.info("账号数据复制完成 from={} to={}（旧账号保留）", migrateFrom, id);
                     } else {
-                        migrateData(sourceId, id);
-                        delete(sourceId);
+                        delete(migrateFrom);
                         result.put("migrated", true);
-                        result.put("migratedFrom", sourceId);
-                        log.info("账号数据迁移完成 from={} to={}", sourceId, id);
+                        result.put("migratedFrom", migrateFrom);
+                        log.info("账号数据迁移完成 from={} to={}", migrateFrom, id);
                     }
                 } catch (Exception e) {
-                    result.put("shared", false);
+                    result.put(copyOnly ? "copied" : "migrated", false);
                     result.put("migrateMessage", String.valueOf(e.getMessage()));
-                    log.warn("账号数据复用失败 from={} to={}: {}", sourceId, id, e.getMessage());
+                    log.warn("账号数据复用失败 from={} to={}: {}", migrateFrom, id, e.getMessage());
                 }
+            } else {
+                result.put("migrated", false);
             }
             return result;
         } catch (Exception e) {
@@ -378,9 +366,6 @@ public class AccountService {
         Map<String, Object> row = get(id);
         if (row == null) {
             return Map.of("ok", false, "message", "账号不存在");
-        }
-        if (dataResolver.sharedByOthers(id)) {
-            return Map.of("ok", false, "message", "该账号的数据正被其他账号共用，请先解除共用");
         }
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM bot_accounts");

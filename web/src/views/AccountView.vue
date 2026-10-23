@@ -80,7 +80,7 @@
         <el-form-item label="数据">
           <el-radio-group v-model="createMode">
             <el-radio value="new">全新账号</el-radio>
-            <el-radio value="share">共用旧账号数据</el-radio>
+            <el-radio value="copy">复制旧账号数据</el-radio>
             <el-radio value="move">迁移旧账号数据</el-radio>
           </el-radio-group>
         </el-form-item>
@@ -95,12 +95,12 @@
           </el-select>
         </el-form-item>
         <el-alert
-          v-if="createMode === 'share' && migrateFrom"
-          type="success"
+          v-if="createMode === 'copy' && migrateFrom"
+          type="info"
           :closable="false"
           show-icon
-          title="两个账号共用同一份数据"
-          description="聊天记录、记忆、人设、配置完全同步：用户加哪个号，看到的都是同一段对话。"
+          title="旧账号保留，数据复制一份"
+          description="新账号从这份数据开始独立运行；之后两边各聊各的，互不覆盖。"
         />
         <el-alert
           v-if="createMode === 'move' && migrateFrom"
@@ -183,7 +183,7 @@ const loading = ref(false)
 const creating = ref(false)
 const createVisible = ref(false)
 const createName = ref('')
-const createMode = ref<'new' | 'share' | 'move'>('new')
+const createMode = ref<'new' | 'copy' | 'move'>('new')
 const migrateFrom = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 
@@ -264,14 +264,14 @@ async function doCreate() {
       id: number
       message?: string
       migrated?: boolean
-      shared?: boolean
+      copied?: boolean
       migrateMessage?: string
     }>('/account/create', {
       method: 'POST',
       body: {
         name: createName.value.trim() || `账号 ${items.value.length + 1}`,
-        mode: createMode.value,
-        sourceId: createMode.value === 'new' ? null : migrateFrom.value
+        migrateFrom: createMode.value === 'new' ? null : migrateFrom.value,
+        copyOnly: createMode.value === 'copy'
       }
     })
     if (!r.ok) {
@@ -279,8 +279,8 @@ async function doCreate() {
       return
     }
     createVisible.value = false
-    if (createMode.value === 'share' && r.shared) {
-      ElMessage.success('已创建新账号，与旧账号共用同一份数据')
+    if (createMode.value === 'copy' && r.copied) {
+      ElMessage.success('已创建新账号，旧账号数据已复制（旧账号保留）')
     } else if (createMode.value === 'move' && r.migrated) {
       ElMessage.success('已创建新账号，旧账号数据已迁移并删除旧账号')
     } else if (createMode.value !== 'new' && r.migrateMessage) {
