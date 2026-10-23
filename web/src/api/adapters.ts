@@ -84,6 +84,12 @@ export const DEFAULT_SETTINGS: Settings = {
     maxSize: 1024,
     dailyLimit: 30,
     emojiAutoImport: true
+  },
+  reply: {
+    maxChars: 60,
+    splitDelayMs: 1200,
+    typingMs: 600,
+    adaptive: true
   }
 }
 
@@ -98,8 +104,12 @@ function bool(value: unknown, fallback: boolean): boolean {
 
 /** 后端可能少给字段或带额外字段（如 maxTokens），这里补全成前端 Settings */
 export function normalizeSettings(raw: unknown): Settings {
-  const value = (raw ?? {}) as Partial<Settings> & { vision?: Partial<Settings['vision']> }
+  const value = (raw ?? {}) as Partial<Settings> & {
+    vision?: Partial<Settings['vision']>
+    reply?: Partial<Settings['reply']>
+  }
   const vision: Partial<Settings['vision']> = value.vision ?? {}
+  const reply: Partial<Settings['reply']> = value.reply ?? {}
   return {
     model: typeof value.model === 'string' && value.model.trim() ? value.model : DEFAULT_SETTINGS.model,
     temperature: num(value.temperature, DEFAULT_SETTINGS.temperature),
@@ -112,6 +122,12 @@ export function normalizeSettings(raw: unknown): Settings {
       maxSize: num(vision.maxSize, DEFAULT_SETTINGS.vision.maxSize),
       dailyLimit: num(vision.dailyLimit, DEFAULT_SETTINGS.vision.dailyLimit),
       emojiAutoImport: bool(vision.emojiAutoImport, DEFAULT_SETTINGS.vision.emojiAutoImport)
+    },
+    reply: {
+      maxChars: num(reply.maxChars, DEFAULT_SETTINGS.reply.maxChars),
+      splitDelayMs: num(reply.splitDelayMs, DEFAULT_SETTINGS.reply.splitDelayMs),
+      typingMs: num(reply.typingMs, DEFAULT_SETTINGS.reply.typingMs),
+      adaptive: bool(reply.adaptive, DEFAULT_SETTINGS.reply.adaptive)
     }
   }
 }

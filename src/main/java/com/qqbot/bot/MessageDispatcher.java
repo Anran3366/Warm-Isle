@@ -31,6 +31,8 @@ public class MessageDispatcher {
     private final ObjectProvider<OneBotClient> clientProvider;
     private final ProactiveService proactive;
     private final ImageService imageService;
+    private final com.qqbot.chat.ReplyComposer composer;
+    private final com.qqbot.chat.MoodService moods;
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
     private final com.qqbot.topic.TopicBlockService topicBlock;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
@@ -52,6 +54,8 @@ public class MessageDispatcher {
                              ObjectProvider<OneBotClient> clientProvider,
                              ProactiveService proactive,
                              ImageService imageService,
+                             com.qqbot.chat.ReplyComposer composer,
+                             com.qqbot.chat.MoodService moods,
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
@@ -60,6 +64,8 @@ public class MessageDispatcher {
         this.clientProvider = clientProvider;
         this.proactive = proactive;
         this.imageService = imageService;
+        this.composer = composer;
+        this.moods = moods;
         this.emojiReplier = emojiReplier;
         this.topicBlock = topicBlock;
         this.chatVoice = chatVoice;
@@ -149,13 +155,22 @@ public class MessageDispatcher {
 
                 String suffix = proactive.onUserMessage(userId);
                 proactive.maybeCreateFollowup(userId, userText);
+                moods.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();
                     if (client != null) {
                         boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client);
                         if (!voiceSent) {
-                            client.sendPrivate(userId, reply);
+                            var parts = composer.split(reply);
+                            for (int i = 0; i < parts.size(); i++) {
+                                String part = parts.get(i);
+                                composer.sleep(composer.delayFor(part));
+                                client.sendPrivate(userId, part);
+                                if (i < parts.size() - 1) {
+                                    composer.sleep(composer.betweenDelay());
+                                }
+                            }
                             emojiReplier.maybeSend(userId, userText, client);
                         }
                     }

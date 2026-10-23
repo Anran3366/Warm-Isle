@@ -28,13 +28,16 @@ public class ChatVoiceReplier {
     private final SettingStore settings;
     private final MessageStore messages;
     private final BotProperties props;
+    private final com.qqbot.chat.MoodService moods;
 
     public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
-                            BotProperties props) {
+                            BotProperties props,
+                            com.qqbot.chat.MoodService moods) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
         this.props = props;
+        this.moods = moods;
     }
 
     /**
@@ -48,7 +51,7 @@ public class ChatVoiceReplier {
             if (!Boolean.parseBoolean(settings.get("voice.chatEnabled", "true"))) {
                 return false;
             }
-            if (!rollChance()) {
+            if (!rollChance(userId)) {
                 return false;
             }
             if (!withinLimits()) {
@@ -72,10 +75,25 @@ public class ChatVoiceReplier {
     }
 
     /** 全天按配置概率用语音（0 表示从不主动用语音） */
-    private boolean rollChance() {
+    private boolean rollChance(long userId) {
         double probability = props.getVoice().getChatProbability();
         if (probability <= 0) {
             return false;
+        }
+        int hour = java.time.LocalTime.now().getHour();
+        // 深夜更愿意发语音
+        if (hour >= 22 || hour < 1) {
+            probability = Math.min(1, probability * 1.8);
+        } else if (hour < 7) {
+            probability = Math.min(1, probability * 1.3);
+        }
+        // 对方情绪低落时，更常用语音安慰
+        try {
+            if (moods.mood(userId) <= -0.3) {
+                probability = Math.min(1, probability * 1.5);
+            }
+        } catch (Exception ignored) {
+            // 心情读取失败不影响
         }
         return ThreadLocalRandom.current().nextDouble() < probability;
     }

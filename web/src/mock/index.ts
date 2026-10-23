@@ -104,7 +104,8 @@ let settings: Settings = {
   dailyBudget: 1.0,
   contextRounds: 20,
   maxTokens: 400,
-  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true }
+  vision: { enabled: true, maxPerMessage: 3, maxSize: 1024, dailyLimit: 30, emojiAutoImport: true },
+  reply: { maxChars: 60, splitDelayMs: 1200, typingMs: 600, adaptive: true }
 }
 
 let topicBlock: TopicBlockConfig = defaultTopicBlock()

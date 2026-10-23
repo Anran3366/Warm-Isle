@@ -96,7 +96,8 @@ let settings: Settings = {
   dailyBudget: 1.0,
   contextRounds: 20,
   maxTokens: 400,
-  vision: { enabled: false, maxPerMessage: 3, maxSize: 1024, dailyLimit: 0, emojiAutoImport: false }
+  vision: { enabled: false, maxPerMessage: 3, maxSize: 1024, dailyLimit: 0, emojiAutoImport: false },
+  reply: { maxChars: 60, splitDelayMs: 1200, typingMs: 600, adaptive: true }
 }
 
 const logs: LogLine[] = []

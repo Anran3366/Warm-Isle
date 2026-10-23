@@ -54,6 +54,16 @@ public class SettingsService {
                     props.getVoice().getChatProbability()));
             props.getVoice().setDailyLimit(parseInt(store.get("voice.dailyLimit", null),
                     props.getVoice().getDailyLimit()));
+            props.getReply().setMaxChars(parseInt(store.get(PREFIX + "reply.maxChars", null),
+                    props.getReply().getMaxChars()));
+            props.getReply().setSplitDelayMs(parseInt(store.get(PREFIX + "reply.splitDelayMs", null),
+                    (int) props.getReply().getSplitDelayMs()));
+            props.getReply().setTypingMs(parseInt(store.get(PREFIX + "reply.typingMs", null),
+                    (int) props.getReply().getTypingMs()));
+            String adaptive = store.get(PREFIX + "reply.adaptive", null);
+            if (adaptive != null) {
+                props.getReply().setAdaptive(Boolean.parseBoolean(adaptive));
+            }
             props.getAdmin().setDailyBudget(parseDouble(store.get(PREFIX + "dailyBudget", null),
                     props.getAdmin().getDailyBudget()));
             props.getLlm().setHistoryRounds(parseInt(store.get(PREFIX + "contextRounds", null),
@@ -79,6 +89,13 @@ public class SettingsService {
         vision.put("dailyLimit", props.getImage().getDailyLimit());
         vision.put("emojiAutoImport", false);
         body.put("vision", vision);
+
+        Map<String, Object> reply = new LinkedHashMap<>();
+        reply.put("maxChars", props.getReply().getMaxChars());
+        reply.put("splitDelayMs", props.getReply().getSplitDelayMs());
+        reply.put("typingMs", props.getReply().getTypingMs());
+        reply.put("adaptive", props.getReply().isAdaptive());
+        body.put("reply", reply);
         return body;
     }
 
@@ -91,6 +108,26 @@ public class SettingsService {
         apply(body, "maxTokens", v -> props.getLlm().setMaxTokens((int) toDouble(v, 400)));
         apply(body, "contextRounds", v -> props.getLlm().setHistoryRounds((int) toDouble(v, 20)));
         apply(body, "dailyBudget", v -> props.getAdmin().setDailyBudget(toDouble(v, 1.0)));
+
+        Object replyObj = body.get("reply");
+        if (replyObj instanceof Map<?, ?> reply) {
+            if (reply.get("maxChars") instanceof Number n) {
+                props.getReply().setMaxChars(Math.max(20, Math.min(200, n.intValue())));
+                store.set(PREFIX + "reply.maxChars", String.valueOf(props.getReply().getMaxChars()));
+            }
+            if (reply.get("splitDelayMs") instanceof Number n) {
+                props.getReply().setSplitDelayMs(Math.max(0, Math.min(5000, n.longValue())));
+                store.set(PREFIX + "reply.splitDelayMs", String.valueOf(props.getReply().getSplitDelayMs()));
+            }
+            if (reply.get("typingMs") instanceof Number n) {
+                props.getReply().setTypingMs(Math.max(0, Math.min(5000, n.longValue())));
+                store.set(PREFIX + "reply.typingMs", String.valueOf(props.getReply().getTypingMs()));
+            }
+            if (reply.get("adaptive") instanceof Boolean b) {
+                props.getReply().setAdaptive(b);
+                store.set(PREFIX + "reply.adaptive", b.toString());
+            }
+        }
 
         Object visionObj = body.get("vision");
         if (visionObj instanceof Map<?, ?> vision) {

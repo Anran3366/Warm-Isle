@@ -110,6 +110,17 @@ export interface VisionConfig {
   emojiAutoImport: boolean
 }
 
+export interface ReplyConfig {
+  /** 单条最大字数，超过就拆条 */
+  maxChars: number
+  /** 两条之间的间隔（毫秒） */
+  splitDelayMs: number
+  /** 发送前的基础延迟（模拟打字，毫秒） */
+  typingMs: number
+  /** 按对方消息长短自适应 */
+  adaptive: boolean
+}
+
 export interface Settings {
   model: string
   temperature: number
@@ -117,6 +128,7 @@ export interface Settings {
   contextRounds: number
   maxTokens: number
   vision: VisionConfig
+  reply: ReplyConfig
 }
 
 /** 话题屏蔽：命中后机器人的处理方式 */

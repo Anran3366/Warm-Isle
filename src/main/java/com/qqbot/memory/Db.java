@@ -130,6 +130,13 @@ public class Db {
             """,
             "CREATE INDEX IF NOT EXISTS idx_proactive_qq_time ON proactive_log(qq_id, sent_at)",
             """
+            CREATE TABLE IF NOT EXISTS user_mood (
+              qq_id INTEGER PRIMARY KEY,
+              mood REAL NOT NULL DEFAULT 0,
+              updated_at TEXT
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS knowledge_docs (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               filename TEXT NOT NULL,

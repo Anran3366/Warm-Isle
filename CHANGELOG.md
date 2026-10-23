@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-10-23 15:00
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：让聊天更像人（P0/P1/P3/P4）：
+  1) 提示词加“说话方式”硬规则（短句/口语/不用书面语/AI 味词表），当前时间移到末尾减少缓存失效；
+  2) 回复拆条发送（按句切分、合并碎句、最多 3 条、带打字延迟与条间间隔）；
+  3) 新增心情状态机 user_mood（正负向词更新、随时间衰减、注入提示词）；
+  4) 语音概率按深夜/低落情绪上调；
+  5) 参数可在后台「回复形态」调整（maxChars/splitDelayMs/typingMs/adaptive）
+- 影响：后端 / 前端 / 数据库
+- 提交：见本次提交
+
 ## 2026-10-23 14:48
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

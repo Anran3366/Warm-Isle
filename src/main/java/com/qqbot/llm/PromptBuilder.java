@@ -40,26 +40,33 @@ public class PromptBuilder {
 
     private final com.qqbot.knowledge.KnowledgeStyleService styles;
     private final com.qqbot.knowledge.KnowledgeRetrievalService retrieval;
+    private final com.qqbot.chat.MoodService moods;
 
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
                          com.qqbot.knowledge.KnowledgeStyleService styles,
-                         com.qqbot.knowledge.KnowledgeRetrievalService retrieval) {
+                         com.qqbot.knowledge.KnowledgeRetrievalService retrieval,
+                         com.qqbot.chat.MoodService moods) {
         this.props = props;
         this.facts = facts;
         this.personas = personas;
         this.styles = styles;
         this.retrieval = retrieval;
+        this.moods = moods;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
         String personaText = personaText();
         String factsBlock = profileBlock(userId);
         String styleBlock = styleBlock();
+        String moodLine = moodLine(userId);
+        String adaptive = adaptiveHint(userText);
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
-                + "\n当前时间：" + LocalDateTime.now().format(TIME)
-                + "。回答要像真人发微信，不要复述时间。"
-                + (factsBlock.isEmpty() ? "" : "\n" + factsBlock);
+                + "\n\n" + SPEAKING_RULES
+                + (moodLine.isEmpty() ? "" : "\n" + moodLine)
+                + (adaptive.isEmpty() ? "" : "\n" + adaptive)
+                + (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
+                + "\n当前时间：" + LocalDateTime.now().format(TIME) + "，不要复述时间。";
 
         List<Map<String, String>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content", system));
@@ -88,6 +95,39 @@ public class PromptBuilder {
     /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */
     public LastPrompt preview() {
         return last != null ? last : new LastPrompt("", "", "", "", 0);
+    }
+
+    private static final String SPEAKING_RULES = """
+            说话方式（重要）：
+            - 像发微信，短句为主，一次最多两句；超过 50 字就停一下，等对方回。
+            - 不用书面语、不用列表、不用“首先其次”，不说“建议”“希望对你有所帮助”“作为AI”。
+            - 少用句号，多用逗号、省略号、语气词（嗯、啊、呀、嘛、吧）。
+            - 对方说得少你就更少；对方说得多可以多聊两句。
+            - 不确定就直说“不太确定”，别编。
+            """;
+
+    /** 当前心情（无情绪状态时为空） */
+    private String moodLine(long userId) {
+        try {
+            return moods.describe(userId);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** 按对方消息长短给出回复长度提示 */
+    private String adaptiveHint(String userText) {
+        if (!props.getReply().isAdaptive() || userText == null) {
+            return "";
+        }
+        int n = userText.length();
+        if (n <= 6) {
+            return "对方这句很短，你最多回一句，越短越好。";
+        }
+        if (n <= 30) {
+            return "正常聊，一两句就行。";
+        }
+        return "对方说了挺多，你可以多聊两句，但别超过三句。";
     }
 
     /** 从知识库轮换出来的说话风格样本 */

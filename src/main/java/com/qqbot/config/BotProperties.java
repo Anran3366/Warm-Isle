@@ -19,6 +19,7 @@ public class BotProperties {
     private final Image image = new Image();
     private final Admin admin = new Admin();
     private final Voice voice = new Voice();
+    private final Reply reply = new Reply();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -51,6 +52,10 @@ public class BotProperties {
         return voice;
     }
 
+    public Reply getReply() {
+        return reply;
+    }
+
     /** 聊天中发语音的策略 */
     public static class Voice {
         /** 用语音回复的概率（0~1），0 表示从不主动发 */
@@ -73,6 +78,50 @@ public class BotProperties {
 
         public void setDailyLimit(int dailyLimit) {
             this.dailyLimit = dailyLimit;
+        }
+    }
+
+    /** 回复形态（像人发微信） */
+    public static class Reply {
+        /** 单条最大字数，超过就拆条 */
+        private int maxChars = 60;
+        /** 两条之间的间隔（毫秒） */
+        private long splitDelayMs = 1200;
+        /** 发送前的基础延迟（模拟打字） */
+        private long typingMs = 600;
+        /** 是否根据对方消息长短自适应 */
+        private boolean adaptive = true;
+
+        public int getMaxChars() {
+            return maxChars;
+        }
+
+        public void setMaxChars(int maxChars) {
+            this.maxChars = maxChars;
+        }
+
+        public long getSplitDelayMs() {
+            return splitDelayMs;
+        }
+
+        public void setSplitDelayMs(long splitDelayMs) {
+            this.splitDelayMs = splitDelayMs;
+        }
+
+        public long getTypingMs() {
+            return typingMs;
+        }
+
+        public void setTypingMs(long typingMs) {
+            this.typingMs = typingMs;
+        }
+
+        public boolean isAdaptive() {
+            return adaptive;
+        }
+
+        public void setAdaptive(boolean adaptive) {
+            this.adaptive = adaptive;
         }
     }
 

@@ -101,6 +101,31 @@
           </el-form-item>
         </el-form>
       </div>
+      <div class="card form-card">
+        <h3 class="section-title">回复形态（像人发微信）</h3>
+        <el-form :model="form.reply" label-width="140px" class="settings-form">
+          <el-form-item label="单条最大字数">
+            <el-input-number v-model="form.reply.maxChars" :min="20" :max="200" :step="10" />
+            <span class="form-suffix">字（超过就拆成几条发）</span>
+          </el-form-item>
+          <el-form-item label="拆条间隔">
+            <el-input-number v-model="form.reply.splitDelayMs" :min="0" :max="5000" :step="200" />
+            <span class="form-suffix">毫秒</span>
+          </el-form-item>
+          <el-form-item label="打字延迟">
+            <el-input-number v-model="form.reply.typingMs" :min="0" :max="5000" :step="200" />
+            <span class="form-suffix">毫秒（每条发送前的基础等待）</span>
+          </el-form-item>
+          <el-form-item label="自适应长度">
+            <el-switch v-model="form.reply.adaptive" />
+            <span class="form-hint">对方说得少就回得更短</span>
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="saving" @click="save">保存设置</el-button>
+            <span v-if="isDirty" class="unsaved-hint">有未保存的修改</span>
+          </el-form-item>
+        </el-form>
+      </div>
     </template>
 
     <div v-else class="card error-card">

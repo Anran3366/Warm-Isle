@@ -78,7 +78,8 @@ describe('normalizeSettings', () => {
       dailyBudget: 2.5,
       contextRounds: 12,
       maxTokens: 600,
-      vision: { enabled: false, maxPerMessage: 2, maxSize: 768, dailyLimit: 10, emojiAutoImport: false }
+      vision: { enabled: false, maxPerMessage: 2, maxSize: 768, dailyLimit: 10, emojiAutoImport: false },
+      reply: { maxChars: 60, splitDelayMs: 1200, typingMs: 600, adaptive: true }
     })
   })
 
