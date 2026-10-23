@@ -393,4 +393,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：主动消息调度改为遍历所有机器人账号，在各自 BotContext 内判断/发送（此前只跑默认账号的库，且固定用默认连接发消息）
 - 影响：后端（ProactiveService）
-- 提交：待填
+- 提交：db01c3d
