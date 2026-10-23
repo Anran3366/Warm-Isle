@@ -568,4 +568,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：记录所有非 message 事件（post_type/request_type/notice_type/user_id/flag），用于定位好友申请事件为何没进后台
 - 影响：后端（OneBotClient）
-- 提交：待填
+- 提交：84535ad
