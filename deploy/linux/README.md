@@ -141,3 +141,50 @@ crontab -e
 | 服务管理 | NSSM | systemd / docker restart |
 | 备份镜像 | `F:\backup` | 自行配置（本地目录 / rclone） |
 | 免扫码登录 | 未实现 | 同样未实现 |
+
+---
+
+## 11. 自动部署（两种方式，二选一）
+
+### 方式 A：Windows 构建后上传（推荐，停机 10 秒）
+
+适合"先在 Windows 验证，再上云"的流程。在 Windows 仓库根目录执行：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy-to-server.ps1 -Server root@1.2.3.4
+```
+
+它会：构建 → `scp target/qqbot.jar` → 远程 `docker compose up -d --build qqbot`。
+
+跳过构建、直接推现有 jar：
+
+```powershell
+powershell -ExecutionPolicy Bypass -File scripts\deploy-to-server.ps1 -Server root@1.2.3.4 -SkipBuild
+```
+
+### 方式 B：服务器定时拉取（零额外容器，停机 2–3 分钟）
+
+服务器上每 5 分钟检查一次 Gitee，有新提交就构建重启：
+
+```bash
+sudo cp /opt/qqbot-src/deploy/linux/systemd/qqbot-autodeploy.{service,timer} /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now qqbot-autodeploy.timer
+
+# 手动触发一次
+sudo systemctl start qqbot-autodeploy.service
+# 看日志
+journalctl -u qqbot-autodeploy -f
+```
+
+脚本 `auto-deploy.sh` 的行为：
+
+1. `flock` 防并发；
+2. 有新提交 → **先停 qqbot/guard 腾内存**（2C4G 同时构建会 OOM）；
+3. `git pull` → `build-jar.sh`；
+4. 构建失败 → 回滚代码、恢复旧容器；
+5. 启动后做 `/api/ping` 健康检查，失败则保留现场并退出非零。
+
+> 不需要额外的"部署容器"。真要容器化 CI，可选 watchtower（约 20MB 内存），
+> 但需要先把镜像推到 registry，收益不大。
+
