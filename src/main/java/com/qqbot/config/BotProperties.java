@@ -84,7 +84,7 @@ public class BotProperties {
     /** 回复形态（像人发微信） */
     public static class Reply {
         /** 单条最大字数，超过就拆条 */
-        private int maxChars = 60;
+        private int maxChars = 40;
         /** 两条之间的间隔（毫秒） */
         private long splitDelayMs = 1200;
         /** 发送前的基础延迟（模拟打字） */

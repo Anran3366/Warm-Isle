@@ -73,6 +73,25 @@ public class ReplyComposer {
         if (merged.isEmpty()) {
             merged.add(text);
         }
+
+        // 再按逗号拆一次：长句里的停顿，真人会分成两条发
+        List<String> commaSplit = new ArrayList<>();
+        for (String m : merged) {
+            if (m.length() >= 16 && (m.contains("，") || m.contains(","))) {
+                int idx = m.indexOf('，') > 0 ? m.indexOf('，') : m.indexOf(',');
+                String left = m.substring(0, idx).trim();
+                String right = m.substring(idx + 1).trim();
+                if (left.length() >= 5 && right.length() >= 4) {
+                    commaSplit.add(left);
+                    commaSplit.add(right);
+                    continue;
+                }
+            }
+            commaSplit.add(m);
+        }
+        if (commaSplit.size() > 1) {
+            merged = commaSplit;
+        }
         return merged.size() > 3 ? merged.subList(0, 3) : merged;
     }
 

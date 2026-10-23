@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 15:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：拆条规则细化——长句按逗号再拆一次（≥16 字且含逗号），单条上限默认 60→40 字，更接近真人连发两条
+- 影响：后端 / 回复形态
+- 提交：见本次提交
+
 ## 2026-10-23 15:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
