@@ -45,6 +45,11 @@ public class AccountController {
                 .header("Cache-Control", "no-store").body(png);
     }
 
+    @DeleteMapping("/{id}")
+    public Map<String, Object> delete(@PathVariable long id) throws Exception {
+        return account.delete(id);
+    }
+
     @PostMapping("/{id}/logout")
     public Map<String, Object> logout(@PathVariable long id) throws Exception {
         return account.logout(id);

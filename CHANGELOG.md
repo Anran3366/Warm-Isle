@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 20:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：① 修复新账号 QQ 号解析错误（onebot11_ 前缀里的数字被算进 QQ 号）；② 新增删除账号（停连接、删容器、删账号库，默认账号不可删）；③ 看门狗只在登录成功（出现 onebot11_*.json）后才补 WS 配置并重启，避免把扫码中的二维码顶掉
+- 影响：后端 / 前端
+- 提交：见本次提交
+
 ## 2026-10-23 20:35
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

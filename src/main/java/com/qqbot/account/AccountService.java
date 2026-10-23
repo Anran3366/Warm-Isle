@@ -227,6 +227,41 @@ public class AccountService {
         return p == null ? null : Files.readAllBytes(p);
     }
 
+    /** 删除账号：停连接、删容器、删该账号数据库 */
+    public Map<String, Object> delete(long id) throws Exception {
+        Map<String, Object> row = get(id);
+        if (row == null) {
+            return Map.of("ok", false, "message", "账号不存在");
+        }
+        if (id <= 1) {
+            return Map.of("ok", false, "message", "默认账号不能删除");
+        }
+        registry.stop(id);
+        String container = String.valueOf(row.get("container"));
+        try {
+            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                    "http://localhost/containers/" + container + "/stop");
+        } catch (Exception ignored) {
+            // 容器可能已停止
+        }
+        exec("curl", "-s", "-X", "DELETE", "--unix-socket", SOCKET,
+                "http://localhost/containers/" + container + "?force=1");
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM bot_accounts WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        }
+        try {
+            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db"));
+            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-wal"));
+            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-shm"));
+        } catch (Exception e) {
+            log.warn("删除账号库失败: {}", e.getMessage());
+        }
+        log.info("已删除账号 id={} container={}", id, container);
+        return Map.of("ok", true);
+    }
+
     // ---------- 下线 ----------
 
     public Map<String, Object> logout(long id) throws Exception {
@@ -285,10 +320,13 @@ public class AccountService {
                                     && f.getFileName().toString().endsWith(".json"))
                             .findFirst().orElse(null);
                     if (cfg == null) {
+                        // 还没登录成功（NapCat 登录后才写 onebot11 配置），继续等
                         continue;
                     }
                     String name = cfg.getFileName().toString();
-                    long realQq = Long.parseLong(name.replaceAll("\\D", ""));
+                    // onebot11_<qq>.json：只取前缀之后的部分，避免把 "onebot11" 里的数字算进去
+                    String digits = name.replaceFirst("^onebot11_", "").replaceFirst("\\.json$", "");
+                    long realQq = Long.parseLong(digits.replaceAll("\\D", ""));
                     patchWebsocket(cfg);
                     try (Connection c = globalDb.open();
                          PreparedStatement ps = c.prepareStatement("UPDATE bot_accounts SET qq_id=? WHERE id=?")) {

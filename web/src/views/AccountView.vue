@@ -32,6 +32,7 @@
         <div class="actions">
           <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
           <el-button size="small" type="danger" plain :disabled="!a.online" @click="logout(a)">下线</el-button>
+          <el-button size="small" type="danger" link :disabled="a.id === 1" @click="removeAccount(a)">删除</el-button>
         </div>
       </div>
       <el-empty v-if="!loading && !items.length" description="还没有账号" :image-size="80" />
@@ -211,6 +212,17 @@ async function removeQq(id: number, qq: number) {
   const next = (whitelists.value[id] ?? []).filter(x => x !== qq)
   const r = await api<{ ids: number[] }>(`/account/${id}/whitelist`, { method: 'PUT', body: { ids: next } })
   whitelists.value[id] = r.ids ?? []
+}
+
+async function removeAccount(a: Account) {
+  await ElMessageBox.confirm(`删除「${a.name || a.id}」？容器和数据都会被删除，不可恢复`, '删除账号', { type: 'warning' })
+  const r = await api<{ ok: boolean, message?: string }>(`/account/${a.id}`, { method: 'DELETE' })
+  if (!r.ok) {
+    ElMessage.error(r.message ?? '删除失败')
+    return
+  }
+  ElMessage.success('已删除')
+  await load()
 }
 
 async function logout(a: Account) {
