@@ -3,6 +3,7 @@
 一个跑在 Windows 台式机上的私人 QQ 陪聊机器人：会聊天、记得住你、发表情包、偶尔发语音条，并能在合适的时候主动关心你。
 
 > 完整方案见 [PLAN.md](PLAN.md) ｜ 当前进度见 [docs/STATUS.md](docs/STATUS.md) ｜ 运维见 [docs/runbook.md](docs/runbook.md)
+> 部署：Windows 见 `scripts/setup.bat`，Linux 全云见 [deploy/linux/README.md](deploy/linux/README.md)
 
 ## 技术栈
 
