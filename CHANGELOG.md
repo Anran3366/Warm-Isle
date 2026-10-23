@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:48
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复自动部署顺序——先判断是否有代码变更，再停服务；构建前停 qqbot+guard（此前“只停 guard”导致内存不足、qqbot 被 OOM 杀，退出码 137）
+- 影响：部署脚本
+- 提交：见本次提交
+
 ## 2026-10-23 14:42
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

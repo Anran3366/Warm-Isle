@@ -35,27 +35,26 @@ fi
 
 log "发现新提交 ${REMOTE:0:8}（本地 ${LOCAL:0:8}），开始部署"
 
-# 1) 只停 guard（常驻约 1G），qqbot 保持在线接收消息
-log "暂停 guard 腾内存"
-"${COMPOSE[@]}" stop guard >/dev/null 2>&1 || true
-
-# 2) 拉代码
+# 1) 拉代码（此时服务仍在跑）
 log "拉取代码"
 if ! git pull --ff-only origin main; then
-  log "git pull 失败，回滚到旧版本并恢复服务"
+  log "git pull 失败，回滚到旧版本"
   git reset --hard "$LOCAL"
-  "${COMPOSE[@]}" up -d >/dev/null 2>&1 || true
   exit 1
 fi
 
-# 2.5) 只有代码变动才重建（纯文档/脚本改动直接跳过，避免无谓停机）
+# 2) 只有代码变动才重建（纯文档/脚本改动直接跳过，不停机）
 CHANGED="$(git diff --name-only "$LOCAL" "$REMOTE" || true)"
 if ! echo "$CHANGED" | grep -qE '^(src/|web/|pom.xml|guard/|deploy/linux/Dockerfile|deploy/linux/guard/)'; then
   log "本次仅文档/脚本变更，跳过构建与重启"
   exit 0
 fi
 
-# 3) 构建
+# 3) 停 qqbot/guard 腾内存（2C4G 同时构建会 OOM，实测 137）
+log "停止 qqbot/guard"
+"${COMPOSE[@]}" stop qqbot guard >/dev/null 2>&1 || true
+
+# 4) 构建
 log "构建 jar（前端 + 后端）"
 export MAVEN_OPTS="${MAVEN_OPTS:--Xmx768m}"
 if ! bash "$DEPLOY/build-jar.sh" >>"$ROOT/logs/deploy.log" 2>&1; then
