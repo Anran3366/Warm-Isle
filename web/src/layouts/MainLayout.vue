@@ -63,7 +63,7 @@
         </div>
         <div class="header-right">
           <el-select
-            v-if="whitelist.length > 1"
+            v-if="whitelist.length > 0"
             v-model="activeQq"
             size="small"
             class="user-select"
