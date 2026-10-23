@@ -631,4 +631,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：可聊天 QQ 配置改为从机器人好友列表模糊搜索选择（保留手动输入），新增 /api/account/{id}/friends 接口
 - 影响：后端（OneBotClient/AccountController）/ 前端（AccountView）
-- 提交：待填
+- 提交：86d9893
