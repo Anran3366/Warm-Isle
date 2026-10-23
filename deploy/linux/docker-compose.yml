@@ -75,15 +75,14 @@ services:
     mem_limit: 700m
 
   # ── 可选：自动 HTTPS 反代（有域名时启用）──────────────────────
-  # caddy:
-  #   image: caddy:2-alpine
-  #   container_name: caddy
-  #   restart: unless-stopped
-  #   ports:
-  #     - "80:80"
-  #     - "443:443"
-  #   volumes:
-  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
-  #     - ./data/caddy:/data
-  #   depends_on:
-  #     - qqbot
+  # 反向代理：对外 80（无域名时），有域名后自动 HTTPS
+  caddy:
+    image: caddy:2-alpine
+    container_name: caddy
+    restart: unless-stopped
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./data/caddy:/data
+    depends_on:
+      - qqbot

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 16:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：启用 Caddy 反向代理（host 网络，监听 80 → 127.0.0.1:8080），并设置 PUBLIC_BASE_URL=http://110.42.203.207；扫码登录二维码现在手机可打开
+- 影响：部署（compose/Caddyfile）/ 配置
+- 提交：见本次提交
+
 ## 2026-10-23 16:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
