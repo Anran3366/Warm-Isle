@@ -25,8 +25,8 @@
             <span class="hint">关闭后不能发布，但仍可生成草稿预览</span>
           </el-form-item>
           <el-form-item label="自动发布">
-            <el-switch v-model="form.qzone.autoPost" :disabled="!form.qzone.enabled" />
-            <span class="hint">默认关闭，建议先人工确认</span>
+            <el-switch v-model="form.qzone.autoPost" disabled />
+            <span class="hint">当前版本只支持生成草稿后人工确认，自动发布预留</span>
           </el-form-item>
           <el-form-item label="受众策略">
             <el-select v-model="form.qzone.audienceMode" style="width: 220px">
