@@ -148,6 +148,7 @@ export function normalizeEmoji(raw: unknown): Emoji {
     url: String(value.url ?? `/api/emoji/${id}/file`),
     emoTags: splitTags(value.emoTags),
     sceneTags: splitTags(value.sceneTags),
+    description: String(value.description ?? ''),
     enabled: Boolean(value.enabled),
     source: value.source === 'auto' ? 'auto' : 'upload'
   }

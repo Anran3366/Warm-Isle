@@ -69,9 +69,10 @@ public class EmojiController {
     @PostMapping
     public Map<String, Object> upload(@RequestParam("file") MultipartFile file,
                                       @RequestParam(required = false) String emoTags,
-                                      @RequestParam(required = false) String sceneTags) {
+                                      @RequestParam(required = false) String sceneTags,
+                                      @RequestParam(required = false) String description) {
         try {
-            EmojiService.Saved saved = service.save(file, emoTags, sceneTags);
+            EmojiService.Saved saved = service.save(file, emoTags, sceneTags, description);
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
             body.put("id", String.valueOf(saved.id()));
@@ -95,8 +96,9 @@ public class EmojiController {
         }
         String emoTags = body.containsKey("emoTags") ? String.valueOf(body.get("emoTags")) : null;
         String sceneTags = body.containsKey("sceneTags") ? String.valueOf(body.get("sceneTags")) : null;
+        String description = body.containsKey("description") ? String.valueOf(body.get("description")) : null;
         Boolean enabled = body.get("enabled") instanceof Boolean b ? b : null;
-        store.update(id, emoTags, sceneTags, enabled);
+        store.update(id, emoTags, sceneTags, description, enabled);
         return Map.of("ok", true);
     }
 
@@ -156,6 +158,7 @@ public class EmojiController {
     private Map<String, Object> toJson(Emoji e) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", String.valueOf(e.id()));
+        m.put("description", e.description());
         m.put("emoTags", e.emoTags());
         m.put("sceneTags", e.sceneTags());
         m.put("enabled", e.enabled());

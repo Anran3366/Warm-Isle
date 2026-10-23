@@ -56,7 +56,7 @@ public class EmojiAutoCollector {
                 return 0;
             }
             EmojiTagger.Tags tags = tagger.tag(description);
-            long id = emojiService.saveBytes(raw, ext, tags.emo(), tags.scene());
+            long id = emojiService.saveBytes(raw, ext, tags.emo(), tags.scene(), description);
             log.info("表情包自动入库 id={} ext={} size={}x{} tags={}/{}", id, ext, w, h, tags.emo(), tags.scene());
             return id;
         } catch (Exception e) {

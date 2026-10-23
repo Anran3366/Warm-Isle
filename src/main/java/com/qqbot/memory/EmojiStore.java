@@ -31,7 +31,7 @@ public class EmojiStore {
         List<Object> args = new ArrayList<>();
         String where = where(q, enabled, args);
         List<Emoji> items = new ArrayList<>();
-        String sql = "SELECT id, path, emo_tags, scene_tags, enabled, created_at FROM emoji WHERE " + where
+        String sql = "SELECT id, path, emo_tags, scene_tags, description, enabled, created_at FROM emoji WHERE " + where
                 + " ORDER BY id DESC LIMIT ? OFFSET ?";
         List<Object> pageArgs = new ArrayList<>(args);
         pageArgs.add(limit);
@@ -63,15 +63,16 @@ public class EmojiStore {
         }
     }
 
-    public long insert(String path, String emoTags, String sceneTags, boolean enabled) {
-        String sql = "INSERT INTO emoji(path, emo_tags, scene_tags, enabled, created_at) VALUES(?,?,?,?,?)";
+    public long insert(String path, String emoTags, String sceneTags, String description, boolean enabled) {
+        String sql = "INSERT INTO emoji(path, emo_tags, scene_tags, description, enabled, created_at) VALUES(?,?,?,?,?,?)";
         try (Connection c = db.open()) {
             try (PreparedStatement ps = c.prepareStatement(sql)) {
                 ps.setString(1, path);
                 ps.setString(2, emoTags);
                 ps.setString(3, sceneTags);
-                ps.setInt(4, enabled ? 1 : 0);
-                ps.setString(5, LocalDateTime.now().format(TS));
+                ps.setString(4, description);
+                ps.setInt(5, enabled ? 1 : 0);
+                ps.setString(6, LocalDateTime.now().format(TS));
                 ps.executeUpdate();
             }
             try (PreparedStatement ps = c.prepareStatement("SELECT last_insert_rowid()");
@@ -86,7 +87,7 @@ public class EmojiStore {
     public Emoji byId(long id) {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT id, path, emo_tags, scene_tags, enabled, created_at FROM emoji WHERE id=?")) {
+                     "SELECT id, path, emo_tags, scene_tags, description, enabled, created_at FROM emoji WHERE id=?")) {
             ps.setLong(1, id);
             try (ResultSet rs = ps.executeQuery()) {
                 return rs.next() ? map(rs) : null;
@@ -96,7 +97,7 @@ public class EmojiStore {
         }
     }
 
-    public void update(long id, String emoTags, String sceneTags, Boolean enabled) {
+    public void update(long id, String emoTags, String sceneTags, String description, Boolean enabled) {
         StringBuilder sql = new StringBuilder("UPDATE emoji SET ");
         List<Object> args = new ArrayList<>();
         if (emoTags != null) {
@@ -106,6 +107,10 @@ public class EmojiStore {
         if (sceneTags != null) {
             sql.append("scene_tags=?, ");
             args.add(sceneTags);
+        }
+        if (description != null) {
+            sql.append("description=?, ");
+            args.add(description);
         }
         if (enabled != null) {
             sql.append("enabled=?, ");
@@ -171,7 +176,8 @@ public class EmojiStore {
 
     private Emoji map(ResultSet rs) throws java.sql.SQLException {
         return new Emoji(rs.getLong("id"), rs.getString("path"), rs.getString("emo_tags"),
-                rs.getString("scene_tags"), rs.getInt("enabled") == 1, rs.getString("created_at"));
+                rs.getString("scene_tags"), rs.getString("description"),
+                rs.getInt("enabled") == 1, rs.getString("created_at"));
     }
 
     private void bind(PreparedStatement ps, List<Object> args) throws java.sql.SQLException {

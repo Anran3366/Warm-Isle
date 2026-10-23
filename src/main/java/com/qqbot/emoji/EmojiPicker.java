@@ -65,6 +65,24 @@ public class EmojiPicker {
         }
 
         List<Emoji> pool = matched.isEmpty() ? all : matched;
+        if (matched.isEmpty() && userText != null && !userText.isBlank()) {
+            // 没有命中情绪词时，用描述做「二元组」相似度打分，挑最贴近的
+            List<Emoji> scored = new ArrayList<>();
+            int best = 0;
+            for (Emoji e : all) {
+                int score = similarity(userText, textOf(e));
+                if (score > best) {
+                    best = score;
+                    scored.clear();
+                    scored.add(e);
+                } else if (score == best && score > 0) {
+                    scored.add(e);
+                }
+            }
+            if (best > 0) {
+                pool = scored;
+            }
+        }
         List<Emoji> filtered = new ArrayList<>();
         for (Emoji e : pool) {
             if (!String.valueOf(e.id()).equals(lastId)) {
@@ -81,13 +99,35 @@ public class EmojiPicker {
     }
 
     private boolean containsAny(Emoji emoji, List<String> tags) {
-        String text = (emoji.emoTags() == null ? "" : emoji.emoTags()) + ","
-                + (emoji.sceneTags() == null ? "" : emoji.sceneTags());
+        String text = textOf(emoji);
         for (String tag : tags) {
             if (text.contains(tag)) {
                 return true;
             }
         }
         return false;
+    }
+
+    private String textOf(Emoji emoji) {
+        return (emoji.emoTags() == null ? "" : emoji.emoTags()) + ","
+                + (emoji.sceneTags() == null ? "" : emoji.sceneTags()) + ","
+                + (emoji.description() == null ? "" : emoji.description());
+    }
+
+    /** 用户消息与表情文本的二元组重合度（中文按两字滑窗） */
+    private int similarity(String userText, String emojiText) {
+        if (userText == null || userText.isBlank() || emojiText == null || emojiText.isBlank()) {
+            return 0;
+        }
+        String u = userText.replaceAll("\\s+", "");
+        String e = emojiText.replaceAll("\\s+", "");
+        int score = 0;
+        for (int i = 0; i + 2 <= u.length(); i++) {
+            String gram = u.substring(i, i + 2);
+            if (e.contains(gram)) {
+                score++;
+            }
+        }
+        return score;
     }
 }

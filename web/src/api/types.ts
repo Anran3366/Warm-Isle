@@ -42,6 +42,8 @@ export interface Emoji {
   url: string
   emoTags: string[]
   sceneTags: string[]
+  /** 给模型看的一句话描述（自动入库时由视觉模型生成） */
+  description?: string
   enabled: boolean
   /** upload: 后台上传；auto: 聊天中收到并自动入库 */
   source: 'upload' | 'auto'

@@ -110,6 +110,7 @@
             <div class="emoji-tags">
               <el-tag v-for="t in em.sceneTags" :key="t" size="small" type="info" effect="plain" class="tag-scene">{{ t }}</el-tag>
             </div>
+            <div v-if="em.description" class="emoji-desc" :title="em.description">{{ em.description }}</div>
           </div>
           <div class="emoji-actions">
             <el-button text size="small" type="primary" @click="openEdit(em)">编辑</el-button>
@@ -149,6 +150,15 @@
             placeholder="输入后回车"
             style="width: 100%"
           />
+        </el-form-item>
+        <el-form-item label="描述">
+          <el-input
+            v-model="editForm.description"
+            type="textarea"
+            :rows="3"
+            placeholder="画面内容 + 情绪/用途，例如：两只小猫贴在一起亲亲，表达亲昵和爱意"
+          />
+          <div class="hint">发送表情时会参考这句话挑选，写得越具体越准</div>
         </el-form-item>
         <el-form-item label="启用">
           <el-switch v-model="editForm.enabled" />
@@ -208,7 +218,7 @@ const sourceFilter = ref<'all' | 'upload' | 'auto'>('all')
 const mockMode = isMock('/emoji')
 const tagStats = ref<Record<string, number>>({})
 const tagFilter = ref('')
-const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; enabled: boolean } | null>(null)
+const editForm = ref<{ id: string; emoTags: string[]; sceneTags: string[]; description: string; enabled: boolean } | null>(null)
 const uploadRef = ref()
 const batchMode = ref(false)
 const selectedIds = ref<Set<string>>(new Set())
@@ -293,7 +303,13 @@ async function handleFileChange(file: UploadFile) {
 }
 
 function openEdit(em: Emoji) {
-  editForm.value = { id: em.id, emoTags: [...em.emoTags], sceneTags: [...em.sceneTags], enabled: em.enabled }
+  editForm.value = {
+    id: em.id,
+    emoTags: [...em.emoTags],
+    sceneTags: [...em.sceneTags],
+    description: em.description ?? '',
+    enabled: em.enabled
+  }
   showEdit.value = true
 }
 
@@ -306,6 +322,7 @@ async function saveEdit() {
       body: {
         emoTags: editForm.value.emoTags.join(','),
         sceneTags: editForm.value.sceneTags.join(','),
+        description: editForm.value.description,
         enabled: editForm.value.enabled
       }
     })
@@ -427,6 +444,7 @@ onMounted(() => loadData())
 </script>
 
 <style scoped>
+.hint { font-size: 12px; color: var(--c-text-2); margin-top: 4px; }
 .emoji-page { display: flex; flex-direction: column; gap: 16px; }
 .skeleton-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
 .emoji-skel { padding: 16px; }
@@ -489,6 +507,10 @@ onMounted(() => loadData())
 .emoji-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 .tag-emo { background: var(--c-primary-weak); border-color: transparent; color: var(--c-primary); }
 .tag-scene { border-color: transparent; }
+.emoji-desc {
+  margin-top: 6px; font-size: 12px; line-height: 1.5; color: var(--c-text-2);
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
 .emoji-actions { display: flex; gap: 2px; padding: 4px 8px 10px; }
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 

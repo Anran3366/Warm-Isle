@@ -96,6 +96,7 @@ public class Db {
               path TEXT NOT NULL,
               emo_tags TEXT,
               scene_tags TEXT,
+              description TEXT,
               enabled INTEGER NOT NULL DEFAULT 1,
               created_at TEXT
             )

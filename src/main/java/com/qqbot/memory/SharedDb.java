@@ -48,6 +48,11 @@ public class SharedDb {
                 } catch (Exception ignored) {
                     // 列已存在
                 }
+                try {
+                    s.execute("ALTER TABLE emoji ADD COLUMN description TEXT");
+                } catch (Exception ignored) {
+                    // 列已存在
+                }
                 copyFromBot(c);
             }
             log.info("公用库就绪: {}", path);
