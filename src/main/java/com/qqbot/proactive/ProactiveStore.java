@@ -266,6 +266,33 @@ public class ProactiveStore {
         return list;
     }
 
+    /** 回复统计：总条数、被回复条数、平均回复延迟（秒） */
+    public java.util.Map<String, Object> stats(long qqId) {
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COUNT(*) AS total, "
+                             + "SUM(CASE WHEN replied_at IS NOT NULL THEN 1 ELSE 0 END) AS replied, "
+                             + "AVG(reply_latency_sec) AS latency FROM proactive_log WHERE qq_id=?")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    int total = rs.getInt("total");
+                    int replied = rs.getInt("replied");
+                    m.put("total", total);
+                    m.put("replied", replied);
+                    m.put("replyRate", total == 0 ? 0.0 : (double) replied / total);
+                    m.put("avgLatencySec", rs.getDouble("latency"));
+                }
+            }
+        } catch (Exception e) {
+            m.put("total", 0);
+            m.put("replied", 0);
+            m.put("replyRate", 0.0);
+            m.put("avgLatencySec", 0.0);
+        }
+        return m;
+    }
     /** 今天某类型发了几条 */
     public int sentToday(long qqId, String type) {
         String sql = "SELECT COUNT(*) FROM proactive_log WHERE qq_id=? AND type=? AND sent_at >= ?";

@@ -25,13 +25,15 @@ public class PushController {
     private final ProactiveStore store;
     private final ProactiveService service;
     private final UserResolver users;
+    private final com.qqbot.memory.MessageStore messages;
 
     public PushController(PushConfig config, ProactiveStore store, ProactiveService service,
-                          UserResolver users) {
+                          UserResolver users, com.qqbot.memory.MessageStore messages) {
         this.config = config;
         this.store = store;
         this.service = service;
         this.users = users;
+        this.messages = messages;
     }
 
     /** 配置 + 当前运行状态 */
@@ -54,6 +56,66 @@ public class PushController {
         state.put("dndUntil", st.dndUntil());
         state.put("reentryStage", st.reentryStage());
         body.put("state", state);
+        return body;
+    }
+
+    /** 关系状态看板：每个聊过天的用户一行 */
+    @GetMapping("/dashboard")
+    public Map<String, Object> dashboard() {
+        List<Map<String, Object>> rows = new java.util.ArrayList<>();
+        int todaySent = 0;
+        int waiting = 0;
+        int backoff = 0;
+        double rateSum = 0;
+        int rateCount = 0;
+        for (Long qqId : messages.users()) {
+            ProactiveState st = store.get(qqId);
+            Map<String, Object> stats = store.stats(qqId);
+            int today = store.todayCount(qqId);
+            todaySent += today;
+            if (st.unansweredCount() >= 1) {
+                waiting++;
+            }
+            if (st.mode() == com.qqbot.proactive.ProactiveMode.BACKOFF
+                    || st.mode() == com.qqbot.proactive.ProactiveMode.DND) {
+                backoff++;
+            }
+            double rate = ((Number) stats.getOrDefault("replyRate", 0.0)).doubleValue();
+            rateSum += rate;
+            rateCount++;
+
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("qqId", qqId);
+            row.put("mode", st.mode() == null ? "CALM" : st.mode().name());
+            row.put("unanswered", st.unansweredCount());
+            row.put("lastUserAt", st.lastUserAt());
+            row.put("lastProactiveAt", st.lastProactiveAt());
+            row.put("nextEligibleAt", st.nextEligibleAt());
+            row.put("dndUntil", st.dndUntil());
+            row.put("reentryStage", st.reentryStage());
+            row.put("mood", st.mood());
+            row.put("todayCount", today);
+            row.put("total", stats.get("total"));
+            row.put("replied", stats.get("replied"));
+            row.put("replyRate", rate);
+            row.put("avgLatencySec", stats.get("avgLatencySec"));
+            row.put("lastContent", store.lastContent(qqId));
+            rows.add(row);
+        }
+        rows.sort((a, b) -> Integer.compare(
+                ((Number) b.get("total")).intValue(), ((Number) a.get("total")).intValue()));
+
+        Map<String, Object> summary = new LinkedHashMap<>();
+        summary.put("users", rows.size());
+        summary.put("todaySent", todaySent);
+        summary.put("waiting", waiting);
+        summary.put("backoff", backoff);
+        summary.put("replyRate", rateCount == 0 ? 0.0 : rateSum / rateCount);
+        summary.put("dailyLimit", config.dailyLimit());
+
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("summary", summary);
+        body.put("users", rows);
         return body;
     }
 

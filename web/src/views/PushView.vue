@@ -5,6 +5,66 @@
     </div>
 
     <template v-else-if="!error">
+      <div class="card board-card">
+        <div class="config-head">
+          <h3 class="section-title">关系状态看板</h3>
+          <span class="board-tip">每 5 秒自动刷新</span>
+        </div>
+        <div class="board-stats">
+          <div class="board-stat">
+            <span class="bs-label">聊过的人</span>
+            <span class="bs-value num">{{ board.summary.users }}</span>
+          </div>
+          <div class="board-stat">
+            <span class="bs-label">今日已发</span>
+            <span class="bs-value num">{{ board.summary.todaySent }}<em>/{{ board.summary.dailyLimit }}</em></span>
+          </div>
+          <div class="board-stat">
+            <span class="bs-label">等回复</span>
+            <span class="bs-value num">{{ board.summary.waiting }}</span>
+          </div>
+          <div class="board-stat">
+            <span class="bs-label">退避 / 免打扰</span>
+            <span class="bs-value num">{{ board.summary.backoff }}</span>
+          </div>
+          <div class="board-stat">
+            <span class="bs-label">平均回复率</span>
+            <span class="bs-value num">{{ Math.round((board.summary.replyRate ?? 0) * 100) }}%</span>
+          </div>
+        </div>
+
+        <el-table :data="board.users" size="small" style="width: 100%">
+          <el-table-column prop="qqId" label="用户" width="140" />
+          <el-table-column label="关系状态" width="110">
+            <template #default="{ row }">
+              <el-tag size="small" :type="modeType(row.mode)">{{ modeText(row.mode) }}</el-tag>
+            </template>
+          </el-table-column>
+          <el-table-column label="回复率" min-width="180">
+            <template #default="{ row }">
+              <el-progress :percentage="Math.round((row.replyRate ?? 0) * 100)"
+                           :stroke-width="10" :color="rateColor(row.replyRate)" />
+            </template>
+          </el-table-column>
+          <el-table-column label="未回复" width="80">
+            <template #default="{ row }">{{ row.unanswered }}</template>
+          </el-table-column>
+          <el-table-column label="今日" width="80">
+            <template #default="{ row }">{{ row.todayCount }}</template>
+          </el-table-column>
+          <el-table-column label="下次可发" min-width="150">
+            <template #default="{ row }">{{ row.nextEligibleAt || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="最近主动" min-width="150">
+            <template #default="{ row }">{{ row.lastProactiveAt || '—' }}</template>
+          </el-table-column>
+          <el-table-column label="最近一条" min-width="200" show-overflow-tooltip>
+            <template #default="{ row }">{{ row.lastContent || '—' }}</template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="!board.users.length" description="还没有聊过天的用户" :image-size="70" />
+      </div>
+
       <div class="card config-card">
         <div class="config-head">
           <h3 class="section-title">推送配置</h3>
@@ -170,7 +230,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'PushView' })
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { WarningFilled } from '@element-plus/icons-vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
@@ -215,6 +275,43 @@ function defaultConfig(): PushConfig {
 const form = ref<PushConfig>(defaultConfig())
 const history = ref<PushRecord[]>([])
 const loading = ref(true)
+
+const board = ref<{
+  summary: { users: number; todaySent: number; waiting: number; backoff: number; replyRate: number; dailyLimit: number }
+  users: Array<Record<string, any>>
+}>({
+  summary: { users: 0, todaySent: 0, waiting: 0, backoff: 0, replyRate: 0, dailyLimit: 3 },
+  users: []
+})
+let boardTimer: number | undefined
+
+function modeText(mode: string) {
+  const map: Record<string, string> = {
+    CALM: '平稳', MISS: '想找TA', PING: '等回复', SULK: '有点小情绪',
+    BACKOFF: '退让中', REENTRY: '重新出现', DND: '免打扰'
+  }
+  return map[mode] ?? mode
+}
+
+function modeType(mode: string): "info" | "primary" | "success" | "warning" | "danger" {
+  const map: Record<string, "info" | "primary" | "success" | "warning" | "danger"> = {
+    CALM: 'info', MISS: 'primary', PING: 'warning', SULK: 'danger',
+    BACKOFF: 'info', REENTRY: 'success', DND: 'danger'
+  }
+  return map[mode] ?? 'info'
+}
+
+function rateColor(rate: number) {
+  if (rate >= 0.6) return '#67c23a'
+  if (rate >= 0.25) return '#e6a23c'
+  return '#f56c6c'
+}
+
+async function loadBoard() {
+  try {
+    board.value = await api('/push/dashboard')
+  } catch { /* 看板失败不阻塞页面 */ }
+}
 const saving = ref(false)
 const testing = ref(false)
 const error = ref('')
@@ -328,10 +425,27 @@ async function testPush() {
   }
 }
 
-onMounted(() => loadData())
+onMounted(() => {
+  loadData()
+  loadBoard()
+  boardTimer = window.setInterval(loadBoard, 5000)
+})
+
+onBeforeUnmount(() => {
+  if (boardTimer) window.clearInterval(boardTimer)
+  boardTimer = undefined
+})
 </script>
 
 <style scoped>
+.board-card { margin-bottom: 16px; }
+.board-tip { font-size: 12px; color: var(--c-text-2); }
+.board-stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; margin: 12px 0 16px; }
+.board-stat { display: flex; flex-direction: column; gap: 4px; padding: 12px; border-radius: 10px; background: var(--c-bg-soft, #f5f7fb); }
+.bs-label { font-size: 12px; color: var(--c-text-2); }
+.bs-value { font-size: 22px; font-weight: 600; line-height: 1.1; }
+.bs-value em { font-size: 12px; font-style: normal; color: var(--c-text-2); margin-left: 2px; }
+@media (max-width: 900px) { .board-stats { grid-template-columns: repeat(2, 1fr); } }
 .push-page { display: flex; flex-direction: column; gap: 16px; }
 .config-card { max-width: 680px; }
 .config-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
