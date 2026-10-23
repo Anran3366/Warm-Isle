@@ -421,4 +421,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：表情包新增「描述」字段（自动入库时直接存视觉模型的描述，后台上传/编辑可改）；发送表情时用描述做二元组相似度挑选；后台表情卡片展示描述
 - 影响：后端（Emoji/EmojiStore/EmojiService/EmojiAutoCollector/EmojiPicker）/ 前端（EmojiView）
-- 提交：待填
+- 提交：980275e
