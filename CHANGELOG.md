@@ -666,4 +666,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：删除账号时可选「保留数据」或「同时删除数据」；保留的数据按 QQ 记入 kept_data，以后用同一 QQ 登录新账号时自动接回
 - 影响：后端（GlobalDb/AccountService/AccountController）/ 前端（AccountView）
-- 提交：待填
+- 提交：6e3e811
