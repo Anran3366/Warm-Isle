@@ -604,3 +604,10 @@
 - 变更：手动「抽取记忆」改为抽取所有聊过天的用户（不再只抽当前用户），返回用户数与总条数
 - 影响：后端（MemoryAdminController）/ 前端（MemoryView）
 - 提交：aeb47de
+
+## 2026-10-24 01:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复设置「保存后仍显示默认值」：读取设置前按当前机器人账号重新从库刷新；语音页的语音概率/每日上限改为直接读库
+- 影响：后端（SettingsService/VoiceController）
+- 提交：待填

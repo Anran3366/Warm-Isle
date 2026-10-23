@@ -74,7 +74,43 @@ public class SettingsService {
         }
     }
 
+    /**
+     * 按当前机器人账号重新读取设置。
+     * 设置是按账号存库的，而 props 是全局对象，启动时只能读到默认账号，
+     * 所以每次读/写设置前都按当前上下文刷一次，避免显示成默认值。
+     */
+    private void refresh() {
+        try {
+            props.getLlm().setModel(store.get(PREFIX + "model", props.getLlm().getModel()));
+            props.getLlm().setTemperature(parseDouble(store.get(PREFIX + "temperature", null),
+                    props.getLlm().getTemperature()));
+            props.getLlm().setMaxTokens(parseInt(store.get(PREFIX + "maxTokens", null),
+                    props.getLlm().getMaxTokens()));
+            props.getLlm().setHistoryRounds(parseInt(store.get(PREFIX + "contextRounds", null),
+                    props.getLlm().getHistoryRounds()));
+            props.getAdmin().setDailyBudget(parseDouble(store.get(PREFIX + "dailyBudget", null),
+                    props.getAdmin().getDailyBudget()));
+            props.getReply().setMaxChars(parseInt(store.get(PREFIX + "reply.maxChars", null),
+                    props.getReply().getMaxChars()));
+            props.getReply().setSplitDelayMs(parseInt(store.get(PREFIX + "reply.splitDelayMs", null),
+                    (int) props.getReply().getSplitDelayMs()));
+            props.getReply().setTypingMs(parseInt(store.get(PREFIX + "reply.typingMs", null),
+                    (int) props.getReply().getTypingMs()));
+            String adaptive = store.get(PREFIX + "reply.adaptive", null);
+            if (adaptive != null) {
+                props.getReply().setAdaptive(Boolean.parseBoolean(adaptive));
+            }
+            props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
+                    props.getVoice().getChatProbability()));
+            props.getVoice().setDailyLimit(parseInt(store.get("voice.dailyLimit", null),
+                    props.getVoice().getDailyLimit()));
+        } catch (Exception e) {
+            log.warn("刷新设置失败: {}", e.getMessage());
+        }
+    }
+
     public Map<String, Object> current() {
+        refresh();
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("model", props.getLlm().getModel());
         body.put("temperature", props.getLlm().getTemperature());
@@ -103,6 +139,7 @@ public class SettingsService {
         if (body == null) {
             return current();
         }
+        refresh();
         apply(body, "model", v -> props.getLlm().setModel(String.valueOf(v)));
         apply(body, "temperature", v -> props.getLlm().setTemperature(toDouble(v, 1.2)));
         apply(body, "maxTokens", v -> props.getLlm().setMaxTokens((int) toDouble(v, 400)));
