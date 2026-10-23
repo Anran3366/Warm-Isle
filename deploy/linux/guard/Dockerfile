@@ -10,10 +10,10 @@ RUN apt-get update \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt /app/requirements.txt
+COPY deploy/linux/guard/requirements.txt /app/requirements.txt
 RUN pip install -r /app/requirements.txt
 
-COPY app.py /app/app.py
+COPY guard/app.py /app/app.py
 
 EXPOSE 8081
 CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "8081"]

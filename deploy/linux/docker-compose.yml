@@ -20,7 +20,9 @@ services:
 
   # ── 图片安全预筛（CPU 推理）──────────────────────────────────
   guard:
-    build: ./guard
+    build:
+      context: ../..
+      dockerfile: deploy/linux/guard/Dockerfile
     container_name: imageguard
     restart: unless-stopped
     env_file: .env
