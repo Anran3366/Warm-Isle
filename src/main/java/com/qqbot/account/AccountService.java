@@ -108,6 +108,66 @@ public class AccountService {
         } catch (Exception ignored) {
             // 回填失败不影响使用
         }
+        adoptKeptData(id, qq);
+    }
+
+    /** 如果这个 QQ 之前删账号时保留了数据，就把它接回来 */
+    private void adoptKeptData(long id, long qq) {
+        Path target = Path.of("/app/data/bots", id + ".db");
+        try (Connection c = globalDb.open(); PreparedStatement ps = c.prepareStatement(
+                "SELECT file FROM kept_data WHERE qq_id=?")) {
+            ps.setLong(1, qq);
+            String file;
+            try (ResultSet rs = ps.executeQuery()) {
+                if (!rs.next()) {
+                    return;
+                }
+                file = rs.getString(1);
+            }
+            Path kept = Path.of(file);
+            if (!Files.exists(kept)) {
+                return;
+            }
+            if (Files.exists(target) && hasMessages(target)) {
+                log.info("已有数据，跳过接回 qq={}", qq);
+                return;
+            }
+            Files.deleteIfExists(target);
+            Files.deleteIfExists(Path.of(target + "-wal"));
+            Files.deleteIfExists(Path.of(target + "-shm"));
+            Files.move(kept, target, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            Files.deleteIfExists(Path.of(file + "-wal"));
+            Files.deleteIfExists(Path.of(file + "-shm"));
+            try (PreparedStatement del = c.prepareStatement("DELETE FROM kept_data WHERE qq_id=?")) {
+                del.setLong(1, qq);
+                del.executeUpdate();
+            }
+            log.info("已接回保留的数据 qq={} -> bots/{}.db", qq, id);
+        } catch (Exception e) {
+            log.warn("接回保留数据失败 qq={}: {}", qq, e.getMessage());
+        }
+    }
+
+    private boolean hasMessages(Path db) {
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + db);
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM messages");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() && rs.getInt(1) > 0;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void moveIfExists(String from, String to) {
+        try {
+            Path f = Path.of("/app/data/bots", from);
+            if (Files.exists(f)) {
+                Files.move(f, Path.of("/app/data/bots", to),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+            }
+        } catch (Exception ignored) {
+            // 辅助文件移动失败不影响主流程
+        }
     }
 
     // ---------- 新增账号 ----------
@@ -363,6 +423,15 @@ public class AccountService {
     }
     /** 删除账号：停连接、删容器、删该账号数据库 */
     public Map<String, Object> delete(long id) throws Exception {
+        return delete(id, false);
+    }
+
+    /**
+     * 删除账号。
+     *
+     * @param keepData true = 保留数据库，等以后用同一个 QQ 登录时自动接回
+     */
+    public Map<String, Object> delete(long id, boolean keepData) throws Exception {
         Map<String, Object> row = get(id);
         if (row == null) {
             return Map.of("ok", false, "message", "账号不存在");
@@ -390,13 +459,35 @@ public class AccountService {
             ps.executeUpdate();
         }
         try {
-            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db"));
-            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-wal"));
-            Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-shm"));
+            if (keepData) {
+                long qq = row.get("qqId") instanceof Number n ? n.longValue() : 0L;
+                if (qq <= 0) {
+                    return Map.of("ok", false, "message", "这个账号还没登录过 QQ，数据无法按 QQ 关联");
+                }
+                Path kept = Path.of("/app/data/bots", "kept-" + qq + ".db");
+                Files.move(Path.of("/app/data/bots", id + ".db"), kept,
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                moveIfExists(id + ".db-wal", "kept-" + qq + ".db-wal");
+                moveIfExists(id + ".db-shm", "kept-" + qq + ".db-shm");
+                try (Connection c = globalDb.open();
+                     PreparedStatement ps = c.prepareStatement(
+                             "INSERT OR REPLACE INTO kept_data(qq_id, file, created_at) VALUES(?,?,?)")) {
+                    ps.setLong(1, qq);
+                    ps.setString(2, kept.toAbsolutePath().toString());
+                    ps.setString(3, LocalDateTime.now().format(TS));
+                    ps.executeUpdate();
+                }
+                log.info("账号已删除，数据保留 id={} qq={}", id, qq);
+            } else {
+                Files.deleteIfExists(Path.of("/app/data/bots", id + ".db"));
+                Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-wal"));
+                Files.deleteIfExists(Path.of("/app/data/bots", id + ".db-shm"));
+                log.info("已删除账号及数据 id={} container={}", id, container);
+            }
         } catch (Exception e) {
             log.warn("删除账号库失败: {}", e.getMessage());
+            return Map.of("ok", false, "message", "删除数据失败: " + e.getMessage());
         }
-        log.info("已删除账号 id={} container={}", id, container);
         return Map.of("ok", true);
     }
 

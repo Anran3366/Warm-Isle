@@ -660,3 +660,10 @@
 - 变更：人设页新增「配置账号」选择器，可指定给哪个机器人账号启用人设；personas 接口支持 botId 参数
 - 影响：后端（PersonaController）/ 前端（PersonaView）
 - 提交：306c0e2
+
+## 2026-10-24 04:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：删除账号时可选「保留数据」或「同时删除数据」；保留的数据按 QQ 记入 kept_data，以后用同一 QQ 登录新账号时自动接回
+- 影响：后端（GlobalDb/AccountService/AccountController）/ 前端（AccountView）
+- 提交：待填

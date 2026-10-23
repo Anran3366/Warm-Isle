@@ -97,8 +97,9 @@ public class AccountController {
         });
     }
     @DeleteMapping("/{id}")
-    public Map<String, Object> delete(@PathVariable long id) throws Exception {
-        return account.delete(id);
+    public Map<String, Object> delete(@PathVariable long id,
+                                      @RequestParam(defaultValue = "false") boolean keepData) throws Exception {
+        return account.delete(id, keepData);
     }
 
     @PostMapping("/{id}/logout")

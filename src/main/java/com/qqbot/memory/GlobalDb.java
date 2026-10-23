@@ -44,6 +44,13 @@ public class GlobalDb {
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS kept_data (
+              qq_id INTEGER PRIMARY KEY,
+              file TEXT NOT NULL,
+              created_at TEXT NOT NULL
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS bot_accounts (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               qq_id INTEGER,

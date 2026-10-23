@@ -72,6 +72,25 @@
       <el-empty v-if="!requestsLoading && !requests.length" description="暂无待审核的好友申请" :image-size="70" />
     </div>
 
+    <el-dialog v-model="deleteVisible" title="删除账号" width="440px">
+      <p class="danger-title">确定删除「{{ deleteTarget?.name || deleteTarget?.id }}」？</p>
+      <el-radio-group v-model="deleteKeepData">
+        <el-radio :value="true">保留数据（推荐）</el-radio>
+        <el-radio :value="false">同时删除数据</el-radio>
+      </el-radio-group>
+      <p class="delete-hint" v-if="deleteKeepData">
+        只删除账号和容器，聊天记录、记忆、人设都保留。
+        以后用同一个 QQ 登录时，会自动接回这份数据。
+      </p>
+      <p class="delete-hint danger" v-else>
+        账号和数据库都会删除，聊天记录和记忆不可恢复。
+      </p>
+      <template #footer>
+        <el-button @click="deleteVisible = false">取消</el-button>
+        <el-button type="danger" :loading="deleting !== null" @click="doRemove">确认删除</el-button>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="createVisible" title="添加机器人账号" width="440px">
       <el-form label-width="96px">
         <el-form-item label="账号名称">
@@ -186,6 +205,9 @@ const createName = ref('')
 const createMode = ref<'new' | 'copy' | 'move'>('new')
 const migrateFrom = ref<number | null>(null)
 const deleting = ref<number | null>(null)
+const deleteVisible = ref(false)
+const deleteTarget = ref<Account | null>(null)
+const deleteKeepData = ref(true)
 
 const qrVisible = ref(false)
 const qrSrc = ref('')
@@ -436,18 +458,32 @@ async function removeQq(id: number, qq: number) {
   whitelists.value[id] = (r.ids ?? []).map(Number)
 }
 
-async function removeAccount(a: Account) {
+function removeAccount(a: Account) {
   if (deleting.value !== null) return
-  await ElMessageBox.confirm(`删除「${a.name || a.id}」？容器和数据都会被删除，不可恢复`, '删除账号', { type: 'warning' })
+  deleteTarget.value = a
+  deleteKeepData.value = true
+  deleteVisible.value = true
+}
+
+async function doRemove() {
+  const a = deleteTarget.value
+  if (!a) return
   deleting.value = a.id
-  const r = await api<{ ok: boolean, message?: string }>(`/account/${a.id}`, { method: 'DELETE' })
-  if (!r.ok) {
-    ElMessage.error(r.message ?? '删除失败')
-    return
+  try {
+    const r = await api<{ ok: boolean, message?: string }>(
+      `/account/${a.id}?keepData=${deleteKeepData.value}`,
+      { method: 'DELETE' }
+    )
+    if (!r.ok) {
+      ElMessage.error(r.message ?? '删除失败')
+      return
+    }
+    ElMessage.success(deleteKeepData.value ? '账号已删除，数据已保留' : '账号和数据已删除')
+    deleteVisible.value = false
+    await load()
+  } finally {
+    deleting.value = null
   }
-  ElMessage.success('已删除')
-  deleting.value = null
-  await load()
 }
 
 async function logout(a: Account) {
@@ -514,7 +550,10 @@ onBeforeUnmount(stopPoll)
 .wl-tags { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; }
 .wl-add { display: flex; gap: 8px; }
 '.wl-tip { margin: 0; font-size: 12px; color: var(--c-text-2); }
-.form-hint { font-size: 12px; color: var(--c-text-2); margin-left: 8px; }'
+.form-hint { font-size: 12px; color: var(--c-text-2); margin-left: 8px; }
+.danger-title { margin: 0 0 14px; font-size: 14px; font-weight: 600; }
+.delete-hint { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--c-text-2); }
+.delete-hint.danger { color: #f56c6c; }'
 .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .qr-img { width: 240px; height: 240px; border-radius: 12px; background: #fff; padding: 8px; }
 .qr-empty { width: 240px; height: 240px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2); }
