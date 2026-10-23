@@ -61,6 +61,7 @@
         <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" />
         <div v-else class="qr-empty">二维码生成中…（新实例启动约 10–20 秒）</div>
         <p class="qr-hint">{{ qrHint }}</p>
+        <el-button size="small" :loading="refreshingQr" @click="refreshQr">刷新二维码</el-button>
       </div>
     </el-dialog>
   </div>
@@ -89,6 +90,7 @@ const deleting = ref<number | null>(null)
 const qrVisible = ref(false)
 const qrSrc = ref('')
 const qrHint = ref('')
+const refreshingQr = ref(false)
 const current = ref<Account | null>(null)
 const whitelists = ref<Record<number, number[]>>({})
 const wlVisible = ref(false)
@@ -176,10 +178,40 @@ function poll() {
   }, 2000)
 }
 
+async function refreshQr() {
+  if (!current.value) return
+  refreshingQr.value = true
+  qrHint.value = '正在重新生成二维码…'
+  try {
+    const r = await api<{ ok: boolean; online?: boolean; message?: string }>(
+      `/account/${current.value.id}/qrcode/refresh`,
+      { method: 'POST' }
+    )
+    if (r.online) {
+      ElMessage.success('该账号已在线')
+      qrVisible.value = false
+      await load()
+      return
+    }
+    if (!r.ok) {
+      ElMessage.warning(r.message ?? '刷新失败，请稍后重试')
+      qrHint.value = '刷新失败，可以再点一次'
+      return
+    }
+    qrSrc.value = `/api/account/${current.value.id}/qrcode?ts=${Date.now()}`
+    qrHint.value = '二维码已刷新，请重新扫码'
+    ElMessage.success('二维码已刷新')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '刷新失败')
+    qrHint.value = '刷新失败，可以再点一次'
+  } finally {
+    refreshingQr.value = false
+  }
+}
+
 function stopPoll() {
   if (timer) window.clearInterval(timer)
-  timer = undefined
-}
+  timer = undefined}
 
 function openWl(a: Account) {
   wlAccount.value = a

@@ -45,6 +45,12 @@ public class AccountController {
                 .header("Cache-Control", "no-store").body(png);
     }
 
+    /** 刷新登录二维码（账号离线时重启该实例，重新生成二维码） */
+    @PostMapping("/{id}/qrcode/refresh")
+    public Map<String, Object> refreshQrcode(@PathVariable long id) throws Exception {
+        return account.refreshQrcode(id);
+    }
+
     @DeleteMapping("/{id}")
     public Map<String, Object> delete(@PathVariable long id) throws Exception {
         return account.delete(id);

@@ -457,3 +457,10 @@
 - 变更：人格表达页两个开关改为切换即自动保存；免打扰窗口增加校验（覆盖超过 20 小时视为无效，回落 23:30–08:00），避免「永远不能发布」
 - 影响：后端（ExpressionConfig）/ 前端（ExpressionView）
 - 提交：7e8b25b
+
+## 2026-10-23 22:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：机器人账号扫码弹窗新增「刷新二维码」按钮；后端新增 POST /api/account/{id}/qrcode/refresh（离线时重启该账号 NapCat 实例并等待新二维码）
+- 影响：后端（AccountService/AccountController）/ 前端（AccountView）
+- 提交：待填

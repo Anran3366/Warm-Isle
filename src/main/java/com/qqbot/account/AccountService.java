@@ -227,6 +227,34 @@ public class AccountService {
         return p == null ? null : Files.readAllBytes(p);
     }
 
+    /** 刷新登录二维码：重启该账号的 NapCat 容器，等待新二维码落盘 */
+    public Map<String, Object> refreshQrcode(long id) throws Exception {
+        Map<String, Object> row = get(id);
+        if (row == null) {
+            return Map.of("ok", false, "message", "账号不存在");
+        }
+        if (Boolean.TRUE.equals(row.get("online"))) {
+            return Map.of("ok", true, "online", true, "message", "该账号已在线");
+        }
+        String container = "napcat-" + id;
+        exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                "http://localhost/containers/" + container + "/restart");
+        long start = System.currentTimeMillis();
+        for (int i = 0; i < 30; i++) {
+            Thread.sleep(1500);
+            Path p = qrFile(id);
+            if (p != null) {
+                try {
+                    if (Files.getLastModifiedTime(p).toMillis() >= start - 5000) {
+                        return Map.of("ok", true, "online", false);
+                    }
+                } catch (Exception ignored) {
+                    // 继续等
+                }
+            }
+        }
+        return Map.of("ok", false, "message", "二维码生成超时，请稍后再试");
+    }
     /** 删除账号：停连接、删容器、删该账号数据库 */
     public Map<String, Object> delete(long id) throws Exception {
         Map<String, Object> row = get(id);
