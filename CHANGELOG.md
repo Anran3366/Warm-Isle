@@ -505,4 +505,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：可聊天 QQ 改为「点添加即保存」，保存后从服务器重新读取并刷新账号卡片，统一 id 为数字，避免出现「提示成功但不显示」
 - 影响：前端（AccountView）
-- 提交：待填
+- 提交：a338cd0
