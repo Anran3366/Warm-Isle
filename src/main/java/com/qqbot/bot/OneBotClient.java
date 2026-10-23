@@ -50,7 +50,7 @@ public class OneBotClient {
         this.accessToken = accessToken;
         this.dispatcher = dispatcher;
         this.mapper = mapper;
-        this.selfId = botId;
+        this.selfId = 0;
     }
 
     public long getBotId() {

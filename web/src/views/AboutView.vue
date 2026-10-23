@@ -75,6 +75,35 @@
         <el-skeleton :rows="2" animated />
       </div>
     </div>
+
+    <div class="card about-card sys-card" v-if="system">
+      <h3 class="sys-title">系统状态</h3>
+      <div class="sys-row">
+        <span class="sys-label">内存</span>
+        <div class="sys-bar"><div class="sys-bar-inner" :style="{ width: (system.memory.percent || 0) + '%' }" /></div>
+        <span class="sys-value num">{{ system.memory.usedMb }} / {{ system.memory.totalMb }} MB（{{ system.memory.percent }}%）</span>
+      </div>
+      <div class="sys-row">
+        <span class="sys-label">JVM</span>
+        <span class="sys-value num">{{ system.jvm.usedMb }} / {{ system.jvm.maxMb }} MB</span>
+        <span class="sys-label">运行时长</span>
+        <span class="sys-value num">{{ formatUptime(system.uptimeSec) }}</span>
+      </div>
+      <div class="sys-row">
+        <span class="sys-label">系统</span>
+        <span class="sys-value">{{ system.os }} · Java {{ system.java }}</span>
+      </div>
+
+      <h4 class="sys-sub">已开启实例（{{ system.onlineCount }} / {{ system.instances.length }} 在线）</h4>
+      <div class="inst-list">
+        <div v-for="i in system.instances" :key="i.botId" class="inst-item">
+          <span class="dot" :class="{ on: i.online }" />
+          <span>账号 {{ i.botId }}</span>
+          <span class="num">QQ {{ i.qq }}</span>
+          <el-tag size="small" :type="i.online ? 'success' : 'info'">{{ i.online ? '在线' : '离线' }}</el-tag>
+        </div>
+      </div>
+    </div>
   </div>
 </template>
 
@@ -96,6 +125,7 @@ const techStack = [
 ]
 
 const status = ref<StatusResp | null>(null)
+const system = ref<any>(null)
 const statusError = ref(false)
 
 function formatUptime(sec: number): string {
@@ -115,7 +145,14 @@ async function loadStatus() {
   }
 }
 
-onMounted(loadStatus)
+onMounted(() => {
+  loadStatus()
+  loadSystem()
+})
+
+async function loadSystem() {
+  try { system.value = await api('/system') } catch { /* 忽略 */ }
+}
 </script>
 
 <style scoped>
@@ -177,4 +214,16 @@ onMounted(loadStatus)
   }
   .info-item:last-child { border-bottom: none; }
 }
+.sys-card { margin-top: 16px; }
+.sys-title { margin: 0 0 14px; font-size: 15px; }
+.sys-row { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; font-size: 13px; }
+.sys-label { color: var(--c-text-2); min-width: 56px; }
+.sys-value { color: var(--c-text); }
+.sys-bar { flex: 1; height: 8px; border-radius: 4px; background: var(--c-bg-soft, #f0f2f7); overflow: hidden; }
+.sys-bar-inner { height: 100%; background: linear-gradient(90deg, #6d8bff, #b45bff); }
+.sys-sub { margin: 16px 0 10px; font-size: 13px; color: var(--c-text-2); }
+.inst-list { display: flex; flex-direction: column; gap: 8px; }
+.inst-item { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: #c9ced8; }
+.dot.on { background: #34d399; }
 </style>

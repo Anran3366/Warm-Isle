@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 20:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：① 日志修复——新增 logback-spring.xml 落盘 logs/service.log，按天切分、保留 30 天并 gzip 归档到 logs/archive；日志页可正常查看。② 关于页新增系统状态：服务器内存占用条、JVM 内存、运行时长、系统版本、已开启实例列表（在线/离线）
+- 影响：后端 / 前端 / 运维
+- 提交：见本次提交
+
 ## 2026-10-23 19:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

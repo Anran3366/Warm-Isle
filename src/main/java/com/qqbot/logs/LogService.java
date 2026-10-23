@@ -24,8 +24,8 @@ public class LogService {
                     + "(?<level>TRACE|DEBUG|INFO|WARN|ERROR)\\s+(?<logger>\\S+)\\s+-\\s+(?<msg>.*)$");
 
     private static final Map<String, String> FILES = Map.of(
-            "bot", "logs/service-out.log",
-            "guard", "logs/guard-out.log");
+            "bot", "logs/service.log",
+            "guard", "logs/guard.log");
 
     public List<Map<String, String>> tail(String source, String level, int count) {
         String file = FILES.getOrDefault(source == null ? "bot" : source, FILES.get("bot"));
