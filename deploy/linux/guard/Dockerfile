@@ -5,13 +5,23 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
 # libgl/libglib：rapidocr(OpenCV) 依赖
+# 国内镜像加速（Debian apt）
+RUN if [ -f /etc/apt/sources.list.d/debian.sources ]; then \
+      sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list.d/debian.sources; \
+    fi; \
+    if [ -f /etc/apt/sources.list ]; then \
+      sed -i 's|deb.debian.org|mirrors.aliyun.com|g' /etc/apt/sources.list; \
+    fi
+
 RUN apt-get update \
  && apt-get install -y --no-install-recommends libgl1 libglib2.0-0 \
  && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
 COPY deploy/linux/guard/requirements.txt /app/requirements.txt
-RUN pip install -r /app/requirements.txt
+# PyPI 国内镜像
+RUN pip install -i https://pypi.tuna.tsinghua.edu.cn/simple --upgrade pip \
+ && pip install -i https://pypi.tuna.tsinghua.edu.cn/simple -r /app/requirements.txt
 
 COPY guard/app.py /app/app.py
 
