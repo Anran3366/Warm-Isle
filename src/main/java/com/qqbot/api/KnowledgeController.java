@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -89,6 +90,50 @@ public class KnowledgeController {
     @PostMapping("/docs/{id}/reprocess")
     public Map<String, Object> reprocess(@PathVariable long id) throws Exception {
         store.updateStatus(id, "pending", null, 0);
+        return Map.of("ok", true);
+    }
+
+    @GetMapping("/chunks")
+    public Map<String, Object> allChunks(@RequestParam(required = false) Long docId,
+                                         @RequestParam(required = false) String q,
+                                         @RequestParam(required = false) String category,
+                                         @RequestParam(defaultValue = "1") int page,
+                                         @RequestParam(defaultValue = "20") int size) throws Exception {
+        int s = Math.min(200, Math.max(1, size));
+        return store.listChunks(docId, q, category, Math.max(1, page), s);
+    }
+
+    @PostMapping("/chunks")
+    public Map<String, Object> createChunk(@RequestBody Map<String, Object> body) throws Exception {
+        long docId = body.get("docId") instanceof Number n ? n.longValue() : 0L;
+        String text = body.get("text") == null ? "" : String.valueOf(body.get("text")).trim();
+        if (docId <= 0 || text.isEmpty()) {
+            return Map.of("ok", false, "message", "docId 和 text 必填");
+        }
+        long id = store.createChunk(docId,
+                body.get("category") == null ? "auto" : String.valueOf(body.get("category")),
+                body.get("kind") == null ? "content" : String.valueOf(body.get("kind")),
+                text);
+        return Map.of("ok", true, "id", id);
+    }
+
+    @PutMapping("/chunks/{id}")
+    public Map<String, Object> updateChunk(@PathVariable long id,
+                                           @RequestBody Map<String, Object> body) throws Exception {
+        String text = body.get("text") == null ? "" : String.valueOf(body.get("text")).trim();
+        if (text.isEmpty()) {
+            return Map.of("ok", false, "message", "text 不能为空");
+        }
+        store.updateChunk(id,
+                body.get("category") == null ? "auto" : String.valueOf(body.get("category")),
+                body.get("kind") == null ? "content" : String.valueOf(body.get("kind")),
+                text);
+        return Map.of("ok", true);
+    }
+
+    @DeleteMapping("/chunks/{id}")
+    public Map<String, Object> deleteChunk(@PathVariable long id) throws Exception {
+        store.deleteChunk(id);
         return Map.of("ok", true);
     }
 

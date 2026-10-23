@@ -50,7 +50,7 @@ public class KnowledgeStore {
     }
 
     public Map<String, Object> listDocs(String category, int page, int size) throws Exception {
-        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        StringBuilder where = new StringBuilder(" WHERE status<>'deleted'");
         List<Object> args = new ArrayList<>();
         if (category != null && !category.isBlank() && !"all".equals(category)) {
             where.append(" AND category=?");
@@ -125,16 +125,13 @@ public class KnowledgeStore {
         }
     }
 
+    /** 删除文件：只标记文档为 deleted，切片保留（可在「切片」页继续管理和使用） */
     public void deleteDoc(long id) throws Exception {
-        try (Connection c = db.open()) {
-            try (PreparedStatement ps = c.prepareStatement("DELETE FROM knowledge_chunks WHERE doc_id=?")) {
-                ps.setLong(1, id);
-                ps.executeUpdate();
-            }
-            try (PreparedStatement ps = c.prepareStatement("DELETE FROM knowledge_docs WHERE id=?")) {
-                ps.setLong(1, id);
-                ps.executeUpdate();
-            }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE knowledge_docs SET status='deleted', enabled=0 WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
         }
     }
 
@@ -164,6 +161,135 @@ public class KnowledgeStore {
             ps.setString(4, text);
             ps.setString(5, now());
             ps.executeUpdate();
+        }
+    }
+
+    /** 全局切片列表（可按文档/分类/关键词过滤），文档被删也能看到来源 */
+    public Map<String, Object> listChunks(Long docId, String q, String category, int page, int size) throws Exception {
+        StringBuilder where = new StringBuilder(" WHERE 1=1");
+        List<Object> args = new ArrayList<>();
+        if (docId != null && docId > 0) {
+            where.append(" AND c.doc_id=?");
+            args.add(docId);
+        }
+        if (category != null && !category.isBlank() && !"all".equals(category)) {
+            where.append(" AND c.category=?");
+            args.add(category);
+        }
+        if (q != null && !q.isBlank()) {
+            where.append(" AND c.text LIKE ?");
+            args.add("%" + q + "%");
+        }
+        String base = " FROM knowledge_chunks c LEFT JOIN knowledge_docs d ON d.id=c.doc_id" + where;
+        String countSql = "SELECT COUNT(*)" + base;
+        String sql = "SELECT c.id, c.doc_id, c.category, c.kind, c.text, c.created_at,"
+                + " COALESCE(d.filename,'(已删除的文件)') AS filename, COALESCE(d.status,'deleted') AS doc_status"
+                + base + " ORDER BY c.id DESC LIMIT ? OFFSET ?";
+        List<Map<String, Object>> items = new ArrayList<>();
+        long total;
+        try (Connection c = db.open()) {
+            try (PreparedStatement ps = c.prepareStatement(countSql)) {
+                bind(ps, args);
+                try (ResultSet rs = ps.executeQuery()) {
+                    total = rs.next() ? rs.getLong(1) : 0;
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(sql)) {
+                int i = bind(ps, args);
+                ps.setInt(i++, size);
+                ps.setInt(i, (Math.max(1, page) - 1) * size);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        Map<String, Object> m = new LinkedHashMap<>();
+                        m.put("id", rs.getLong("id"));
+                        m.put("docId", rs.getLong("doc_id"));
+                        m.put("filename", rs.getString("filename"));
+                        m.put("docStatus", rs.getString("doc_status"));
+                        m.put("category", rs.getString("category"));
+                        m.put("kind", rs.getString("kind"));
+                        m.put("text", rs.getString("text"));
+                        m.put("createdAt", rs.getString("created_at"));
+                        items.add(m);
+                    }
+                }
+            }
+        }
+        return Map.of("items", items, "total", total);
+    }
+
+    /** 手动新增切片 */
+    public long createChunk(long docId, String category, String kind, String text) throws Exception {
+        String sql = "INSERT INTO knowledge_chunks(doc_id, category, kind, text, created_at) VALUES(?,?,?,?,?)";
+        long id;
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ps.setLong(1, docId);
+            ps.setString(2, category == null || category.isBlank() ? "auto" : category);
+            ps.setString(3, kind == null || kind.isBlank() ? "content" : kind);
+            ps.setString(4, text);
+            ps.setString(5, now());
+            ps.executeUpdate();
+            try (ResultSet rs = ps.getGeneratedKeys()) {
+                id = rs.next() ? rs.getLong(1) : -1;
+            }
+        }
+        refreshChunkCount(docId);
+        return id;
+    }
+
+    public void updateChunk(long id, String category, String kind, String text) throws Exception {
+        Long docId = null;
+        try (Connection c = db.open()) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT doc_id FROM knowledge_chunks WHERE id=?")) {
+                ps.setLong(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        docId = rs.getLong(1);
+                    }
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement(
+                    "UPDATE knowledge_chunks SET category=?, kind=?, text=? WHERE id=?")) {
+                ps.setString(1, category == null || category.isBlank() ? "auto" : category);
+                ps.setString(2, kind == null || kind.isBlank() ? "content" : kind);
+                ps.setString(3, text);
+                ps.setLong(4, id);
+                ps.executeUpdate();
+            }
+        }
+        if (docId != null) {
+            refreshChunkCount(docId);
+        }
+    }
+
+    public void deleteChunk(long id) throws Exception {
+        Long docId = null;
+        try (Connection c = db.open()) {
+            try (PreparedStatement ps = c.prepareStatement("SELECT doc_id FROM knowledge_chunks WHERE id=?")) {
+                ps.setLong(1, id);
+                try (ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        docId = rs.getLong(1);
+                    }
+                }
+            }
+            try (PreparedStatement ps = c.prepareStatement("DELETE FROM knowledge_chunks WHERE id=?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+        }
+        if (docId != null) {
+            refreshChunkCount(docId);
+        }
+    }
+
+    private void refreshChunkCount(long docId) {
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(
+                "UPDATE knowledge_docs SET chunk_count=(SELECT COUNT(*) FROM knowledge_chunks WHERE doc_id=?) WHERE id=?")) {
+            ps.setLong(1, docId);
+            ps.setLong(2, docId);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 统计失败不影响主流程
         }
     }
 

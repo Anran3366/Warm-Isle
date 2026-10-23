@@ -408,3 +408,10 @@
 - 变更：按云端现状重写 README（生产在 110.42.203.207，Docker/Linux 部署为主、本地只做构建）与 runbook（容器运维、备份、改密码、排障）；AGENTS 环境事实改为云端 + 构建机；PLAN 进度表更新到 2026-10-23；多账号设计补运行现状
 - 影响：文档
 - 提交：d4262c0
+
+## 2026-10-23 19:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：知识库新增「切片」页（列表/搜索/分类/来源过滤/分页），支持切片新增、编辑、删除；删除文件改为软删除，只标记 deleted 并保留切片，切片仍可查看与编辑
+- 影响：后端（KnowledgeStore/KnowledgeController）/ 前端（KnowledgeView）
+- 提交：待填
