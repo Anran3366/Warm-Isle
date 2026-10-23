@@ -400,4 +400,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：同步文档——API 契约补 /api/auth/password、/api/messages 的 qqId/from/to、/api/messages/users；STATUS 更新接口与限制；runbook 补改密码/忘记密码流程与「聊天记录与主动消息」章节
 - 影响：文档
-- 提交：待填
+- 提交：6392b99
