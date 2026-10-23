@@ -257,6 +257,7 @@ const chunkPage = ref(1)
 const chunkSize = ref(20)
 const chunkQuery = ref('')
 const chunkCategory = ref('all')
+const chunkKind = ref('all')
 const chunkDocId = ref(0)
 
 const chunkDialogVisible = ref(false)
@@ -381,7 +382,8 @@ async function loadChunks() {
     const params = new URLSearchParams({
       page: String(chunkPage.value),
       size: String(chunkSize.value),
-      category: chunkCategory.value
+      category: chunkCategory.value,
+      kind: chunkKind.value
     })
     if (chunkDocId.value) params.set('docId', String(chunkDocId.value))
     if (chunkQuery.value.trim()) params.set('q', chunkQuery.value.trim())

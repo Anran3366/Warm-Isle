@@ -492,3 +492,10 @@
 - 变更：手动上传表情改为自动识别——视觉模型生成描述（画面/情绪/场景），标签模型补情绪与场景标签，失败不影响上传；前端上传提示与结果提示同步
 - 影响：后端（EmojiAnalyzer/EmojiController）/ 前端（EmojiView）
 - 提交：aa9782d
+
+## 2026-10-24 00:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：知识库切片页新增「类型」筛选（全部/内容/风格样本），后端 /api/knowledge/chunks 支持 kind 参数，风格样本可直接筛出查看与编辑
+- 影响：后端（KnowledgeStore/KnowledgeController）/ 前端（KnowledgeView）
+- 提交：待填

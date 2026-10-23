@@ -97,10 +97,11 @@ public class KnowledgeController {
     public Map<String, Object> allChunks(@RequestParam(required = false) Long docId,
                                          @RequestParam(required = false) String q,
                                          @RequestParam(required = false) String category,
+                                         @RequestParam(required = false) String kind,
                                          @RequestParam(defaultValue = "1") int page,
                                          @RequestParam(defaultValue = "20") int size) throws Exception {
         int s = Math.min(200, Math.max(1, size));
-        return store.listChunks(docId, q, category, Math.max(1, page), s);
+        return store.listChunks(docId, q, category, kind, Math.max(1, page), s);
     }
 
     @PostMapping("/chunks")

@@ -165,7 +165,7 @@ public class KnowledgeStore {
     }
 
     /** 全局切片列表（可按文档/分类/关键词过滤），文档被删也能看到来源 */
-    public Map<String, Object> listChunks(Long docId, String q, String category, int page, int size) throws Exception {
+    public Map<String, Object> listChunks(Long docId, String q, String category, String kind, int page, int size) throws Exception {
         StringBuilder where = new StringBuilder(" WHERE 1=1");
         List<Object> args = new ArrayList<>();
         if (docId != null && docId > 0) {
@@ -175,6 +175,10 @@ public class KnowledgeStore {
         if (category != null && !category.isBlank() && !"all".equals(category)) {
             where.append(" AND c.category=?");
             args.add(category);
+        }
+        if (kind != null && !kind.isBlank() && !"all".equals(kind)) {
+            where.append(" AND c.kind=?");
+            args.add(kind);
         }
         if (q != null && !q.isBlank()) {
             where.append(" AND c.text LIKE ?");
