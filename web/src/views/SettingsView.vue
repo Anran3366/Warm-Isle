@@ -113,6 +113,25 @@
           </el-form-item>
         </el-form>
       </div>
+
+      <div class="card form-card">
+        <h3 class="section-title">登录密码</h3>
+        <p class="form-hint">修改后台登录用的授权码，至少 6 位；改完其他设备的登录会失效。</p>
+        <el-form label-width="120px" class="settings-form" @submit.prevent>
+          <el-form-item label="当前密码">
+            <el-input v-model="pwd.current" type="password" show-password autocomplete="current-password" style="max-width: 260px" />
+          </el-form-item>
+          <el-form-item label="新密码">
+            <el-input v-model="pwd.next" type="password" show-password autocomplete="new-password" style="max-width: 260px" />
+          </el-form-item>
+          <el-form-item label="确认新密码">
+            <el-input v-model="pwd.confirm" type="password" show-password autocomplete="new-password" style="max-width: 260px" />
+          </el-form-item>
+          <el-form-item>
+            <el-button type="primary" :loading="pwd.saving" @click="changePassword">修改密码</el-button>
+          </el-form-item>
+        </el-form>
+      </div>
     </template>
 
     <div v-else class="card error-card">
@@ -191,6 +210,36 @@ async function save() {
     ElMessage.error(e?.message ?? '保存失败')
   } finally {
     saving.value = false
+  }
+}
+
+const pwd = ref({ current: '', next: '', confirm: '', saving: false })
+
+async function changePassword() {
+  if (!pwd.value.current) {
+    ElMessage.warning('请先输入当前密码')
+    return
+  }
+  if (pwd.value.next.length < 6) {
+    ElMessage.warning('新密码至少 6 位')
+    return
+  }
+  if (pwd.value.next !== pwd.value.confirm) {
+    ElMessage.warning('两次输入的新密码不一致')
+    return
+  }
+  pwd.value.saving = true
+  try {
+    await api('/auth/password', {
+      method: 'POST',
+      body: { currentPassword: pwd.value.current, newPassword: pwd.value.next }
+    })
+    ElMessage.success('密码已修改，下次请用新密码登录')
+    pwd.value = { current: '', next: '', confirm: '', saving: false }
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '修改失败')
+  } finally {
+    pwd.value.saving = false
   }
 }
 

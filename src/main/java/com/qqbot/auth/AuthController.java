@@ -40,6 +40,36 @@ public class AuthController {
     public record LoginRequest(String password) {
     }
 
+    public record PasswordChangeRequest(String currentPassword, String newPassword) {
+    }
+
+    /** 修改后台授权码（需要已登录） */
+    @PostMapping("/password")
+    public ResponseEntity<?> changePassword(@RequestBody PasswordChangeRequest body,
+                                            HttpServletResponse response) {
+        if (body == null || body.newPassword() == null || body.newPassword().length() < 6) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("code", "INVALID_PASSWORD", "message", "新密码至少 6 位"));
+        }
+        if (!auth.checkPassword(body.currentPassword())) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("code", "AUTH_FAILED", "message", "当前密码不正确"));
+        }
+        try {
+            auth.changePassword(body.newPassword());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest()
+                    .body(Map.of("code", "INVALID_PASSWORD", "message", e.getMessage()));
+        }
+        // 旧会话已全部失效，给当前浏览器换一个新会话
+        String token = auth.issueToken();
+        long ttlSeconds = Duration.ofDays(props.getAdmin().getSessionTtlDays()).toSeconds();
+        ResponseCookie cookie = ResponseCookie.from(COOKIE_NAME, token)
+                .httpOnly(true).path("/").maxAge(Duration.ofSeconds(ttlSeconds)).sameSite("Lax").build();
+        response.addHeader("Set-Cookie", cookie.toString());
+        return ResponseEntity.ok(Map.of("ok", true));
+    }
+
     @PostMapping("/login")
     public ResponseEntity<?> login(@RequestBody LoginRequest body, HttpServletResponse response) {
         if (!auth.configured()) {

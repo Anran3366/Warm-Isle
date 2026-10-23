@@ -24,12 +24,16 @@ public class AuthService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final SecureRandom RANDOM = new SecureRandom();
 
+    private static final String KEY_HASH = "admin.passwordHash";
+
     private final GlobalDb db;
     private final BotProperties props;
+    private final com.qqbot.memory.SharedSettings shared;
 
-    public AuthService(GlobalDb db, BotProperties props) {
+    public AuthService(GlobalDb db, BotProperties props, com.qqbot.memory.SharedSettings shared) {
         this.db = db;
         this.props = props;
+        this.shared = shared;
     }
 
     /** 校验密码；成功返回 token，失败返回 null */
@@ -42,11 +46,54 @@ public class AuthService {
 
     /** 只校验密码，不建会话（扫码授权页用） */
     public boolean checkPassword(String password) {
+        if (password == null) {
+            return false;
+        }
+        String custom = shared.get(KEY_HASH, null);
+        if (custom != null && !custom.isBlank()) {
+            return verifySalted(password, custom);
+        }
         String expected = props.getAdmin().getPassword();
-        if (expected == null || expected.isBlank() || password == null) {
+        if (expected == null || expected.isBlank()) {
             return false;
         }
         return constantTimeEquals(expected, password);
+    }
+
+    /** 是否已经改成过自定义密码（存在 shared.db 里） */
+    public boolean hasCustomPassword() {
+        String custom = shared.get(KEY_HASH, null);
+        return custom != null && !custom.isBlank();
+    }
+
+    /** 改密码：写入加盐哈希，并踢掉所有旧会话 */
+    public void changePassword(String newPassword) {
+        if (newPassword == null || newPassword.length() < 6) {
+            throw new IllegalArgumentException("新密码至少 6 位");
+        }
+        byte[] saltBytes = new byte[16];
+        RANDOM.nextBytes(saltBytes);
+        String salt = HexFormat.of().formatHex(saltBytes);
+        shared.set(KEY_HASH, "sha256$" + salt + "$" + sha256(salt + newPassword));
+        dropAllSessions();
+    }
+
+    private boolean verifySalted(String password, String stored) {
+        String[] parts = stored.split("\\$");
+        if (parts.length != 3) {
+            return false;
+        }
+        String expected = sha256(parts[1] + password);
+        return constantTimeEquals(parts[2], expected);
+    }
+
+    private void dropAllSessions() {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM auth_sessions")) {
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 清理失败不影响改密码
+        }
     }
 
     /** 直接签发一个会话 token（扫码确认后调用） */
