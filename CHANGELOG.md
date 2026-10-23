@@ -526,4 +526,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：话题屏蔽改为「关键词命中 + 模型语义判断」，职业/课程等正常提及不再被掐断，拒绝话术软化；聊天历史不再保存 [[表情:…]] 标记；表情占位改为「（我发了一张表情包：…）」；提示词新增不顶撞、主动推进、别自贬三组规则
 - 影响：后端（TopicBlockService/MessageDispatcher/ChatService/ChatEmojiReplier/PromptBuilder）
-- 提交：待填
+- 提交：686ba44
