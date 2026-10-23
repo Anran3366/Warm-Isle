@@ -547,4 +547,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：PWA 由「等待确认更新」改为「自动更新」，避免部署后浏览器一直跑旧缓存（表情自动入库开关看不到变化就是缓存导致）
 - 影响：前端（vite.config.ts）
-- 提交：待填
+- 提交：2c43fd7
