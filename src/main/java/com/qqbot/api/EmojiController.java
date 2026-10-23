@@ -29,21 +29,21 @@ public class EmojiController {
 
     private final EmojiStore store;
     private final EmojiService service;
-    private final OneBotClient oneBot;
+    private final com.qqbot.bot.OneBotRegistry registry;
     private final UserResolver users;
     private final MessageStore messages;
     private final com.qqbot.emoji.ChatEmojiReplier chatReplier;
     private final com.qqbot.memory.SettingStore settingsRef;
     private final com.qqbot.emoji.EmojiTagger tagger;
 
-    public EmojiController(EmojiStore store, EmojiService service, OneBotClient oneBot,
+    public EmojiController(EmojiStore store, EmojiService service, com.qqbot.bot.OneBotRegistry registry,
                            UserResolver users, MessageStore messages,
                            com.qqbot.emoji.ChatEmojiReplier chatReplier,
                            com.qqbot.memory.SettingStore settingsRef,
                            com.qqbot.emoji.EmojiTagger tagger) {
         this.store = store;
         this.service = service;
-        this.oneBot = oneBot;
+        this.registry = registry;
         this.users = users;
         this.messages = messages;
         this.chatReplier = chatReplier;
@@ -135,13 +135,14 @@ public class EmojiController {
         if (emoji == null) {
             return notFound();
         }
-        if (!oneBot.isConnected()) {
+        var c = registry.defaultClient();
+        if (c == null || !c.isConnected()) {
             return Map.of("code", "NAPCAT_OFFLINE", "message", "NapCat 未连接");
         }
         try {
             byte[] bytes = service.read(emoji);
             long uid = users.resolve(null);
-            oneBot.sendPrivateImage(uid, bytes);
+            c.sendPrivateImage(uid, bytes);
             messages.add(uid, "assistant", "（表情包测试）" + (emoji.emoTags() == null ? "无标签" : emoji.emoTags()), "emoji-test");
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
@@ -180,7 +181,7 @@ public class EmojiController {
         String text = body != null && body.get("text") != null ? String.valueOf(body.get("text")) : "好开心呀";
         long uid = users.resolve(null);
         settingsRef.set("emoji.sinceLast", "7");
-        chatReplier.maybeSend(uid, text, oneBot);
+        chatReplier.maybeSend(uid, text, registry.defaultClient());
         return Map.of("ok", true, "sentTo", uid, "text", text);
     }
 

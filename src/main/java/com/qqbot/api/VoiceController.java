@@ -38,19 +38,19 @@ public class VoiceController {
     private static final String PREVIEW_TEXT = "你好呀，我是你的新音色，以后就用这个声音和你说话啦。";
 
     private final VoiceService voice;
-    private final OneBotClient oneBot;
+    private final com.qqbot.bot.OneBotRegistry registry;
     private final UserResolver users;
     private final MessageStore messages;
     private final VoiceCloneService clone;
     private final com.qqbot.config.BotProperties props;
     private final com.qqbot.memory.SettingStore settingsRef;
 
-    public VoiceController(VoiceService voice, OneBotClient oneBot, UserResolver users,
+    public VoiceController(VoiceService voice, com.qqbot.bot.OneBotRegistry registry, UserResolver users,
                            MessageStore messages, VoiceCloneService clone,
                            com.qqbot.config.BotProperties props,
                            com.qqbot.memory.SettingStore settingsRef) {
         this.voice = voice;
-        this.oneBot = oneBot;
+        this.registry = registry;
         this.users = users;
         this.messages = messages;
         this.clone = clone;
@@ -120,8 +120,9 @@ public class VoiceController {
             String file = voice.saveAudio(wav);
             boolean sent = false;
             long uid = users.resolve(null);
-            if (oneBot.isConnected()) {
-                oneBot.sendPrivateRecord(uid, wav);
+            var c = registry.defaultClient();
+            if (c != null && c.isConnected()) {
+                c.sendPrivateRecord(uid, wav);
                 sent = true;
                 messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");
             }
@@ -151,7 +152,8 @@ public class VoiceController {
         try {
             byte[] wav = voice.synthesizeStyled(text, "用真人发语音的自然口语语气说这句话，带一点情绪，不要播音腔。");
             long uid = users.resolve(null);
-            oneBot.sendPrivateRecord(uid, wav);
+            var c2 = registry.defaultClient();
+            if (c2 != null) { c2.sendPrivateRecord(uid, wav); }
             messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("ok", true);

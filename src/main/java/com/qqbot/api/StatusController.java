@@ -30,7 +30,7 @@ public class StatusController {
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final OneBotClient oneBot;
+    private final com.qqbot.bot.OneBotRegistry registry;
     private final MessageStore messages;
     private final UsageStore usage;
     private final FactStore facts;
@@ -40,10 +40,10 @@ public class StatusController {
     private final BotProperties props;
     private final Instant startedAt = Instant.now();
 
-    public StatusController(OneBotClient oneBot, MessageStore messages, UsageStore usage,
+    public StatusController(com.qqbot.bot.OneBotRegistry registry, MessageStore messages, UsageStore usage,
                             FactStore facts, SettingStore settings, UserResolver users,
                             PersonaStore personas, BotProperties props) {
-        this.oneBot = oneBot;
+        this.registry = registry;
         this.messages = messages;
         this.usage = usage;
         this.facts = facts;
@@ -59,8 +59,9 @@ public class StatusController {
         Map<String, Object> body = new LinkedHashMap<>();
 
         Map<String, Object> bot = new LinkedHashMap<>();
-        bot.put("online", oneBot.isConnected());
-        bot.put("napcat", oneBot.isConnected());
+        var c = registry.defaultClient();
+        bot.put("online", c != null && c.isConnected());
+        bot.put("napcat", c != null && c.isConnected());
         bot.put("uptimeSec", Duration.between(startedAt, Instant.now()).toSeconds());
         body.put("bot", bot);
 

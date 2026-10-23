@@ -4,13 +4,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.qqbot.config.BotProperties;
 import jakarta.annotation.PreDestroy;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.context.event.EventListener;
-import org.springframework.stereotype.Component;
-import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.web.socket.CloseStatus;
 import org.springframework.web.socket.TextMessage;
 import org.springframework.web.socket.WebSocketHttpHeaders;
@@ -27,12 +23,13 @@ import java.util.concurrent.*;
  * OneBot v11 正向 WebSocket 客户端：连接 NapCat、收发事件与动作。
  * 断线后每 5 秒重连一次。
  */
-@Component
 public class OneBotClient {
 
     private static final Logger log = LoggerFactory.getLogger(OneBotClient.class);
 
-    private final BotProperties props;
+    private final long botId;
+    private final String wsUrl;
+    private final String accessToken;
     private final MessageDispatcher dispatcher;
     private final ObjectMapper mapper;
     private final StandardWebSocketClient client = new StandardWebSocketClient();
@@ -46,14 +43,20 @@ public class OneBotClient {
     private volatile long selfId;
     private volatile long connectedAt;
 
-    public OneBotClient(BotProperties props, MessageDispatcher dispatcher, ObjectMapper mapper) {
-        this.props = props;
+    public OneBotClient(long botId, String wsUrl, String accessToken,
+                        MessageDispatcher dispatcher, ObjectMapper mapper) {
+        this.botId = botId;
+        this.wsUrl = wsUrl;
+        this.accessToken = accessToken;
         this.dispatcher = dispatcher;
         this.mapper = mapper;
-        this.selfId = props.getNapcat().getSelfId();
+        this.selfId = botId;
     }
 
-    @EventListener(ApplicationReadyEvent.class)
+    public long getBotId() {
+        return botId;
+    }
+
     public void start() {
         scheduler.scheduleWithFixedDelay(this::ensureConnected, 0, 5, TimeUnit.SECONDS);
     }
@@ -65,11 +68,11 @@ public class OneBotClient {
         }
         try {
             WebSocketHttpHeaders headers = new WebSocketHttpHeaders();
-            String token = props.getNapcat().getAccessToken();
+            String token = accessToken;
             if (token != null && !token.isBlank()) {
                 headers.add("Authorization", "Bearer " + token);
             }
-            String url = props.getNapcat().getWsUrl();
+            String url = wsUrl;
             WebSocketSession s = client.execute(new Handler(), headers, URI.create(url))
                     .get(10, TimeUnit.SECONDS);
             session = s;
@@ -181,7 +184,7 @@ public class OneBotClient {
             try {
                 JsonNode node = mapper.readTree(payload);
                 if (node.has("post_type")) {
-                    dispatcher.onEvent(node);
+                    dispatcher.onEvent(botId, node);
                 } else if ("login_info".equals(node.path("echo").asText())) {
                     long id = node.path("data").path("user_id").asLong(0);
                     if (id > 0) {
@@ -212,7 +215,7 @@ public class OneBotClient {
     public Map<String, Object> status() {
         Map<String, Object> m = new HashMap<>();
         m.put("connected", isConnected());
-        m.put("wsUrl", props.getNapcat().getWsUrl());
+        m.put("wsUrl", wsUrl);
         m.put("selfId", selfId);
         m.put("connectedAt", connectedAt);
         return m;

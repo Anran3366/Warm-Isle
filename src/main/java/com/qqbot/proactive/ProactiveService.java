@@ -51,12 +51,12 @@ public class ProactiveService {
     private final IntentDetector intents;
     private final ProactiveComposer composer;
     private final PushConfig config;
-    private final ObjectProvider<OneBotClient> clientProvider;
+    private final com.qqbot.bot.OneBotRegistry registry;
 
     public ProactiveService(ProactiveStore store, FollowupStore followups,
                             com.qqbot.chat.EmotionalMemoryService emotional, MessageStore messages,
                             IntentDetector intents, ProactiveComposer composer, PushConfig config,
-                            ObjectProvider<OneBotClient> clientProvider) {
+                            com.qqbot.bot.OneBotRegistry registry) {
         this.store = store;
         this.followups = followups;
         this.emotional = emotional;
@@ -64,7 +64,7 @@ public class ProactiveService {
         this.intents = intents;
         this.composer = composer;
         this.config = config;
-        this.clientProvider = clientProvider;
+        this.registry = registry;
     }
 
     // ---------- 与对话流程的交互 ----------
@@ -262,7 +262,7 @@ public class ProactiveService {
     }
 
     private boolean send(long qqId, String text) {
-        OneBotClient client = clientProvider.getIfAvailable();
+        OneBotClient client = registry.defaultClient();
         if (client == null || !client.isConnected()) {
             log.warn("NapCat 未连接，跳过主动消息 qqId={}", qqId);
             return false;

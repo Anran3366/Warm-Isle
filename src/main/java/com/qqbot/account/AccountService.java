@@ -30,15 +30,15 @@ public class AccountService {
     private static final Path QR = Path.of("/app/napcat-cache/qrcode.png");
     private static final Path PAUSE_FLAG = Path.of("/app/data/watchdog.pause");
 
-    private final ObjectProvider<OneBotClient> clientProvider;
+    private final com.qqbot.bot.OneBotRegistry registry;
 
-    public AccountService(ObjectProvider<OneBotClient> clientProvider) {
-        this.clientProvider = clientProvider;
+    public AccountService(com.qqbot.bot.OneBotRegistry registry) {
+        this.registry = registry;
     }
 
     public Map<String, Object> status() {
         Map<String, Object> body = new LinkedHashMap<>();
-        OneBotClient c = clientProvider.getIfAvailable();
+        OneBotClient c = registry.defaultClient();
         boolean connected = c != null && c.isConnected();
         body.put("online", connected);
         body.put("selfId", c == null ? 0 : c.getSelfId());

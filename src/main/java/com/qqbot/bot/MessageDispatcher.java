@@ -28,7 +28,7 @@ public class MessageDispatcher {
     private static final Logger log = LoggerFactory.getLogger(MessageDispatcher.class);
 
     private final ChatService chatService;
-    private final ObjectProvider<OneBotClient> clientProvider;
+    private final OneBotRegistry registry;
     private final ProactiveService proactive;
     private final ImageService imageService;
     private final com.qqbot.chat.ReplyComposer composer;
@@ -52,7 +52,7 @@ public class MessageDispatcher {
     private volatile LocalDate countDate = LocalDate.now();
 
     public MessageDispatcher(ChatService chatService,
-                             ObjectProvider<OneBotClient> clientProvider,
+                             OneBotRegistry registry,
                              ProactiveService proactive,
                              ImageService imageService,
                              com.qqbot.chat.ReplyComposer composer,
@@ -63,7 +63,7 @@ public class MessageDispatcher {
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
                              BotProperties props) {
         this.chatService = chatService;
-        this.clientProvider = clientProvider;
+        this.registry = registry;
         this.proactive = proactive;
         this.imageService = imageService;
         this.composer = composer;
@@ -75,7 +75,11 @@ public class MessageDispatcher {
         this.props = props;
     }
 
-    public void onEvent(JsonNode event) {
+    public void onEvent(long botId, JsonNode event) {
+        BotContext.run(botId, () -> handleEvent(botId, event));
+    }
+
+    private void handleEvent(long botId, JsonNode event) {
         if (!"message".equals(event.path("post_type").asText())) {
             return;
         }
@@ -108,7 +112,7 @@ public class MessageDispatcher {
         }
 
         bumpCounter();
-        worker.submit(() -> {
+        worker.submit(() -> BotContext.run(botId, () -> {
             try {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
@@ -116,7 +120,7 @@ public class MessageDispatcher {
                 if (hasImage) {
                     ImageService.Result img = imageService.describe(userId, incoming.images(), incoming.text().isBlank());
                     if (img.blocked()) {
-                        OneBotClient c = clientProvider.getIfAvailable();
+                        OneBotClient c = registry.get(botId);
                         if (c != null) {
                             c.sendPrivate(userId, "这个我不看。");
                         }
@@ -144,7 +148,7 @@ public class MessageDispatcher {
                 com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.check(userText);
                 if (blocked != null) {
                     String blockReply = topicBlock.reply(blocked);
-                    OneBotClient blockClient = clientProvider.getIfAvailable();
+                    OneBotClient blockClient = registry.get(botId);
                     if (blockReply == null) {
                         chatService.recordUserOnly(userId, userText, userKind);
                         return;
@@ -162,7 +166,7 @@ public class MessageDispatcher {
                 emotional.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
                 if (reply != null && !reply.isBlank()) {
-                    OneBotClient client = clientProvider.getIfAvailable();
+                    OneBotClient client = registry.get(botId);
                     if (client != null) {
                         boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client);
                         if (!voiceSent) {
@@ -182,7 +186,7 @@ public class MessageDispatcher {
             } catch (Exception e) {
                 log.error("处理消息失败 user={}", userId, e);
             }
-        });
+        }));
     }
 
     private boolean allowed(long userId) {

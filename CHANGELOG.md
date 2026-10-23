@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 18:10
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号阶段 2——OneBotClient 改为按账号实例化（botId + wsUrl），新增 OneBotRegistry 管理多条 WebSocket；MessageDispatcher 按 botId 分发并用 BotContext 包裹异步任务；各控制器/主动消息改用 registry；启动时自动把现有配置登记为默认账号；线上验证 1 条连接正常、状态接口 online
+- 影响：后端 / 部署
+- 提交：见本次提交
+
 ## 2026-10-23 17:55
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
