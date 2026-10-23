@@ -18,7 +18,7 @@
         >
           <el-icon :size="36" color="var(--c-primary)"><UploadFilled /></el-icon>
           <div class="upload-text">拖拽图片到这里，或 <em>点击上传</em></div>
-          <div class="upload-hint">支持 jpg / png / gif / webp，最大 10MB</div>
+          <div class="upload-hint">支持 jpg / png / gif / webp，最大 10MB；上传后自动识别描述和标签</div>
         </el-upload>
         <div class="upload-tip">
           <el-icon><InfoFilled /></el-icon>
@@ -294,6 +294,7 @@ async function handleFileChange(file: UploadFile) {
   formData.append('file', file.raw)
   formData.append('emoTags', '')
   formData.append('sceneTags', '')
+  formData.append('autoAnalyze', 'true')
   try {
     const res = await api<{ id?: string; item?: unknown }>('/emoji', { method: 'POST', formData })
     const created = res.item
@@ -305,7 +306,7 @@ async function handleFileChange(file: UploadFile) {
     }
     emojis.value.unshift(created)
     recomputeTagStats()
-    ElMessage.success('上传成功')
+    ElMessage.success('上传成功，已自动识别描述和标签')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '上传失败')
   }

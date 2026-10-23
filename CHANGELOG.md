@@ -485,3 +485,10 @@
 - 变更：主动消息页新增「关系状态看板」（每 5 秒刷新）：汇总人数/今日已发/等回复/退避数/平均回复率，逐用户显示状态机阶段、回复率进度条、未回复数、下次可发时间、最近一条；后端新增 /api/push/dashboard 与回复统计
 - 影响：后端（PushController/ProactiveStore）/ 前端（PushView）
 - 提交：89f2c34
+
+## 2026-10-23 23:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：手动上传表情改为自动识别——视觉模型生成描述（画面/情绪/场景），标签模型补情绪与场景标签，失败不影响上传；前端上传提示与结果提示同步
+- 影响：后端（EmojiAnalyzer/EmojiController）/ 前端（EmojiView）
+- 提交：待填

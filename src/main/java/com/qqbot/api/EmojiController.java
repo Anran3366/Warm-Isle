@@ -35,12 +35,14 @@ public class EmojiController {
     private final com.qqbot.emoji.ChatEmojiReplier chatReplier;
     private final com.qqbot.memory.SettingStore settingsRef;
     private final com.qqbot.emoji.EmojiTagger tagger;
+    private final com.qqbot.emoji.EmojiAnalyzer analyzer;
 
     public EmojiController(EmojiStore store, EmojiService service, com.qqbot.bot.OneBotRegistry registry,
                            UserResolver users, MessageStore messages,
                            com.qqbot.emoji.ChatEmojiReplier chatReplier,
                            com.qqbot.memory.SettingStore settingsRef,
-                           com.qqbot.emoji.EmojiTagger tagger) {
+                           com.qqbot.emoji.EmojiTagger tagger,
+                           com.qqbot.emoji.EmojiAnalyzer analyzer) {
         this.store = store;
         this.service = service;
         this.registry = registry;
@@ -49,6 +51,7 @@ public class EmojiController {
         this.chatReplier = chatReplier;
         this.settingsRef = settingsRef;
         this.tagger = tagger;
+        this.analyzer = analyzer;
     }
 
     @GetMapping
@@ -71,9 +74,20 @@ public class EmojiController {
     public Map<String, Object> upload(@RequestParam("file") MultipartFile file,
                                       @RequestParam(required = false) String emoTags,
                                       @RequestParam(required = false) String sceneTags,
-                                      @RequestParam(required = false) String description) {
+                                      @RequestParam(required = false) String description,
+                                      @RequestParam(defaultValue = "true") boolean autoAnalyze) {
         try {
             EmojiService.Saved saved = service.save(file, emoTags, sceneTags, description, null);
+            if (autoAnalyze) {
+                try {
+                    com.qqbot.emoji.EmojiAnalyzer.Analysis analysis = analyzer.analyze(file.getBytes());
+                    if (analysis != null) {
+                        store.update(saved.id(), analysis.emoTags(), analysis.sceneTags(), analysis.description(), null);
+                    }
+                } catch (Exception ignored) {
+                    // 识别失败不影响上传
+                }
+            }
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
             body.put("id", String.valueOf(saved.id()));
