@@ -85,6 +85,7 @@ export interface VoiceConfig {
   speed: number
   chatProbability: number
   dailyLimit: number
+  styleLlm?: boolean
   enabled: boolean
   configured?: boolean
   model?: string

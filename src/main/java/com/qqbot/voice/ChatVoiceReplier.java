@@ -29,15 +29,18 @@ public class ChatVoiceReplier {
     private final MessageStore messages;
     private final BotProperties props;
     private final com.qqbot.chat.MoodService moods;
+    private final VoiceStyleGenerator styleGenerator;
 
     public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
                             BotProperties props,
-                            com.qqbot.chat.MoodService moods) {
+                            com.qqbot.chat.MoodService moods,
+                            VoiceStyleGenerator styleGenerator) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
         this.props = props;
         this.moods = moods;
+        this.styleGenerator = styleGenerator;
     }
 
     /**
@@ -62,7 +65,14 @@ public class ChatVoiceReplier {
             if (text.length() > 120) {
                 text = text.substring(0, 120);
             }
-            byte[] wav = voice.synthesizeStyled(text, styleFor(text, userId));
+            String style = null;
+            if (Boolean.parseBoolean(settings.get("voice.styleLlm", "true"))) {
+                style = styleGenerator.generate(userId, userText, text);
+            }
+            if (style == null || style.isBlank()) {
+                style = styleFor(text, userId);
+            }
+            byte[] wav = voice.synthesizeStyled(text, style);
             client.sendPrivateRecord(userId, wav);
             markUsed();
             messages.markLastAsVoice(userId);

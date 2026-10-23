@@ -46,6 +46,10 @@
               </div>
             </div>
           </el-form-item>
+          <el-form-item label="AI 语气指令">
+            <el-switch v-model="form.styleLlm" />
+            <span class="form-hint">按上下文让模型生成语气（更有感情），关闭则用规则判断</span>
+          </el-form-item>
           <el-form-item label="每日语音上限">
             <el-input-number v-model="form.dailyLimit" :min="0" :max="50" :step="1" />
             <span class="field-hint inline">条/天（0 表示当天不发语音）</span>
@@ -202,7 +206,7 @@ import { useUnsavedGuard } from '@/composables/useUnsavedGuard'
 
 const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
-const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2, dailyLimit: 3 })
+const form = ref({ provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2, dailyLimit: 3, styleLlm: true })
 const chatProbability = ref(20)
 const voices = ref<string[]>([])
 const clone = ref<{
@@ -263,7 +267,8 @@ async function loadData() {
       speed: cfg.speed ?? 1.0,
       enabled: cfg.enabled ?? true,
       chatProbability: cfg.chatProbability ?? 0.2,
-      dailyLimit: cfg.dailyLimit ?? 3
+      dailyLimit: cfg.dailyLimit ?? 3,
+      styleLlm: cfg.styleLlm ?? true
     }
     chatProbability.value = Math.round((cfg.chatProbability ?? 0.2) * 100)
     voices.value = cfg.voices?.length ? cfg.voices : [form.value.voice]

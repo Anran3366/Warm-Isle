@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 16:00
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：语音语气指令改为“读上下文生成”——新增 VoiceStyleGenerator，用模型根据最近 6 条对话 + 本轮提问 + 回复内容，生成一句 ≤40 字的语气指令传给 MiMo TTS；失败自动回退规则版；结果 LRU 缓存 200 条；后台语音页新增「AI 语气指令」开关（默认开）
+- 影响：后端 / 前端 / 语音
+- 提交：见本次提交
+
 ## 2026-10-23 15:50
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
