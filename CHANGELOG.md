@@ -428,4 +428,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：主动消息 v2——随机延迟 + 活跃时段对齐、CALM/PING/SULK/BACKOFF/REENTRY/DND 状态机、「去洗澡/吃饭」1 小时短时跟进、两次不回改退避几天后再出现、低成本 ping（表情/拍一拍）、1–3 条气泡、内容去索取感与黑名单过滤、回复追踪（replied_at/latency）、每日上限与追问/退避/早晚概率可配；新增 ProactivePlanner 单元测试
 - 影响：后端（proactive 包、MessageDispatcher、OneBotClient）/ 前端（推送页新增配置项）
-- 提交：待填
+- 提交：8297554
