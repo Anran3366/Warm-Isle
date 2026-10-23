@@ -25,10 +25,13 @@ public class TopicBlockService {
 
     private final SharedSettings settings;
     private final ObjectMapper mapper;
+    private final com.qqbot.llm.DeepSeekClient llm;
 
-    public TopicBlockService(SharedSettings settings, ObjectMapper mapper) {
+    public TopicBlockService(SharedSettings settings, ObjectMapper mapper,
+                             com.qqbot.llm.DeepSeekClient llm) {
         this.mapper = mapper;
         this.settings = settings;
+        this.llm = llm;
         seedDefaults();
     }
 
@@ -82,6 +85,49 @@ public class TopicBlockService {
         return null;
     }
 
+    /**
+     * 带语义判断的检查：关键词命中后，再让模型判断这句话是不是真的在聊这类内容。
+     * 例如「我是政治老师」只是职业介绍，应放行；「聊聊台独」才拦。
+     */
+    public Match checkSemantic(String text) {
+        Match match = check(text);
+        if (match == null) {
+            return null;
+        }
+        if (looksLikeBlockedIntent(text, match)) {
+            return match;
+        }
+        log.info("话题屏蔽放行（语义判断）topic={} keyword={} text={}",
+                match.topic(), match.keyword(), abbreviate(text));
+        return null;
+    }
+
+    private boolean looksLikeBlockedIntent(String text, Match match) {
+        try {
+            String prompt = """
+                    判断下面这句话是否在“讨论、索要、宣扬”【%s】类内容。
+                    只输出一个词：
+                    BLOCK：对方确实在聊这类内容、要这类内容、或表达相关立场。
+                    ALLOW：只是出现了相关词，但实际在说职业、身份、课程、学习、新闻转述、开玩笑、日常聊天。
+
+                    句子：%s
+                    """.formatted(match.topic(), text);
+            var result = llm.chat(java.util.List.of(
+                    java.util.Map.of("role", "system", "content", "你只输出 BLOCK 或 ALLOW。"),
+                    java.util.Map.of("role", "user", "content", prompt)
+            ), 0.0, 8);
+            String answer = result.content() == null ? "" : result.content().trim().toUpperCase(java.util.Locale.ROOT);
+            return answer.contains("BLOCK");
+        } catch (Exception e) {
+            log.warn("话题语义判断失败，按命中处理: {}", e.getMessage());
+            return true;
+        }
+    }
+
+    private String abbreviate(String s) {
+        return s.length() <= 40 ? s : s.substring(0, 40) + "…";
+    }
+
     /** 按 action 生成回复；silent 返回 null（不回复） */
     public String reply(Match match) {
         if (match == null) {
@@ -92,7 +138,10 @@ public class TopicBlockService {
         }
         String template = match.reply();
         if (template == null || template.isBlank()) {
-            template = "这个我不太想聊，换个话题吧";
+            template = "这个我聊不太来，换点轻松的？";
+        }
+        if (template.contains("这个话题我不聊的")) {
+            template = "这个我聊不太来，换点轻松的？";
         }
         return template.replace("{topic}", match.topic());
     }

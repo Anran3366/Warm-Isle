@@ -520,3 +520,10 @@
 - 变更：记忆表增加「用户 QQ / 昵称」列并支持跨用户汇总；聊天记录按消息 id 正序（用户在上、回复在下）并每 4 秒自动刷新；事实抽取窗口排除 voice-test/emoji-test/test 消息，测试语音不再进记忆
 - 影响：后端（MessageStore/MemoryAdminController）/ 前端（MemoryView/ChatView/types）
 - 提交：b6fe406
+
+## 2026-10-24 01:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：话题屏蔽改为「关键词命中 + 模型语义判断」，职业/课程等正常提及不再被掐断，拒绝话术软化；聊天历史不再保存 [[表情:…]] 标记；表情占位改为「（我发了一张表情包：…）」；提示词新增不顶撞、主动推进、别自贬三组规则
+- 影响：后端（TopicBlockService/MessageDispatcher/ChatService/ChatEmojiReplier/PromptBuilder）
+- 提交：待填

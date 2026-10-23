@@ -98,8 +98,10 @@ public class ChatService {
         }
 
         try {
+            // 历史里不保留 [[表情:…]] 标记，避免模型模仿这种格式
+            String stored = replyText.replaceAll("\\[\\[表情[:：][^\\]]{0,30}\\]\\]", "").trim();
             messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
-            messages.add(userId, "assistant", replyText, "text");
+            messages.add(userId, "assistant", stored, "text");
             usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
                     llm.cost(result.promptTokens(), result.completionTokens()));
         } catch (Exception e) {

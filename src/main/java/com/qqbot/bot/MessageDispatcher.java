@@ -163,7 +163,7 @@ public class MessageDispatcher {
                 }
 
                 // 话题屏蔽优先：命中就不走模型
-                com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.check(userText);
+                com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.checkSemantic(userText);
                 if (blocked != null) {
                     String blockReply = topicBlock.reply(blocked);
                     OneBotClient blockClient = registry.get(botId);

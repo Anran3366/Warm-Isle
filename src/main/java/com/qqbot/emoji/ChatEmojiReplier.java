@@ -59,7 +59,7 @@ public class ChatEmojiReplier {
             byte[] bytes = emojiService.read(emoji);
             client.sendPrivateImage(userId, bytes);
             store.markSent(emoji.id(), userId, emoji.primaryEmotion());
-            messages.add(userId, "assistant", "（表情包：" + safe(emoji.emoTags()) + "）", "emoji");
+            messages.add(userId, "assistant", "（我发了一张表情包：" + safe(emoji.emoTags()) + "）", "emoji");
             settings.set("emoji.sinceLast", "0");
             log.info("发出表情 id={} 情绪={} 给 {}", emoji.id(), emoji.primaryEmotion(), userId);
         } catch (Exception e) {
@@ -79,7 +79,7 @@ public class ChatEmojiReplier {
             }
             client.sendPrivateImage(userId, emojiService.read(emoji));
             store.markSent(emoji.id(), userId, emoji.primaryEmotion());
-            messages.add(userId, "assistant", "（表情包：" + safe(emoji.emoTags()) + "）", "emoji");
+            messages.add(userId, "assistant", "（我发了一张表情包：" + safe(emoji.emoTags()) + "）", "emoji");
             return true;
         } catch (Exception e) {
             log.warn("发表情失败: {}", e.getMessage());
