@@ -498,4 +498,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：知识库切片页新增「类型」筛选（全部/内容/风格样本），后端 /api/knowledge/chunks 支持 kind 参数，风格样本可直接筛出查看与编辑
 - 影响：后端（KnowledgeStore/KnowledgeController）/ 前端（KnowledgeView）
-- 提交：待填
+- 提交：c26ea7e
