@@ -519,4 +519,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：记忆表增加「用户 QQ / 昵称」列并支持跨用户汇总；聊天记录按消息 id 正序（用户在上、回复在下）并每 4 秒自动刷新；事实抽取窗口排除 voice-test/emoji-test/test 消息，测试语音不再进记忆
 - 影响：后端（MessageStore/MemoryAdminController）/ 前端（MemoryView/ChatView/types）
-- 提交：待填
+- 提交：b6fe406
