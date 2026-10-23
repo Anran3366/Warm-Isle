@@ -322,6 +322,14 @@ public class OneBotClient {
                     return;
                 }
                 if (node.has("post_type")) {
+                    String pt = node.path("post_type").asText("");
+                    if (!"message".equals(pt)) {
+                        log.info("收到事件 post_type={} request_type={} notice_type={} user_id={} flag={}",
+                                pt, node.path("request_type").asText(""),
+                                node.path("notice_type").asText(""),
+                                node.path("user_id").asLong(0),
+                                node.path("flag").asText(""));
+                    }
                     dispatcher.onEvent(botId, node);
                 } else if ("login_info".equals(echo)) {
                     long id = node.path("data").path("user_id").asLong(0);

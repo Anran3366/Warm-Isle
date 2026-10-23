@@ -562,3 +562,10 @@
 - 变更：临时增加 /api/account/{id}/debug/action 调试端点，用于确认 NapCat 是否支持好友申请相关 action（排查后台收不到好友申请）
 - 影响：后端（AccountController/AccountService）
 - 提交：8b1017f
+
+## 2026-10-24 03:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：记录所有非 message 事件（post_type/request_type/notice_type/user_id/flag），用于定位好友申请事件为何没进后台
+- 影响：后端（OneBotClient）
+- 提交：待填
