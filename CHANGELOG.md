@@ -414,4 +414,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：知识库新增「切片」页（列表/搜索/分类/来源过滤/分页），支持切片新增、编辑、删除；删除文件改为软删除，只标记 deleted 并保留切片，切片仍可查看与编辑
 - 影响：后端（KnowledgeStore/KnowledgeController）/ 前端（KnowledgeView）
-- 提交：待填
+- 提交：d350f8a
