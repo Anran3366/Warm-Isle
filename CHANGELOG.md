@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 21:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：关于页合并重复的「系统状态」卡片——删除旧的机器人/NapCat 在线状态卡片，记忆条数并入新卡片
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-10-23 21:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

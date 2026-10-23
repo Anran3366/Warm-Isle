@@ -43,39 +43,6 @@
       </div>
     </div>
 
-    <div class="card status-card">
-      <h3 class="section-title">系统状态</h3>
-      <div v-if="status" class="info-grid">
-        <div class="info-item">
-          <span class="info-label">机器人</span>
-          <el-tag :type="status.bot.online ? 'success' : 'info'" effect="plain" round size="small">
-            {{ status.bot.online ? '在线' : '离线' }}
-          </el-tag>
-        </div>
-        <div class="info-item">
-          <span class="info-label">NapCat</span>
-          <el-tag :type="status.bot.napcat ? 'success' : 'info'" effect="plain" round size="small">
-            {{ status.bot.napcat ? '已连接' : '未连接' }}
-          </el-tag>
-        </div>
-        <div class="info-item">
-          <span class="info-label">运行时长</span>
-          <span class="info-value num">{{ formatUptime(status.bot.uptimeSec) }}</span>
-        </div>
-        <div class="info-item">
-          <span class="info-label">记忆条数</span>
-          <span class="info-value num">{{ status.memory.facts }}</span>
-        </div>
-      </div>
-      <div v-else-if="statusError" class="status-error">
-        <span>状态加载失败，机器人可能暂时不可达</span>
-        <el-button text size="small" type="primary" @click="loadStatus">重试</el-button>
-      </div>
-      <div v-else class="loading-status">
-        <el-skeleton :rows="2" animated />
-      </div>
-    </div>
-
     <div class="card about-card sys-card" v-if="system">
       <h3 class="sys-title">系统状态</h3>
       <div class="sys-row">
@@ -92,6 +59,8 @@
       <div class="sys-row">
         <span class="sys-label">系统</span>
         <span class="sys-value">{{ system.os }} · Java {{ system.java }}</span>
+        <span class="sys-label">记忆</span>
+        <span class="sys-value num">{{ status?.memory.facts ?? 0 }} 条</span>
       </div>
 
       <h4 class="sys-sub">已开启实例（{{ system.onlineCount }} / {{ system.instances.length }} 在线）</h4>
