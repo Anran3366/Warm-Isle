@@ -74,8 +74,8 @@
             <span class="form-suffix">张（0 表示不限制）</span>
           </el-form-item>
           <el-form-item label="聊天表情自动入库">
-            <el-switch v-model="form.vision.emojiAutoImport" disabled />
-            <span class="form-hint">后端暂未支持，只读展示</span>
+            <el-switch v-model="form.vision.emojiAutoImport" />
+            <span class="form-hint">聊天中收到的表情包自动收进素材库，状态为「待审核」，通过后才会被使用</span>
           </el-form-item>
           <el-form-item label=" ">
             <span class="privacy-hint">
@@ -199,7 +199,6 @@ async function save() {
     const ignored: string[] = []
     if (before.dailyBudget !== saved.dailyBudget) ignored.push('每日预算')
     if (before.vision.maxSize !== saved.vision.maxSize) ignored.push('图片最大边长')
-    if (before.vision.emojiAutoImport !== saved.vision.emojiAutoImport) ignored.push('表情自动入库')
 
     if (ignored.length > 0) {
       ElMessage.warning(`已保存；${ignored.join('、')} 后端暂未支持，已恢复服务端值`)

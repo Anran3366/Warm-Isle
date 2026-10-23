@@ -87,7 +87,7 @@ public class SettingsService {
         vision.put("maxPerMessage", props.getImage().getMaxPerMessage());
         vision.put("maxSize", props.getImage().getMaxEdge());
         vision.put("dailyLimit", props.getImage().getDailyLimit());
-        vision.put("emojiAutoImport", false);
+        vision.put("emojiAutoImport", Boolean.parseBoolean(store.get("emoji.autoCollect", "true")));
         body.put("vision", vision);
 
         Map<String, Object> reply = new LinkedHashMap<>();
@@ -143,6 +143,9 @@ public class SettingsService {
             if (vision.get("dailyLimit") instanceof Number n) {
                 props.getImage().setDailyLimit(n.intValue());
                 store.set(PREFIX + "vision.dailyLimit", n.toString());
+            }
+            if (vision.get("emojiAutoImport") instanceof Boolean b) {
+                store.set("emoji.autoCollect", b.toString());
             }
         }
         return current();
