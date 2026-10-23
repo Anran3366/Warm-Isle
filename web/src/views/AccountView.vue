@@ -86,7 +86,7 @@
       </div>
       <template #footer>
         <el-button @click="wlVisible = false">取消</el-button>
-        <el-button type="primary" :loading="wlSaving" @click="saveWl">保存</el-button>
+        <el-button type="primary" :loading="wlSaving" @click="saveWl()">保存</el-button>
       </template>
     </el-dialog>
 
@@ -161,7 +161,7 @@ async function load() {
     for (const a of items.value) {
       try {
         const w = await api<{ ids: number[] }>(`/account/${a.id}/whitelist`)
-        whitelists.value[a.id] = w.ids ?? []
+        whitelists.value[a.id] = (w.ids ?? []).map(Number)
       } catch { whitelists.value[a.id] = [] }
     }
     if (current.value) {
@@ -272,23 +272,39 @@ function openWl(a: Account) {
   wlVisible.value = true
 }
 
-function addDraft() {
+async function addDraft() {
   const n = Number(newQq.value.trim())
-  if (!n) return
-  if (!wlDraft.value.includes(n)) wlDraft.value.push(n)
+  if (!n || Number.isNaN(n)) {
+    ElMessage.warning('请输入正确的 QQ 号')
+    return
+  }
+  if (wlDraft.value.includes(n)) {
+    ElMessage.warning('这个 QQ 已经在列表里了')
+    return
+  }
+  wlDraft.value.push(n)
   newQq.value = ''
+  await saveWl(true)
 }
 
-async function saveWl() {
+async function saveWl(silent = false) {
   if (!wlAccount.value) return
   wlSaving.value = true
+  const botId = wlAccount.value.id
   try {
-    const r = await api<{ ids: number[] }>(`/account/${wlAccount.value.id}/whitelist`, {
+    const r = await api<{ ids: number[] }>(`/account/${botId}/whitelist`, {
       method: 'PUT',
       body: { ids: wlDraft.value }
     })
-    whitelists.value[wlAccount.value.id] = r.ids ?? []
-    wlVisible.value = false
+    const saved = (r.ids ?? []).map(Number)
+    whitelists.value[botId] = saved
+    wlDraft.value = [...saved]
+    if (silent) {
+      ElMessage.success(`已添加，当前 ${saved.length} 个`)
+    } else {
+      wlVisible.value = false
+      ElMessage.success(`已保存，共 ${saved.length} 个`)
+    }
     ElMessage.success('已保存')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '保存失败')
@@ -300,7 +316,7 @@ async function saveWl() {
 async function removeQq(id: number, qq: number) {
   const next = (whitelists.value[id] ?? []).filter(x => x !== qq)
   const r = await api<{ ids: number[] }>(`/account/${id}/whitelist`, { method: 'PUT', body: { ids: next } })
-  whitelists.value[id] = r.ids ?? []
+  whitelists.value[id] = (r.ids ?? []).map(Number)
 }
 
 async function removeAccount(a: Account) {

@@ -499,3 +499,10 @@
 - 变更：知识库切片页新增「类型」筛选（全部/内容/风格样本），后端 /api/knowledge/chunks 支持 kind 参数，风格样本可直接筛出查看与编辑
 - 影响：后端（KnowledgeStore/KnowledgeController）/ 前端（KnowledgeView）
 - 提交：c26ea7e
+
+## 2026-10-24 00:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：可聊天 QQ 改为「点添加即保存」，保存后从服务器重新读取并刷新账号卡片，统一 id 为数字，避免出现「提示成功但不显示」
+- 影响：前端（AccountView）
+- 提交：待填
