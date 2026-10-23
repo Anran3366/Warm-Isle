@@ -127,6 +127,26 @@ public class ProactiveService {
         if (isQuiet(now)) {
             return;
         }
+        // 多账号：每个机器人账号在自己的上下文里跑一遍（数据源会按 botId 切库）
+        java.util.Collection<OneBotClient> clients = registry.all();
+        if (clients.isEmpty()) {
+            tickForCurrentContext(now);
+            return;
+        }
+        for (OneBotClient client : clients) {
+            long botId = client.getBotId();
+            try {
+                com.qqbot.bot.BotContext.call(botId, () -> {
+                    tickForCurrentContext(now);
+                    return null;
+                });
+            } catch (Exception e) {
+                log.error("主动消息处理失败 botId={}", botId, e);
+            }
+        }
+    }
+
+    private void tickForCurrentContext(LocalDateTime now) {
         for (Long qqId : messages.users()) {
             try {
                 tickUser(qqId, now);
@@ -262,7 +282,8 @@ public class ProactiveService {
     }
 
     private boolean send(long qqId, String text) {
-        OneBotClient client = registry.defaultClient();
+        Long ctx = com.qqbot.bot.BotContext.get();
+        OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
         if (client == null || !client.isConnected()) {
             log.warn("NapCat 未连接，跳过主动消息 qqId={}", qqId);
             return false;
