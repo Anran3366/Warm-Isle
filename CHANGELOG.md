@@ -610,4 +610,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复设置「保存后仍显示默认值」：读取设置前按当前机器人账号重新从库刷新；语音页的语音概率/每日上限改为直接读库
 - 影响：后端（SettingsService/VoiceController）
-- 提交：待填
+- 提交：1aa4c22
