@@ -14,9 +14,12 @@ import java.util.Map;
 public class AccountController {
 
     private final AccountService account;
+    private final com.qqbot.settings.WhitelistService whitelistService;
 
-    public AccountController(AccountService account) {
+    public AccountController(AccountService account,
+                             com.qqbot.settings.WhitelistService whitelistService) {
         this.account = account;
+        this.whitelistService = whitelistService;
     }
 
     @GetMapping("/list")
@@ -50,5 +53,39 @@ public class AccountController {
     @GetMapping("/{id}")
     public Map<String, Object> get(@PathVariable long id) throws Exception {
         return account.get(id);
+    }
+
+    /** 该机器人账号「可聊天的 QQ」 */
+    @GetMapping("/{id}/whitelist")
+    public Map<String, Object> whitelist(@PathVariable long id) {
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("ids", whitelistService.ids());
+            body.put("allAllowed", whitelistService.ids().isEmpty());
+            return body;
+        });
+    }
+
+    @PutMapping("/{id}/whitelist")
+    public Map<String, Object> updateWhitelist(@PathVariable long id,
+                                               @RequestBody Map<String, Object> body) {
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            java.util.List<Long> ids = new java.util.ArrayList<>();
+            Object raw = body == null ? null : body.get("ids");
+            if (raw instanceof List<?> list) {
+                for (Object o : list) {
+                    try {
+                        ids.add(Long.parseLong(String.valueOf(o).trim()));
+                    } catch (NumberFormatException ignored) {
+                        // 跳过非法项
+                    }
+                }
+            }
+            whitelistService.set(ids);
+            Map<String, Object> out = new java.util.LinkedHashMap<>();
+            out.put("ids", whitelistService.ids());
+            out.put("allAllowed", whitelistService.ids().isEmpty());
+            return out;
+        });
     }
 }

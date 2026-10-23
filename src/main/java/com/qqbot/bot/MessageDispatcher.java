@@ -38,6 +38,7 @@ public class MessageDispatcher {
     private final com.qqbot.topic.TopicBlockService topicBlock;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
+    private final com.qqbot.settings.WhitelistService whitelist;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "bot-reply");
@@ -61,7 +62,8 @@ public class MessageDispatcher {
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
-                             BotProperties props) {
+                             BotProperties props,
+                             com.qqbot.settings.WhitelistService whitelist) {
         this.chatService = chatService;
         this.registry = registry;
         this.proactive = proactive;
@@ -73,6 +75,7 @@ public class MessageDispatcher {
         this.topicBlock = topicBlock;
         this.chatVoice = chatVoice;
         this.props = props;
+        this.whitelist = whitelist;
     }
 
     public void onEvent(long botId, JsonNode event) {
@@ -190,8 +193,12 @@ public class MessageDispatcher {
     }
 
     private boolean allowed(long userId) {
-        var whitelist = props.getWhitelist();
-        return whitelist == null || whitelist.isEmpty() || whitelist.contains(userId);
+        try {
+            return whitelist.allows(userId);
+        } catch (Exception e) {
+            log.warn("读取白名单失败，按放行处理: {}", e.getMessage());
+            return true;
+        }
     }
 
     private record Incoming(String text, java.util.List<String> images) {

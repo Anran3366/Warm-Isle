@@ -62,15 +62,6 @@
           <h1 class="page-title">{{ title }}</h1>
         </div>
         <div class="header-right">
-          <el-select
-            v-if="whitelist.length > 0"
-            v-model="activeQq"
-            size="small"
-            class="user-select"
-            @change="switchUser"
-          >
-            <el-option v-for="id in whitelist" :key="id" :label="'QQ ' + id" :value="id" />
-          </el-select>
           <el-tag v-if="!isMobile" :type="status?.bot.online ? 'success' : 'info'" size="small" effect="plain">
             {{ status?.bot.online ? '在线' : '离线' }}
           </el-tag>
@@ -128,10 +119,6 @@ const { isDark, toggleDark } = useTheme()
 const route = useRoute()
 const router = useRouter()
 const status = ref<StatusResp | null>(null)
-const whitelist = ref<number[]>([])
-const activeQq = ref<number>(
-  Number(localStorage.getItem('activeQq')) || 0
-)
 const title = computed(() => (route.meta.title as string) ?? '')
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
@@ -206,19 +193,8 @@ onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
   try { status.value = normalizeStatus(await api<unknown>('/status')) } catch { /* 顶栏失败不阻塞页面 */ }
-  try {
-    const res = await api<{ ids: number[] }>('/whitelist')
-    whitelist.value = res.ids ?? []
-    if (!activeQq.value && whitelist.value.length) {
-      activeQq.value = whitelist.value[0]
-    }
-  } catch { /* 白名单拿不到就不显示切换器 */ }
 })
 
-function switchUser(id: number) {
-  localStorage.setItem('activeQq', String(id))
-  window.location.reload()
-}
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', checkMobile)

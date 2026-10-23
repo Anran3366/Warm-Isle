@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 19:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：白名单改为「按机器人账号」配置——新增 WhitelistService（读当前账号的库），MessageDispatcher 按 botId 校验；账号页每个账号显示并编辑「可聊天的 QQ」；移除顶栏 QQ 号切换器（多机器人后已无意义）。线上验证两个账号白名单互相隔离
+- 影响：后端 / 前端
+- 提交：见本次提交
+
 ## 2026-10-23 18:50
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

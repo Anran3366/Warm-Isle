@@ -21,6 +21,13 @@
             <span>{{ a.container }}</span>
             <span>WS {{ a.wsPort }}</span>
           </div>
+          <div class="wl">
+            <span class="wl-label">可聊天的 QQ：</span>
+            <el-tag v-for="q in (whitelists[a.id] ?? [])" :key="q" size="small" closable
+                    @close="removeQq(a.id, q)">{{ q }}</el-tag>
+            <span v-if="!(whitelists[a.id] ?? []).length" class="wl-empty">未限制（任何人都能聊）</span>
+            <el-button link type="primary" size="small" @click="openWl(a)">配置</el-button>
+          </div>
         </div>
         <div class="actions">
           <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
@@ -29,6 +36,24 @@
       </div>
       <el-empty v-if="!loading && !items.length" description="还没有账号" :image-size="80" />
     </div>
+
+    <el-dialog v-model="wlVisible" :title="`可聊天的 QQ · ${wlAccount?.name ?? ''}`" width="420px">
+      <div class="wl-dialog">
+        <div class="wl-tags">
+          <el-tag v-for="q in wlDraft" :key="q" closable @close="wlDraft = wlDraft.filter(x => x !== q)">{{ q }}</el-tag>
+          <span v-if="!wlDraft.length" class="wl-empty">未限制（任何人都能聊）</span>
+        </div>
+        <div class="wl-add">
+          <el-input v-model="newQq" placeholder="输入 QQ 号" style="max-width: 220px" @keyup.enter="addDraft" />
+          <el-button @click="addDraft">添加</el-button>
+        </div>
+        <p class="wl-tip">留空表示不限制。建议只填你自己的号。</p>
+      </div>
+      <template #footer>
+        <el-button @click="wlVisible = false">取消</el-button>
+        <el-button type="primary" :loading="wlSaving" @click="saveWl">保存</el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="qrVisible" :title="`扫码登录 · ${current?.name ?? ''}`" width="360px" @closed="stopPoll">
       <div class="qr-wrap">
@@ -63,6 +88,12 @@ const qrVisible = ref(false)
 const qrSrc = ref('')
 const qrHint = ref('')
 const current = ref<Account | null>(null)
+const whitelists = ref<Record<number, number[]>>({})
+const wlVisible = ref(false)
+const wlAccount = ref<Account | null>(null)
+const wlDraft = ref<number[]>([])
+const newQq = ref('')
+const wlSaving = ref(false)
 let timer: number | undefined
 
 async function load() {
@@ -70,6 +101,12 @@ async function load() {
   try {
     const r = await api<{ items: Account[] }>('/account/list')
     items.value = r.items ?? []
+    for (const a of items.value) {
+      try {
+        const w = await api<{ ids: number[] }>(`/account/${a.id}/whitelist`)
+        whitelists.value[a.id] = w.ids ?? []
+      } catch { whitelists.value[a.id] = [] }
+    }
     if (current.value) {
       const fresh = items.value.find(x => x.id === current.value!.id)
       if (fresh?.online) {
@@ -138,6 +175,44 @@ function stopPoll() {
   timer = undefined
 }
 
+function openWl(a: Account) {
+  wlAccount.value = a
+  wlDraft.value = [...(whitelists.value[a.id] ?? [])]
+  newQq.value = ''
+  wlVisible.value = true
+}
+
+function addDraft() {
+  const n = Number(newQq.value.trim())
+  if (!n) return
+  if (!wlDraft.value.includes(n)) wlDraft.value.push(n)
+  newQq.value = ''
+}
+
+async function saveWl() {
+  if (!wlAccount.value) return
+  wlSaving.value = true
+  try {
+    const r = await api<{ ids: number[] }>(`/account/${wlAccount.value.id}/whitelist`, {
+      method: 'PUT',
+      body: { ids: wlDraft.value }
+    })
+    whitelists.value[wlAccount.value.id] = r.ids ?? []
+    wlVisible.value = false
+    ElMessage.success('已保存')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    wlSaving.value = false
+  }
+}
+
+async function removeQq(id: number, qq: number) {
+  const next = (whitelists.value[id] ?? []).filter(x => x !== qq)
+  const r = await api<{ ids: number[] }>(`/account/${id}/whitelist`, { method: 'PUT', body: { ids: next } })
+  whitelists.value[id] = r.ids ?? []
+}
+
 async function logout(a: Account) {
   await ElMessageBox.confirm(`下线「${a.name || a.id}」？该号将停止回复`, '确认', { type: 'warning' })
   await api(`/account/${a.id}/logout`, { method: 'POST' })
@@ -159,6 +234,13 @@ onBeforeUnmount(stopPoll)
 .row { display: flex; align-items: center; gap: 8px; }
 .name { font-weight: 600; }
 .meta { display: flex; gap: 14px; font-size: 12px; color: var(--c-text-2); }
+.wl { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 12px; }
+.wl-label { color: var(--c-text-2); }
+.wl-empty { color: var(--c-text-2); }
+.wl-dialog { display: flex; flex-direction: column; gap: 12px; }
+.wl-tags { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; }
+.wl-add { display: flex; gap: 8px; }
+.wl-tip { margin: 0; font-size: 12px; color: var(--c-text-2); }
 .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .qr-img { width: 240px; height: 240px; border-radius: 12px; background: #fff; padding: 8px; }
 .qr-empty { width: 240px; height: 240px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2); }
