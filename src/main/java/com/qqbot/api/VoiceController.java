@@ -112,7 +112,7 @@ public class VoiceController {
             return Map.of("code", "TTS_NOT_CONFIGURED", "message", "未配置 MIMO_API_KEY");
         }
         try {
-            byte[] wav = voice.synthesize(text);
+            byte[] wav = voice.synthesizeStyled(text, "用真人发语音的自然口语语气说这句话，带一点情绪，不要播音腔。");
             String file = voice.saveAudio(wav);
             boolean sent = false;
             long uid = users.resolve(null);
@@ -145,7 +145,7 @@ public class VoiceController {
             return Map.of("code", "TTS_NOT_CONFIGURED", "message", "未配置 MIMO_API_KEY");
         }
         try {
-            byte[] wav = voice.synthesize(text);
+            byte[] wav = voice.synthesizeStyled(text, "用真人发语音的自然口语语气说这句话，带一点情绪，不要播音腔。");
             long uid = users.resolve(null);
             oneBot.sendPrivateRecord(uid, wav);
             messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");

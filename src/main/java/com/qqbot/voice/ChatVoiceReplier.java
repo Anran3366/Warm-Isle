@@ -62,7 +62,7 @@ public class ChatVoiceReplier {
             if (text.length() > 120) {
                 text = text.substring(0, 120);
             }
-            byte[] wav = voice.synthesize(text);
+            byte[] wav = voice.synthesizeStyled(text, styleFor(text, userId));
             client.sendPrivateRecord(userId, wav);
             markUsed();
             messages.markLastAsVoice(userId);
@@ -72,6 +72,43 @@ public class ChatVoiceReplier {
             log.warn("聊天语音发送失败，回退文字: {}", e.getMessage());
             return false;
         }
+    }
+
+    /** 根据时间、心情和文本内容生成语气指令，减少“念稿感” */
+    private String styleFor(String text, long userId) {
+        StringBuilder sb = new StringBuilder(
+                "用真人发语音的自然口语语气说下面这句话，带一点情绪，不要播音腔，不要拖长音，"
+                        + "音高保持平稳自然，不要忽高忽低。");
+        try {
+            double speed = voice.speed();
+            if (speed < 0.95) {
+                sb.append("语速稍慢一点。");
+            } else if (speed > 1.05) {
+                sb.append("语速稍快一点。");
+            }
+        } catch (Exception ignored) {
+            // 语速读取失败按默认
+        }
+        try {
+            int hour = java.time.LocalTime.now().getHour();
+            if (hour >= 23 || hour < 6) {
+                sb.append("现在是深夜，声音放轻、语速稍慢。");
+            } else if (hour < 9) {
+                sb.append("现在是早上，语气清爽一点。");
+            }
+            if (moods.mood(userId) <= -0.2 || text.contains("难过") || text.contains("累")) {
+                sb.append("对方情绪不太好，语气温柔、慢一点，别太欢快。");
+            }
+        } catch (Exception ignored) {
+            // 心情读取失败不影响
+        }
+        if (text.contains("！") || text.contains("哈哈") || text.contains("啦")) {
+            sb.append("带点笑意和活力。");
+        }
+        if (text.contains("？")) {
+            sb.append("句尾自然上扬，像在问对方。");
+        }
+        return sb.toString();
     }
 
     /** 全天按配置概率用语音（0 表示从不主动用语音） */

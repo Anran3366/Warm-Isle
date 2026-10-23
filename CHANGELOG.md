@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 15:50
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：TTS 增加情感/语气控制。MiMo TTS 是对话式接口，之前只传 assistant 文本，所以“念稿感”重。现在在 assistant 前加 user 语气指令（口语化/不要播音腔/音高平稳/按时间与心情调整/语速设置生效），并清洗不适合朗读的符号（括号注释、markdown、重复省略号）。实测同一句时长 3.52s → 4.96s，明显更自然
+- 影响：后端 / 语音
+- 提交：见本次提交
+
 ## 2026-10-23 15:40
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -104,8 +104,21 @@ public class VoiceService {
         return synthesize(text, clone.enabled() ? clone.refDataUrl() : null);
     }
 
+    /** 带语气指令的合成（自动使用当前克隆音色，若有） */
+    public byte[] synthesizeStyled(String text, String style) throws Exception {
+        return synthesize(text, clone.enabled() ? clone.refDataUrl() : null, style);
+    }
+
     /** 指定参考音色合成（上传后立刻试听时用，不依赖"当前音色"是否已切换） */
     public byte[] synthesize(String text, String cloneRef) throws Exception {
+        return synthesize(text, cloneRef, null);
+    }
+
+    /**
+     * @param style 语气指令（user 消息）。MiMo TTS 是对话式接口，user 消息会被当作
+     *              语气/场景上下文，能明显改善“念稿感”。传 null 则沿用旧行为。
+     */
+    public byte[] synthesize(String text, String cloneRef, String style) throws Exception {
         String key = env.getProperty("MIMO_API_KEY");
         if (key == null || key.isBlank()) {
             throw new IllegalStateException("TTS_NOT_CONFIGURED");
@@ -114,9 +127,14 @@ public class VoiceService {
         ObjectNode body = mapper.createObjectNode();
         body.put("model", cloneRef != null ? "mimo-v2.5-tts-voiceclone" : model());
         ArrayNode messages = body.putArray("messages");
+        if (style != null && !style.isBlank()) {
+            ObjectNode hint = messages.addObject();
+            hint.put("role", "user");
+            hint.put("content", style);
+        }
         ObjectNode msg = messages.addObject();
         msg.put("role", "assistant");
-        msg.put("content", text);
+        msg.put("content", cleanForTts(text));
         body.putArray("modalities").add("audio");
         ObjectNode audio = body.putObject("audio").put("format", "wav");
         audio.put("voice", cloneRef != null ? cloneRef : voice());
@@ -141,6 +159,22 @@ public class VoiceService {
         byte[] wav = Base64.getDecoder().decode(data);
         log.info("TTS 合成完成 {} 字符 -> {} 字节", text.length(), wav.length);
         return wav;
+    }
+
+    /** 去掉播音腔和不适合朗读的符号 */
+    private String cleanForTts(String text) {
+        if (text == null) {
+            return "";
+        }
+        String t = text
+                .replaceAll("[（(][^）)]{0,20}[）)]", "")   // 括号里的动作/备注
+                .replaceAll("[*#`_>]+", "")                  // markdown
+                .replaceAll("…{2,}", "…")
+                .replaceAll("[。！？!?]{2,}", "。")
+                .replaceAll("~+", "～")
+                .replaceAll("\\s+", " ")
+                .trim();
+        return t.isEmpty() ? text : t;
     }
 
     private String truncate(String s) {
