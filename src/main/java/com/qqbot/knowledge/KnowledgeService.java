@@ -190,9 +190,9 @@ public class KnowledgeService {
         log.info("知识库入库: id={} file={} category={} chunks={}", id, filename, finalCategory, count);
     }
 
-    /** 从小说文本里抽取一个角色，生成人设并入库，返回人设名 */
+    /** 从小说文本里抽取一个角色，先生成原始人设，再让模型润色成完整提示词 */
     private String generatePersona(String text) throws Exception {
-        String sample = text.length() > 8000 ? text.substring(0, 8000) : text;
+        String sample = sampleText(text, 12000);
         List<Map<String, String>> messages = new ArrayList<>();
         messages.add(Map.of("role", "system", "content",
                 "你是角色分析师。从给定的小说片段里挑选一个最适合做聊天陪聊人设的角色，"
@@ -213,8 +213,45 @@ public class KnowledgeService {
         if (name.isEmpty() || content.isEmpty()) {
             throw new IllegalStateException("人设缺少名称或内容");
         }
-        personas.create(name, content);
+        String polished = polishPersona(name, content);
+        personas.create(name, polished);
         return name;
+    }
+
+    /** 开头 + 中间 + 结尾各取一段，避免只读小说开头 */
+    private String sampleText(String text, int budget) {
+        if (text.length() <= budget) {
+            return text;
+        }
+        int part = budget / 3;
+        String head = text.substring(0, part);
+        int midStart = Math.max(part, text.length() / 2 - part / 2);
+        String middle = text.substring(midStart, Math.min(text.length(), midStart + part));
+        String tail = text.substring(Math.max(0, text.length() - part));
+        return head + "\n……\n" + middle + "\n……\n" + tail;
+    }
+
+    /** 把抽取出来的人设润色成可直接使用的人格提示词 */
+    private String polishPersona(String name, String raw) {
+        try {
+            List<Map<String, String>> messages = new ArrayList<>();
+            messages.add(Map.of("role", "system", "content",
+                    "你是人格设定编辑。把下面这份粗糙的角色设定，改写成一个完整、可直接用作聊天机器人系统提示词的人设。"
+                            + "要求：\n"
+                            + "1. 用第二人称「你」来写，不要说「该角色」。\n"
+                            + "2. 必须分块覆盖：【身份】、【性格】、【说话方式】、【怎么回应对方情绪】、【聊天风格】、【边界】、【绝对不要】、【口头禅参考】。\n"
+                            + "3. 说话方式要具体：句子长短、语气词、能不能用表情、能不能撒娇。\n"
+                            + "4. 不编造具体职业、公司、学校、城市；不预设对方性别和关系。\n"
+                            + "5. 没有依据的细节宁可写得含糊，不要瞎编；不要出现「根据原文」这类话。\n"
+                            + "6. 400-800 字，只输出人设正文，不要解释。"));
+            messages.add(Map.of("role", "user", "content", "角色名：" + name + "\n原始设定：\n" + raw));
+            LlmResult r = llm.chat(messages, 0.7, 1200);
+            String polished = r.content() == null ? "" : r.content().trim();
+            return polished.isBlank() ? raw : polished;
+        } catch (Exception e) {
+            log.warn("人设润色失败，使用原始版本: {}", e.getMessage());
+            return raw;
+        }
     }
 
     /** category=auto 时用模型判断，失败回退「日常」 */

@@ -126,7 +126,53 @@
           </div>
         </div>
       </el-tab-pane>
+
+      <!-- ========== 人设 ========== -->
+      <el-tab-pane label="人设" name="personas">
+        <div class="toolbar">
+          <span class="muted">所有人设由所有机器人账号共用；「启用」只对当前账号生效</span>
+          <div class="spacer" />
+          <el-button size="small" @click="loadPersonas" :loading="personaLoading">刷新</el-button>
+        </div>
+        <el-table :data="personaList" v-loading="personaLoading" style="width: 100%">
+          <el-table-column prop="name" label="名称" width="160" />
+          <el-table-column label="字数" width="90">
+            <template #default="{ row }">{{ (row.content || '').length }}</template>
+          </el-table-column>
+          <el-table-column label="当前账号" width="110">
+            <template #default="{ row }">
+              <el-tag v-if="row.active" type="success" size="small">使用中</el-tag>
+              <span v-else class="muted">—</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="预览" min-width="240" show-overflow-tooltip>
+            <template #default="{ row }">{{ (row.content || '').slice(0, 60) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="200" fixed="right">
+            <template #default="{ row }">
+              <el-button size="small" text type="primary" @click="openPersona(row as PersonaRow)">查看/编辑</el-button>
+              <el-button size="small" text type="success" :disabled="row.active" @click="activatePersona(row as PersonaRow)">启用</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
+        <el-empty v-if="!personaLoading && !personaList.length" description="还没有人设" :image-size="80" />
+      </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="personaVisible" :title="'人设：' + personaForm.name" width="640px">
+      <el-form label-width="70px">
+        <el-form-item label="名称">
+          <el-input v-model="personaForm.name" maxlength="30" />
+        </el-form-item>
+        <el-form-item label="内容">
+          <el-input v-model="personaForm.content" type="textarea" :rows="18" />
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="personaVisible = false">取消</el-button>
+        <el-button type="primary" :loading="personaSaving" @click="savePersona">保存</el-button>
+      </template>
+    </el-dialog>
 
     <!-- 上传 -->
     <el-dialog v-model="uploadVisible" title="上传到知识库" width="440px">
@@ -230,7 +276,61 @@ interface Chunk {
 }
 
 const tab = ref('docs')
-const stats = ref({ docs: 0, chunks: 0, styleChunks: 0, pending: 0 })
+
+interface PersonaRow { id: string; name: string; content: string; active: boolean }
+const personaList = ref<PersonaRow[]>([])
+const personaLoading = ref(false)
+const personaVisible = ref(false)
+const personaSaving = ref(false)
+const personaForm = ref({ id: '', name: '', content: '' })
+
+async function loadPersonas() {
+  personaLoading.value = true
+  try {
+    const list = await api<PersonaRow[]>('/personas')
+    personaList.value = list ?? []
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '人设加载失败')
+  } finally {
+    personaLoading.value = false
+  }
+}
+
+function openPersona(row: PersonaRow) {
+  personaForm.value = { id: row.id, name: row.name, content: row.content }
+  personaVisible.value = true
+}
+
+async function savePersona() {
+  if (!personaForm.value.content.trim()) {
+    ElMessage.warning('人设内容不能为空')
+    return
+  }
+  personaSaving.value = true
+  try {
+    await api('/personas/' + personaForm.value.id, {
+      method: 'PUT',
+      body: { name: personaForm.value.name, content: personaForm.value.content }
+    })
+    ElMessage.success('已保存')
+    personaVisible.value = false
+    await loadPersonas()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  } finally {
+    personaSaving.value = false
+  }
+}
+
+async function activatePersona(row: PersonaRow) {
+  try {
+    await api('/personas/' + row.id + '/activate', { method: 'POST' })
+    ElMessage.success('当前账号已启用「' + row.name + '」')
+    await loadPersonas()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '启用失败')
+  }
+}const stats = ref({ docs: 0, chunks: 0, styleChunks: 0, pending: 0 })
 const categories = ref<string[]>([])
 const docs = ref<Doc[]>([])
 const category = ref('all')
@@ -442,6 +542,9 @@ async function removeChunk(row: Chunk) {
 watch(tab, (v) => {
   if (v === 'chunks') {
     loadChunks()
+  }
+  if (v === 'personas') {
+    loadPersonas()
   }
 })
 </script>
