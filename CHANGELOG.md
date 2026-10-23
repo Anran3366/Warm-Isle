@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 17:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号阶段 1 第一步——新增 GlobalDb（data/global.db），认证会话、扫码 token、bot_accounts 从业务库拆出并迁移；登录/扫码已验证正常（老会话失效需重新登录一次）
+- 影响：后端 / 数据库
+- 提交：见本次提交
+
 ## 2026-10-23 17:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

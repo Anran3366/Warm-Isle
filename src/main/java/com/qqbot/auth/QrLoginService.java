@@ -1,6 +1,6 @@
 package com.qqbot.auth;
 
-import com.qqbot.memory.Db;
+import com.qqbot.memory.GlobalDb;
 import org.springframework.stereotype.Service;
 
 import java.security.SecureRandom;
@@ -23,10 +23,10 @@ public class QrLoginService {
     private static final SecureRandom RANDOM = new SecureRandom();
     private static final int TTL_MINUTES = 5;
 
-    private final Db db;
+    private final GlobalDb db;
     private final AuthService auth;
 
-    public QrLoginService(Db db, AuthService auth) {
+    public QrLoginService(GlobalDb db, AuthService auth) {
         this.db = db;
         this.auth = auth;
     }

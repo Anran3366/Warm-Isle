@@ -1,7 +1,7 @@
 package com.qqbot.auth;
 
 import com.qqbot.config.BotProperties;
-import com.qqbot.memory.Db;
+import com.qqbot.memory.GlobalDb;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
@@ -24,10 +24,10 @@ public class AuthService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final SecureRandom RANDOM = new SecureRandom();
 
-    private final Db db;
+    private final GlobalDb db;
     private final BotProperties props;
 
-    public AuthService(Db db, BotProperties props) {
+    public AuthService(GlobalDb db, BotProperties props) {
         this.db = db;
         this.props = props;
     }
