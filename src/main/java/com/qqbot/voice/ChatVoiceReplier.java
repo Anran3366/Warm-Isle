@@ -30,17 +30,20 @@ public class ChatVoiceReplier {
     private final BotProperties props;
     private final com.qqbot.chat.MoodService moods;
     private final VoiceStyleGenerator styleGenerator;
+    private final com.qqbot.memory.SharedSettings sharedSettings;
 
     public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
                             BotProperties props,
                             com.qqbot.chat.MoodService moods,
-                            VoiceStyleGenerator styleGenerator) {
+                            VoiceStyleGenerator styleGenerator,
+                            com.qqbot.memory.SharedSettings sharedSettings) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
         this.props = props;
         this.moods = moods;
         this.styleGenerator = styleGenerator;
+        this.sharedSettings = sharedSettings;
     }
 
     /**
@@ -51,7 +54,7 @@ public class ChatVoiceReplier {
             if (client == null || !client.isConnected() || !voice.configured()) {
                 return false;
             }
-            if (!Boolean.parseBoolean(settings.get("voice.chatEnabled", "true"))) {
+            if (!Boolean.parseBoolean(sharedSettings.get("voice.chatEnabled", "true"))) {
                 return false;
             }
             if (!rollChance(userId)) {
@@ -66,7 +69,7 @@ public class ChatVoiceReplier {
                 text = text.substring(0, 120);
             }
             String style = null;
-            if (Boolean.parseBoolean(settings.get("voice.styleLlm", "true"))) {
+            if (Boolean.parseBoolean(sharedSettings.get("voice.styleLlm", "true"))) {
                 style = styleGenerator.generate(userId, userText, text);
             }
             if (style == null || style.isBlank()) {

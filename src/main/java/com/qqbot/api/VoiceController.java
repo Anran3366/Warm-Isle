@@ -43,12 +43,12 @@ public class VoiceController {
     private final MessageStore messages;
     private final VoiceCloneService clone;
     private final com.qqbot.config.BotProperties props;
-    private final com.qqbot.memory.SettingStore settingsRef;
+    private final com.qqbot.memory.SharedSettings settingsRef;
 
     public VoiceController(VoiceService voice, com.qqbot.bot.OneBotRegistry registry, UserResolver users,
                            MessageStore messages, VoiceCloneService clone,
                            com.qqbot.config.BotProperties props,
-                           com.qqbot.memory.SettingStore settingsRef) {
+                           com.qqbot.memory.SharedSettings settingsRef) {
         this.voice = voice;
         this.registry = registry;
         this.users = users;

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 20:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：① 语音配置改为公用（音色、语速、概率、每日上限、AI 语气开关读 shared.db，所有机器人一致；每日计数仍按账号）；② Prompt 预览在没有真实对话时返回人设示意预览（demo=true），不再空白
+- 影响：后端
+- 提交：见本次提交
+
 ## 2026-10-23 20:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

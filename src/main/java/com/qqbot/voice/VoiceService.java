@@ -4,7 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import com.qqbot.memory.SettingStore;
+import com.qqbot.memory.SharedSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.env.Environment;
@@ -31,7 +31,7 @@ public class VoiceService {
     private static final String DEFAULT_MODEL = "mimo-v2.5-tts";
     private static final String DEFAULT_VOICE = "茉莉";
 
-    private final SettingStore settings;
+    private final SharedSettings settings;
     private final ObjectMapper mapper;
     private final Environment env;
     private final VoiceCloneService clone;
@@ -39,7 +39,7 @@ public class VoiceService {
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public VoiceService(SettingStore settings, ObjectMapper mapper, Environment env,
+    public VoiceService(SharedSettings settings, ObjectMapper mapper, Environment env,
                         VoiceCloneService clone) {
         this.settings = settings;
         this.mapper = mapper;

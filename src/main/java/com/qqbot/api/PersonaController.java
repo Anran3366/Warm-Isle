@@ -77,6 +77,25 @@ public class PersonaController {
     @GetMapping("/prompt/preview")
     public Map<String, Object> preview() {
         PromptBuilder.LastPrompt p = promptBuilder.preview();
+        if (p.totalTokens() <= 0) {
+            // 服务刚重启还没真实对话：用当前人设拼一个示意预览
+            String persona = "";
+            try {
+                var active = personas.active();
+                persona = active != null && active.content() != null ? active.content() : "";
+            } catch (Exception ignored) {
+                // 读不到就用空
+            }
+            Map<String, Object> demo = new LinkedHashMap<>();
+            demo.put("persona", persona);
+            demo.put("facts", "（还没有对话，暂未积累画像）");
+            demo.put("memories", "");
+            demo.put("history", "");
+            demo.put("user", "（示例消息）在吗");
+            demo.put("totalTokens", Math.max(1, (persona.length() + 12) / 4));
+            demo.put("demo", true);
+            return demo;
+        }
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("persona", p.persona());
         body.put("facts", p.factsBlock());
