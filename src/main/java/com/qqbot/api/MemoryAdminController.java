@@ -137,7 +137,8 @@ public class MemoryAdminController {
                                             @RequestParam(required = false) String to,
                                             @RequestParam(defaultValue = "1") int page,
                                             @RequestParam(defaultValue = "20") int size) {
-        long uid = users.resolve(qqId);
+        // qqId=0 表示查看「全部用户」混合记录
+        long uid = (qqId != null && qqId == 0L) ? 0L : users.resolve(qqId);
         int p = Math.max(1, page);
         int s = Math.min(100, Math.max(1, size));
         List<MessageItem> list = messages.searchPage(uid, q, from, to, (p - 1) * s, s);
@@ -145,6 +146,18 @@ public class MemoryAdminController {
         body.put("items", list);
         body.put("total", messages.countSearch(uid, q, from, to));
         return body;
+    }
+
+    /** 聊天记录里出现过的用户列表（QQ 号 + 消息数） */
+    @GetMapping("/messages/users")
+    public List<Map<String, Object>> messageUsers() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (long id : messages.users()) {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("qqId", id);
+            out.add(row);
+        }
+        return out;
     }
 
     @PostMapping("/memory/extract")

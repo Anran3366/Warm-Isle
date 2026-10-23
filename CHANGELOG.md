@@ -359,3 +359,10 @@
 - 变更：后台「设置」页新增登录密码修改（当前密码 + 新密码 + 确认），密码以加盐 SHA-256 存到 shared.db，改完踢掉所有旧会话并给当前浏览器换新 cookie
 - 影响：后端（AuthService/AuthController）/ 前端（SettingsView）
 - 提交：18cf651
+
+## 2026-10-23 18:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：聊天记录页显示每条消息来自哪个 QQ，并新增「全部用户 / 指定 QQ」筛选；后端 /api/messages 支持 qqId=0 查全部，新增 /api/messages/users
+- 影响：后端（MemoryAdminController/MessageStore/MessageItem）/ 前端（ChatView）
+- 提交：待填

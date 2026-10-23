@@ -6,6 +6,15 @@
 
     <template v-else-if="!error">
       <div class="card toolbar">
+        <el-select v-model="selectedQq" class="user-select" size="default">
+          <el-option label="全部用户" :value="0" />
+          <el-option
+            v-for="u in userList"
+            :key="u.qqId"
+            :label="'QQ ' + u.qqId"
+            :value="u.qqId"
+          />
+        </el-select>
         <el-input
           v-model="searchText"
           placeholder="搜索聊天记录…"
@@ -38,10 +47,13 @@
               :class="'role-' + msg.role"
             >
               <div class="msg-avatar">
-                <span v-if="msg.role === 'user'" class="avatar avatar-user">你</span>
+                <span v-if="msg.role === 'user'" class="avatar avatar-user">{{ avatarOf(msg) }}</span>
                 <span v-else class="avatar avatar-bot">{{ personaName }}</span>
               </div>
               <div class="msg-body">
+                <div v-if="msg.role === 'user'" class="msg-sender">
+                  QQ {{ msg.qqId ?? '未知' }}
+                </div>
                 <div class="msg-bubble" v-html="highlightText(msg.content)" />
                 <span class="msg-time num">{{ formatMsgTime(msg.createdAt) }}</span>
               </div>
@@ -75,6 +87,13 @@ const error = ref('')
 const searchText = ref('')
 const chatListRef = ref<HTMLElement | null>(null)
 const personaName = '小满'
+const selectedQq = ref<number>(0)
+const userList = ref<Array<{ qqId: number }>>([])
+
+function avatarOf(msg: ChatMessage) {
+  const id = msg.qqId ?? ''
+  return id ? id.slice(-4) : '用户'
+}
 
 interface DateGroup {
   date: string
@@ -141,11 +160,20 @@ watch(searchText, () => {
   })
 })
 
+async function loadUsers() {
+  try {
+    const list = await api<Array<{ qqId: number }>>('/messages/users')
+    userList.value = list
+  } catch {
+    userList.value = []
+  }
+}
+
 async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const page = await api<Page<unknown>>('/messages?page=1&size=200')
+    const page = await api<Page<unknown>>('/messages?page=1&size=200&qqId=' + selectedQq.value)
     messages.value = normalizeMessages(page.items)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   } catch (e: any) {
@@ -155,12 +183,18 @@ async function loadData() {
   }
 }
 
-onMounted(() => loadData())
+watch(selectedQq, () => loadData())
+
+onMounted(() => {
+  loadUsers()
+  loadData()
+})
 </script>
 
 <style scoped>
 .chat-page { display: flex; flex-direction: column; gap: 16px; }
-.toolbar { display: flex; align-items: center; gap: 12px; }
+.toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.user-select { width: 160px; flex: none; }
 .search-input { max-width: 400px; }
 .search-count { font-size: 13px; color: var(--c-text-2); }
 .chat-card { padding: 0; overflow: hidden; }
@@ -202,6 +236,7 @@ onMounted(() => loadData())
   border-top-right-radius: 4px;
 }
 .msg-time { font-size: 11px; color: var(--c-text-2); }
+.msg-sender { font-size: 11.5px; color: var(--c-text-2); margin-bottom: 3px; font-variant-numeric: tabular-nums; }
 :deep(.search-highlight) {
   background: #fde68a; color: #92400e; border-radius: 2px; padding: 0 1px;
 }

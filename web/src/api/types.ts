@@ -30,6 +30,7 @@ export interface Summary { date: string; text: string }
 
 export interface ChatMessage {
   id: string
+  qqId?: string
   role: 'user' | 'assistant'
   content: string
   kind: string

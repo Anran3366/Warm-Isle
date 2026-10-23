@@ -82,7 +82,7 @@ public class MessageStore {
         String where = searchWhere(qqId, q, from, to, args);
         args.add(limit);
         args.add(offset);
-        String sql = "SELECT id, role, content, kind, created_at FROM messages WHERE " + where
+        String sql = "SELECT id, qq_id, role, content, kind, created_at FROM messages WHERE " + where
                 + " ORDER BY id DESC LIMIT ? OFFSET ?";
         java.util.List<MessageItem> list = new java.util.ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -91,7 +91,7 @@ public class MessageStore {
             }
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
-                    list.add(new MessageItem(rs.getLong("id"), rs.getString("role"),
+                    list.add(new MessageItem(rs.getLong("id"), rs.getLong("qq_id"), rs.getString("role"),
                             rs.getString("content"), rs.getString("kind"), rs.getString("created_at")));
                 }
             }
@@ -118,8 +118,11 @@ public class MessageStore {
     }
 
     private String searchWhere(long qqId, String q, String from, String to, java.util.List<Object> args) {
-        StringBuilder sb = new StringBuilder("qq_id=?");
-        args.add(qqId);
+        StringBuilder sb = new StringBuilder("1=1");
+        if (qqId > 0) {
+            sb.append(" AND qq_id=?");
+            args.add(qqId);
+        }
         if (q != null && !q.isBlank()) {
             sb.append(" AND content LIKE ?");
             args.add("%" + q + "%");

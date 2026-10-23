@@ -179,6 +179,7 @@ export function normalizeMessage(raw: unknown): ChatMessage {
   const createdAt = String(value.createdAt ?? '')
   return {
     id: String(value.id ?? ''),
+    qqId: value.qqId != null ? String(value.qqId) : undefined,
     role: value.role === 'assistant' ? 'assistant' : 'user',
     content: String(value.content ?? ''),
     kind: String(value.kind ?? 'text'),
