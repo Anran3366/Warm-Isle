@@ -78,7 +78,7 @@ public class AuthController {
                 boolean defaultPort = ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
                 publicBase = scheme + "://" + host + (defaultPort ? "" : ":" + port);
             }
-            body.put("url", publicBase.replaceAll("/+$", "") + "/m/" + body.get("token"));
+            body.put("url", publicBase.replaceAll("/+$", "") + "/#/m/" + body.get("token"));
             return ResponseEntity.ok(body);
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)

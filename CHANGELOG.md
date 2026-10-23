@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 17:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复手机扫码后仍看到登录页——前端是 hash 路由，二维码地址需带 /#/m/<token>；已改并验证返回 http://.../#/m/xxx
+- 影响：后端（二维码地址生成）
+- 提交：见本次提交
+
 ## 2026-10-23 17:40
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
