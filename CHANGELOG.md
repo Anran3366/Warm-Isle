@@ -407,4 +407,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：按云端现状重写 README（生产在 110.42.203.207，Docker/Linux 部署为主、本地只做构建）与 runbook（容器运维、备份、改密码、排障）；AGENTS 环境事实改为云端 + 构建机；PLAN 进度表更新到 2026-10-23；多账号设计补运行现状
 - 影响：文档
-- 提交：待填
+- 提交：d4262c0
