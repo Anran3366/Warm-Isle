@@ -436,3 +436,10 @@
 - 变更：表情包按优先级全做——模型从候选（带描述）中挑表情；回复可内嵌 [[表情:意图]] 由后端发图；自动入库改为待审核（通过后才会被使用）；同一张每天最多 2 次、同情绪不连发；记录发送次数/最近发送/是否被回应；后台支持状态筛选与通过/拒绝
 - 影响：后端（emoji 包 / EmojiStore / EmojiController / PromptBuilder / MessageDispatcher / Db）/ 前端（EmojiView）
 - 提交：6184e07
+
+## 2026-10-23 21:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复 shared.db 的表情表未执行新列迁移（status/sent_count/last_sent_at 与 emoji_send_log），导致列表为空、审核接口 500
+- 影响：后端（SharedDb）
+- 提交：待填

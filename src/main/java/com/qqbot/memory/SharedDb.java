@@ -53,6 +53,20 @@ public class SharedDb {
                 } catch (Exception ignored) {
                     // 列已存在
                 }
+                for (String stmt : new String[]{
+                        "ALTER TABLE emoji ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'",
+                        "ALTER TABLE emoji ADD COLUMN sent_count INTEGER NOT NULL DEFAULT 0",
+                        "ALTER TABLE emoji ADD COLUMN last_sent_at TEXT",
+                        "CREATE TABLE IF NOT EXISTS emoji_send_log (id INTEGER PRIMARY KEY AUTOINCREMENT, "
+                                + "emoji_id INTEGER NOT NULL, qq_id INTEGER NOT NULL, emotion TEXT, "
+                                + "sent_at TEXT NOT NULL, replied_at TEXT)"
+                }) {
+                    try {
+                        s.execute(stmt);
+                    } catch (Exception ignored) {
+                        // 列/表已存在
+                    }
+                }
                 copyFromBot(c);
             }
             log.info("公用库就绪: {}", path);
