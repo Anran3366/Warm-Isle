@@ -32,12 +32,12 @@ public class AccountController {
     @PostMapping("/create")
     public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) throws Exception {
         String name = body == null ? null : String.valueOf(body.getOrDefault("name", ""));
-        Long migrateFrom = null;
-        if (body != null && body.get("migrateFrom") instanceof Number n && n.longValue() > 0) {
-            migrateFrom = n.longValue();
+        Long sourceId = null;
+        if (body != null && body.get("sourceId") instanceof Number n && n.longValue() > 0) {
+            sourceId = n.longValue();
         }
-        boolean copyOnly = body != null && Boolean.TRUE.equals(body.get("copyOnly"));
-        return account.create(name, migrateFrom, copyOnly);
+        String mode = body == null ? "new" : String.valueOf(body.getOrDefault("mode", "new"));
+        return account.create(name, sourceId, mode);
     }
 
     @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)

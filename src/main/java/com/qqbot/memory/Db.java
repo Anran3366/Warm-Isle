@@ -291,7 +291,10 @@ public class Db {
     private final long defaultBotId;
     private final java.util.Set<Long> ready = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    public Db(BotProperties props) {
+    private final com.qqbot.memory.BotDataResolver dataResolver;
+
+    public Db(BotProperties props, com.qqbot.memory.BotDataResolver dataResolver) {
+        this.dataResolver = dataResolver;
         this.path = Path.of(props.getDb().getPath()).toAbsolutePath();
         this.botsDir = path.getParent().resolve("bots");
         this.defaultBotId = props.getBot().getDefaultId();
@@ -373,8 +376,9 @@ public class Db {
     }
 
     public Connection open(long botId) throws SQLException {
-        Path p = botsDir.resolve(botId + ".db");
-        if (ready.add(botId)) {
+        long effective = dataResolver.resolve(botId);
+        Path p = botsDir.resolve(effective + ".db");
+        if (ready.add(effective)) {
             initSchema(p);
         }
         Connection c = DriverManager.getConnection("jdbc:sqlite:" + p);
