@@ -464,3 +464,10 @@
 - 变更：机器人账号扫码弹窗新增「刷新二维码」按钮；后端新增 POST /api/account/{id}/qrcode/refresh（离线时重启该账号 NapCat 实例并等待新二维码）
 - 影响：后端（AccountService/AccountController）/ 前端（AccountView）
 - 提交：d884849
+
+## 2026-10-23 22:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：扫码弹窗增加二维码有效期倒计时与过期提示（NapCat 约 2 分钟换码），过期自动清空旧图并提示点刷新，避免扫到失效二维码
+- 影响：前端（AccountView）
+- 提交：待填

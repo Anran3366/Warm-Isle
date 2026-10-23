@@ -61,6 +61,7 @@
         <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" />
         <div v-else class="qr-empty">二维码生成中…（新实例启动约 10–20 秒）</div>
         <p class="qr-hint">{{ qrHint }}</p>
+        <p v-if="qrSrc && qrRemain > 0" class="qr-countdown">剩余约 {{ qrRemain }} 秒</p>
         <el-button size="small" :loading="refreshingQr" @click="refreshQr">刷新二维码</el-button>
       </div>
     </el-dialog>
@@ -91,6 +92,10 @@ const qrVisible = ref(false)
 const qrSrc = ref('')
 const qrHint = ref('')
 const refreshingQr = ref(false)
+/** 二维码生成时间（本地），用于倒计时；NapCat 约每 2 分钟换一次 */
+const qrGeneratedAt = ref(0)
+const qrRemain = ref(0)
+let qrTicker: number | undefined
 const current = ref<Account | null>(null)
 const whitelists = ref<Record<number, number[]>>({})
 const wlVisible = ref(false)
@@ -296,5 +301,6 @@ onBeforeUnmount(stopPoll)
 .qr-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
 .qr-img { width: 240px; height: 240px; border-radius: 12px; background: #fff; padding: 8px; }
 .qr-empty { width: 240px; height: 240px; display: grid; place-items: center; text-align: center; border-radius: 12px; background: var(--c-bg-soft, #f3f5fa); font-size: 13px; color: var(--c-text-2); }
-.qr-hint { margin: 0; font-size: 13px; color: var(--c-text-2); }
+.qr-hint { margin: 0; font-size: 13px; color: var(--c-text-2); text-align: center; }
+.qr-countdown { margin: 0; font-size: 12px; color: var(--c-text-2); font-variant-numeric: tabular-nums; }
 </style>
