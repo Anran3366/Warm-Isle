@@ -576,3 +576,10 @@
 - 变更：非消息事件日志增加原始 JSON（截断 800 字），用于确认好友申请事件的真实结构
 - 影响：后端（OneBotClient）
 - 提交：2dac4f2
+
+## 2026-10-24 00:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：SSE 订阅/推送增加日志，用于排查聊天记录实时刷新不生效
+- 影响：后端（MessageEventBus）
+- 提交：待填

@@ -30,6 +30,7 @@ public class MessageEventBus {
     public SseEmitter subscribe(long botId) {
         SseEmitter emitter = new SseEmitter(TIMEOUT_MS);
         clients.computeIfAbsent(botId, k -> new CopyOnWriteArrayList<>()).add(emitter);
+        log.info("SSE 订阅 botId={} 当前连接数={}", botId, clients.get(botId).size());
         Runnable remove = () -> {
             List<SseEmitter> list = clients.get(botId);
             if (list != null) {
@@ -50,8 +51,10 @@ public class MessageEventBus {
     public void publish(long botId, Map<String, Object> payload) {
         List<SseEmitter> list = clients.get(botId);
         if (list == null || list.isEmpty()) {
+            log.info("SSE 推送跳过：botId={} 没有订阅者", botId);
             return;
         }
+        log.info("SSE 推送 botId={} 连接数={} qqId={}", botId, list.size(), payload.get("qqId"));
         String json;
         try {
             json = mapper.writeValueAsString(payload);
