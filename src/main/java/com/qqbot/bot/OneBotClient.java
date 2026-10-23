@@ -234,6 +234,29 @@ public class OneBotClient {
         return tid;
     }
 
+    /** 同意/拒绝好友申请 */
+    public void setFriendAddRequest(String flag, boolean approve, String remark) {
+        ObjectNode params = mapper.createObjectNode();
+        params.put("flag", flag);
+        params.put("approve", approve);
+        if (remark != null && !remark.isBlank()) {
+            params.put("remark", remark);
+        }
+        callAction("set_friend_add_request", params, 10_000);
+    }
+
+    /** 查陌生人昵称（好友申请里没有昵称时补一下） */
+    public String strangerName(long userId) {
+        try {
+            ObjectNode params = mapper.createObjectNode();
+            params.put("user_id", userId);
+            JsonNode response = callAction("get_stranger_info", params, 5_000);
+            String name = response.path("data").path("nickname").asText("");
+            return name == null ? "" : name;
+        } catch (Exception e) {
+            return "";
+        }
+    }
     /** 删除自己发的说说 */
     public void deleteQzoneMsg(String tid) {
         ObjectNode params = mapper.createObjectNode();

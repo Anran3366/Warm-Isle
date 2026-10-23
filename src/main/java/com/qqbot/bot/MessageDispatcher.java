@@ -36,6 +36,7 @@ public class MessageDispatcher {
     private final com.qqbot.chat.EmotionalMemoryService emotional;
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
     private final com.qqbot.topic.TopicBlockService topicBlock;
+    private final com.qqbot.memory.FriendRequestStore friendRequests;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -62,6 +63,7 @@ public class MessageDispatcher {
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
+                             com.qqbot.memory.FriendRequestStore friendRequests,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist) {
         this.chatService = chatService;
@@ -73,6 +75,7 @@ public class MessageDispatcher {
         this.emotional = emotional;
         this.emojiReplier = emojiReplier;
         this.topicBlock = topicBlock;
+        this.friendRequests = friendRequests;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -83,6 +86,18 @@ public class MessageDispatcher {
     }
 
     private void handleEvent(long botId, JsonNode event) {
+        if ("request".equals(event.path("post_type").asText())) {
+            if ("friend".equals(event.path("request_type").asText())) {
+                long from = event.path("user_id").asLong(0);
+                String comment = event.path("comment").asText("");
+                String flag = event.path("flag").asText("");
+                if (from > 0) {
+                    friendRequests.insert(flag, from, "", comment);
+                    log.info("收到好友申请 botId={} from={} comment={}", botId, from, comment);
+                }
+            }
+            return;
+        }
         if (!"message".equals(event.path("post_type").asText())) {
             return;
         }

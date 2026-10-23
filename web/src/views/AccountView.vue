@@ -38,6 +38,40 @@
       <el-empty v-if="!loading && !items.length" description="还没有账号" :image-size="80" />
     </div>
 
+    <div class="card friend-requests">
+      <div class="section-head">
+        <div>
+          <h3 class="section-title">好友申请</h3>
+          <p class="section-desc">机器人收到的好友申请会出现在这里，可直接同意或拒绝</p>
+        </div>
+        <el-button size="small" :loading="requestsLoading" @click="loadRequests">刷新</el-button>
+      </div>
+      <el-table :data="requests" v-loading="requestsLoading" style="width: 100%">
+        <el-table-column label="机器人账号" min-width="160">
+          <template #default="{ row }">
+            <span>{{ row.botName || ('账号 ' + row.botId) }}</span>
+            <el-tag v-if="row.botQq" size="small" type="primary" style="margin-left: 6px">QQ {{ row.botQq }}</el-tag>
+          </template>
+        </el-table-column>
+        <el-table-column prop="userId" label="好友账号" width="160" />
+        <el-table-column label="好友名称" min-width="180">
+          <template #default="{ row }">
+            <span>{{ row.nickname || '（未获取到昵称）' }}</span>
+            <span v-if="row.comment" class="req-comment">留言：{{ row.comment }}</span>
+          </template>
+        </el-table-column>
+        <el-table-column label="操作" width="170" fixed="right">
+          <template #default="{ row }">
+            <el-button size="small" type="success" :loading="row._loading === 'approve'"
+                       @click="handleRequest(row as FriendRequestRow, true)">同意</el-button>
+            <el-button size="small" type="danger" plain :loading="row._loading === 'reject'"
+                       @click="handleRequest(row as FriendRequestRow, false)">拒绝</el-button>
+          </template>
+        </el-table-column>
+      </el-table>
+      <el-empty v-if="!requestsLoading && !requests.length" description="暂无待审核的好友申请" :image-size="70" />
+    </div>
+
     <el-dialog v-model="wlVisible" :title="`可聊天的 QQ · ${wlAccount?.name ?? ''}`" width="420px">
       <div class="wl-dialog">
         <div class="wl-tags">
@@ -101,6 +135,19 @@ const whitelists = ref<Record<number, number[]>>({})
 const wlVisible = ref(false)
 const wlAccount = ref<Account | null>(null)
 const wlDraft = ref<number[]>([])
+
+interface FriendRequestRow {
+  id: number
+  botId: number
+  botName?: string
+  botQq?: number
+  userId: number
+  nickname?: string
+  comment?: string
+  _loading?: string
+}
+const requests = ref<FriendRequestRow[]>([])
+const requestsLoading = ref(false)
 const newQq = ref('')
 const wlSaving = ref(false)
 let timer: number | undefined
@@ -277,11 +324,47 @@ async function logout(a: Account) {
   await load()
 }
 
-onMounted(load)
+async function loadRequests() {
+  requestsLoading.value = true
+  try {
+    const r = await api<{ items: FriendRequestRow[] }>('/friend-requests')
+    requests.value = (r.items ?? []).map(x => ({ ...x }))
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '好友申请加载失败')
+  } finally {
+    requestsLoading.value = false
+  }
+}
+
+async function handleRequest(row: FriendRequestRow, approve: boolean) {
+  row._loading = approve ? 'approve' : 'reject'
+  try {
+    await api(`/friend-requests/${row.id}/${approve ? 'approve' : 'reject'}?botId=${row.botId}`, {
+      method: 'POST'
+    })
+    ElMessage.success(approve ? `已同意 ${row.nickname || row.userId}` : '已拒绝')
+    requests.value = requests.value.filter(x => x.id !== row.id)
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '操作失败')
+  } finally {
+    row._loading = ''
+  }
+}
+
+onMounted(() => {
+  load()
+  loadRequests()
+})
 onBeforeUnmount(stopPoll)
 </script>
 
-<style scoped>
+'<style scoped>
+.friend-requests { margin-top: 18px; }
+.section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.section-title { margin: 0 0 4px; font-size: 15px; font-weight: 600; }
+.section-desc { margin: 0; font-size: 12.5px; color: var(--c-text-2); }
+.req-comment { display: block; font-size: 12px; color: var(--c-text-2); margin-top: 2px; }
 .toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
 .hint { font-size: 12px; color: var(--c-text-2); }
 .list { display: flex; flex-direction: column; gap: 12px; }

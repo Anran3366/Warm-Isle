@@ -245,7 +245,21 @@ public class Db {
               published_at TEXT
             )
             """,
-            "CREATE INDEX IF NOT EXISTS idx_qzone_created ON qzone_post(created_at)"
+            "CREATE INDEX IF NOT EXISTS idx_qzone_created ON qzone_post(created_at)",
+            """
+            CREATE TABLE IF NOT EXISTS friend_request (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              flag TEXT NOT NULL,
+              user_id INTEGER NOT NULL,
+              nickname TEXT,
+              comment TEXT,
+              status TEXT NOT NULL DEFAULT 'pending',
+              created_at TEXT NOT NULL,
+              handled_at TEXT
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_friend_request_status ON friend_request(status)",
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_request_flag ON friend_request(flag)"
     };
 
     /** 一次性数据迁移：把早期中文类目对齐到契约里的英文枚举 */
