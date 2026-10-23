@@ -22,10 +22,13 @@ public class SettingsService {
 
     private final BotProperties props;
     private final SettingStore store;
+    private final com.qqbot.memory.SharedSettings shared;
 
-    public SettingsService(BotProperties props, SettingStore store) {
+    public SettingsService(BotProperties props, SettingStore store,
+                           com.qqbot.memory.SharedSettings shared) {
         this.props = props;
         this.store = store;
+        this.shared = shared;
     }
 
     @PostConstruct
@@ -50,9 +53,9 @@ public class SettingsService {
                     props.setWhitelist(ids);
                 }
             }
-            props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
+            props.getVoice().setChatProbability(parseDouble(shared.get("voice.chatProbability", null),
                     props.getVoice().getChatProbability()));
-            props.getVoice().setDailyLimit(parseInt(store.get("voice.dailyLimit", null),
+            props.getVoice().setDailyLimit(parseInt(shared.get("voice.dailyLimit", null),
                     props.getVoice().getDailyLimit()));
             props.getReply().setMaxChars(parseInt(store.get(PREFIX + "reply.maxChars", null),
                     props.getReply().getMaxChars()));
@@ -100,9 +103,9 @@ public class SettingsService {
             if (adaptive != null) {
                 props.getReply().setAdaptive(Boolean.parseBoolean(adaptive));
             }
-            props.getVoice().setChatProbability(parseDouble(store.get("voice.chatProbability", null),
+            props.getVoice().setChatProbability(parseDouble(shared.get("voice.chatProbability", null),
                     props.getVoice().getChatProbability()));
-            props.getVoice().setDailyLimit(parseInt(store.get("voice.dailyLimit", null),
+            props.getVoice().setDailyLimit(parseInt(shared.get("voice.dailyLimit", null),
                     props.getVoice().getDailyLimit()));
         } catch (Exception e) {
             log.warn("刷新设置失败: {}", e.getMessage());

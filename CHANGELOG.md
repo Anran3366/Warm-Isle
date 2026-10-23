@@ -611,3 +611,10 @@
 - 变更：修复设置「保存后仍显示默认值」：读取设置前按当前机器人账号重新从库刷新；语音页的语音概率/每日上限改为直接读库
 - 影响：后端（SettingsService/VoiceController）
 - 提交：1aa4c22
+
+## 2026-10-24 01:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：语音概率/每日上限改从公用库（shared.db）读取，和语音页保存位置一致，重启后不再回落到 20%
+- 影响：后端（SettingsService）
+- 提交：待填
