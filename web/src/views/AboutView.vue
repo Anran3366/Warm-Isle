@@ -78,7 +78,7 @@
 
 <script setup lang="ts">
 defineOptions({ name: 'AboutView' })
-import { ref, onMounted } from 'vue'
+import { ref, onMounted, onBeforeUnmount } from 'vue'
 import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
 import type { StatusResp } from '@/api/types'
@@ -114,9 +114,21 @@ async function loadStatus() {
   }
 }
 
+let timer: number | undefined
+
 onMounted(() => {
   loadStatus()
   loadSystem()
+  // 每 5 秒刷新一次系统状态
+  timer = window.setInterval(() => {
+    loadStatus()
+    loadSystem()
+  }, 5000)
+})
+
+onBeforeUnmount(() => {
+  if (timer) window.clearInterval(timer)
+  timer = undefined
 })
 
 async function loadSystem() {

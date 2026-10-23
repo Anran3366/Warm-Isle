@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 21:42
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：关于页系统状态改为每 5 秒自动刷新（内存/JVM/实例在线状态），离开页面自动停止轮询
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-10-23 21:35
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
