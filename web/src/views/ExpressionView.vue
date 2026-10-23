@@ -15,14 +15,14 @@
             <h3 class="section-title">人格表达</h3>
             <p class="section-desc">说说、头像、签名属于公开表达，默认关闭；先预览再发布。</p>
           </div>
-          <el-switch v-model="form.enabled" active-text="启用" inactive-text="关闭" />
+          <el-switch v-model="form.enabled" active-text="启用" inactive-text="关闭" @change="saveConfig" />
         </div>
 
         <el-form label-width="120px" class="config-form">
           <el-divider content-position="left">QQ 空间说说</el-divider>
           <el-form-item label="说说功能">
-            <el-switch v-model="form.qzone.enabled" />
-            <span class="hint">关闭后不能发布，但仍可生成草稿预览</span>
+            <el-switch v-model="form.qzone.enabled" @change="saveConfig" />
+            <span class="hint">关闭后不能发布，但仍可生成草稿预览；切换后自动保存</span>
           </el-form-item>
           <el-form-item label="自动发布">
             <el-switch v-model="form.qzone.autoPost" disabled />

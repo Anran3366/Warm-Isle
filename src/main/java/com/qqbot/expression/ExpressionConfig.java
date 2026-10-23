@@ -146,11 +146,23 @@ public class ExpressionConfig {
     }
 
     public LocalTime quietFrom() {
-        return time("qzone.quiet.from", "23:30");
+        return quietValid() ? time("qzone.quiet.from", "23:30") : LocalTime.of(23, 30);
     }
 
     public LocalTime quietTo() {
-        return time("qzone.quiet.to", "08:00");
+        return quietValid() ? time("qzone.quiet.to", "08:00") : LocalTime.of(8, 0);
+    }
+
+    /** 免打扰窗口不能覆盖几乎一整天，否则等于永远不能发 */
+    private boolean quietValid() {
+        try {
+            LocalTime from = time("qzone.quiet.from", "23:30");
+            LocalTime to = time("qzone.quiet.to", "08:00");
+            int minutes = ((to.toSecondOfDay() - from.toSecondOfDay() + 24 * 3600) % (24 * 3600)) / 60;
+            return minutes > 0 && minutes <= 20 * 60;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     private boolean validAudience(String value) {
