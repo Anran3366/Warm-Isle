@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 13:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复所有图片被判敏感（回复"这个我不看"）。根因是 Java HttpClient 默认走 HTTP/2，对 guard（uvicorn）先发 h2c upgrade，uvicorn 不支持并丢弃 body，导致 guard 返回 422、Java 按 fail-closed 拦截。改为强制 HTTP/1.1
+- 影响：后端 / 图片链路
+- 提交：见本次提交
+
 ## 2026-10-23 11:55
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -38,6 +38,9 @@ public class ImageGuardClient {
     private final ObjectMapper mapper;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(3))
+            // guard 是 uvicorn，不支持 h2c 升级；Java 默认 HTTP/2 会先发 upgrade 请求，
+            // 导致 body 被丢弃、guard 返回 422。这里强制 HTTP/1.1。
+            .version(HttpClient.Version.HTTP_1_1)
             .build();
 
     public ImageGuardClient(BotProperties props, ObjectMapper mapper) {
