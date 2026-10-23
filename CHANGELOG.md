@@ -484,4 +484,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：主动消息页新增「关系状态看板」（每 5 秒刷新）：汇总人数/今日已发/等回复/退避数/平均回复率，逐用户显示状态机阶段、回复率进度条、未回复数、下次可发时间、最近一条；后端新增 /api/push/dashboard 与回复统计
 - 影响：后端（PushController/ProactiveStore）/ 前端（PushView）
-- 提交：待填
+- 提交：89f2c34
