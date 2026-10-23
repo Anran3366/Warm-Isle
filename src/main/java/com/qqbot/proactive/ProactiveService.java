@@ -46,17 +46,20 @@ public class ProactiveService {
 
     private final ProactiveStore store;
     private final FollowupStore followups;
+    private final com.qqbot.chat.EmotionalMemoryService emotional;
     private final MessageStore messages;
     private final IntentDetector intents;
     private final ProactiveComposer composer;
     private final PushConfig config;
     private final ObjectProvider<OneBotClient> clientProvider;
 
-    public ProactiveService(ProactiveStore store, FollowupStore followups, MessageStore messages,
+    public ProactiveService(ProactiveStore store, FollowupStore followups,
+                            com.qqbot.chat.EmotionalMemoryService emotional, MessageStore messages,
                             IntentDetector intents, ProactiveComposer composer, PushConfig config,
                             ObjectProvider<OneBotClient> clientProvider) {
         this.store = store;
         this.followups = followups;
+        this.emotional = emotional;
         this.messages = messages;
         this.intents = intents;
         this.composer = composer;
@@ -147,6 +150,12 @@ public class ProactiveService {
         }
 
         if (st.unansweredCount() == 0) {
+            // 情感记忆：两天前让对方难过的事，白天主动关心一次
+            var memory = emotional.takeDue(qqId, now);
+            if (memory != null) {
+                followups.create(qqId, memory.topic(), memory.detail(), now);
+                log.info("情感记忆转跟进 qqId={} topic={}", qqId, memory.topic());
+            }
             Followup due = followups.nextDue(qqId, now);
             if (due != null) {
                 sendFollowup(qqId, due, st);
@@ -197,8 +206,9 @@ public class ProactiveService {
 
     private void sendFollowup(long qqId, Followup f, ProactiveState st) {
         boolean morning = LocalDateTime.now().getHour() < 11;
-        String situation = "对方之前说" + f.topic() + "，现在是" + (morning ? "第二天早上" : "之后")
-                + "，你主动关心一下这件事";
+        String what = (f.detail() != null && !f.detail().isBlank()) ? f.detail() : f.topic();
+        String situation = "对方之前提到「" + what + "」，现在是" + (morning ? "第二天早上" : "之后")
+                + "，你主动关心一下这件事，别像客服，像朋友随口问一句";
         if (st.teaseNext()) {
             situation += "。另外上次你主动找她，她很久才回，你想轻轻抱怨一句，但别太凶";
         }

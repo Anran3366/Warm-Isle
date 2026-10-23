@@ -38,6 +38,19 @@ public class MoodService {
         this.db = db;
     }
 
+    /** 是否含明显负面情绪词 */
+    public boolean isNegative(String text) {
+        if (text == null) {
+            return false;
+        }
+        for (String w : NEGATIVE) {
+            if (text.contains(w)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** 读取当前心情（已做时间衰减） */
     public double mood(long qqId) {
         try (Connection c = db.open();

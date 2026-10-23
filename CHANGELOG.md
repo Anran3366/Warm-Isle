@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 15:10
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：情感记忆（P2）——用户表达负面情绪且能识别出话题时落一条 emotional_memory；两天后白天由主动消息系统追问一次（只问一次，同话题 3 天内去重）；跟进文案会带上具体细节，避免客服腔
+- 影响：后端 / 数据库 / 主动消息
+- 提交：见本次提交
+
 ## 2026-10-23 15:00
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

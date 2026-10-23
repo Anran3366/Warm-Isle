@@ -33,6 +33,7 @@ public class MessageDispatcher {
     private final ImageService imageService;
     private final com.qqbot.chat.ReplyComposer composer;
     private final com.qqbot.chat.MoodService moods;
+    private final com.qqbot.chat.EmotionalMemoryService emotional;
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
     private final com.qqbot.topic.TopicBlockService topicBlock;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
@@ -56,6 +57,7 @@ public class MessageDispatcher {
                              ImageService imageService,
                              com.qqbot.chat.ReplyComposer composer,
                              com.qqbot.chat.MoodService moods,
+                             com.qqbot.chat.EmotionalMemoryService emotional,
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
@@ -66,6 +68,7 @@ public class MessageDispatcher {
         this.imageService = imageService;
         this.composer = composer;
         this.moods = moods;
+        this.emotional = emotional;
         this.emojiReplier = emojiReplier;
         this.topicBlock = topicBlock;
         this.chatVoice = chatVoice;
@@ -156,6 +159,7 @@ public class MessageDispatcher {
                 String suffix = proactive.onUserMessage(userId);
                 proactive.maybeCreateFollowup(userId, userText);
                 moods.observe(userId, userText);
+                emotional.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = clientProvider.getIfAvailable();

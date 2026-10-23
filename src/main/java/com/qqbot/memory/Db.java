@@ -130,6 +130,18 @@ public class Db {
             """,
             "CREATE INDEX IF NOT EXISTS idx_proactive_qq_time ON proactive_log(qq_id, sent_at)",
             """
+            CREATE TABLE IF NOT EXISTS emotional_memory (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              topic TEXT NOT NULL,
+              detail TEXT NOT NULL,
+              sentiment REAL NOT NULL DEFAULT -1,
+              created_at TEXT NOT NULL,
+              followed_up INTEGER NOT NULL DEFAULT 0
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_emot_qq ON emotional_memory(qq_id, followed_up)",
+            """
             CREATE TABLE IF NOT EXISTS user_mood (
               qq_id INTEGER PRIMARY KEY,
               mood REAL NOT NULL DEFAULT 0,
