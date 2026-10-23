@@ -283,7 +283,7 @@ function startRealtime() {
   refreshTimer = window.setInterval(() => {
     if (document.visibilityState !== 'visible') return
     loadData(true)
-  }, 15000)
+  }, 2000)
 }
 
 function stopRealtime() {
