@@ -167,6 +167,32 @@
 ### POST /api/voice/test
 请求：`{ "text": "测试一下声音" }` → 返回 `{ "fileUrl": "/files/tts/test-xxx.silk" }`
 
+### 音色克隆（多音色库）
+
+`GET /api/voice/config` 的 `clone` 字段：
+
+```json
+{
+  "enabled": true,
+  "hasRef": true,
+  "name": "我的音色",
+  "activeId": "vp_01",
+  "profiles": [
+    { "id": "vp_01", "name": "深夜版", "durationMs": 9200, "active": true, "createdAt": "2026-10-23 15:20:00" }
+  ]
+}
+```
+
+| 方法 | 路径 | 用途 |
+|---|---|---|
+| POST | `/api/voice/clone` | 上传参考音（multipart `file` + `name`），返回质检结果与 `previewUrl` |
+| GET | `/api/voice/clones` | 音色列表 `{ ok, profiles }` |
+| POST | `/api/voice/clones/{id}/activate` | 设为当前音色 |
+| DELETE | `/api/voice/clones/{id}` | 删除（删当前时自动落到下一条） |
+| POST | `/api/voice/preview` | 用当前音色合成一句试听 |
+
+`POST /api/voice/clone` 质检失败返回 400，`message` 说明原因（如“只有 2.0 秒，太短”“没有识别到清晰人声”“平均音量 -52 dB，太小声”）。
+
 ---
 
 ## 7. 主动消息

@@ -15,6 +15,20 @@
 
 ---
 
+## 2026-10-23 15:30
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：核对并合并音色克隆改动（`bcea669` + `b2078ae`），确认已在 `main`；`feat/voice-clone-qc` 与 `main` 无差异（0/0）；重新构建并部署到云服务器，校验 jar 哈希一致（`149d39ae…`）；补全契约中的语音克隆接口
+- 影响：文档 / 部署
+- 提交：见本次提交
+
+## 2026-10-23 15:25（事件记录）
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent（两个会话共用同一工作目录）
+- 事件：15:03 本会话执行 `git add -A`，把另一会话写到一半的 6 个音色克隆文件一起提交为 `7f7f60c`，导致 `main` 短暂编译失败
+- 处理：另一会话把完整改动推到 `feat/voice-clone-qc` 后 ff-only 合并进 `main`（`b2078ae`），现已恢复正常
+- 改进：本会话后续提交前先 `git status` 核对文件清单，不再无脑 `git add -A`；多会话应使用独立克隆目录
+
 ## 2026-10-23 15:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
