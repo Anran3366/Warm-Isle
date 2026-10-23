@@ -1,0 +1,83 @@
+# 更新日志
+
+> **规则见 `AGENTS.md` 的「更新日志规则」**：任何人拉取代码并修改后，提交前必须在本文件追加一条记录。
+> 只追加、不删改历史；提交哈希可后补。
+
+## 记录模板
+
+```
+## YYYY-MM-DD HH:mm
+- 设备：<主机名> · <系统版本> · <用户> · <工具/Agent>
+- 变更：<一句话说清改了什么、为什么>
+- 影响：<前端 / 后端 / 部署 / 文档 / 配置>
+- 提交：<commit hash>
+```
+
+---
+
+## 2026-10-23 11:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增 `CHANGELOG.md` 与 `AGENTS.md` 的强制更新日志规则（含设备信息要求）
+- 影响：文档
+- 提交：见本次提交
+
+## 2026-10-23 11:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：白名单环境变量改为 `QQBOT_WHITELIST`（带点的 `qqbot.whitelist` 在容器里不生效，导致白名单为空、任何人都能聊）；用户切换器改为白名单非空即显示
+- 影响：配置 / 前端 / 部署文档
+- 提交：8fc8d5b
+
+## 2026-10-23 11:42
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：每日语音条数改为可配置（`voice.dailyLimit`，默认 3，后台可调 0–50），后端 4 处 + 前端语音页 + 契约同步
+- 影响：后端 / 前端 / API 契约
+- 提交：f7cc2c1
+
+## 2026-10-23 11:37
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增 `web/.env.production` 关闭 Mock；修复后台显示假数据、语音试听不生效的问题
+- 影响：前端构建 / 部署
+- 提交：a00eee5
+
+## 2026-10-23 11:30
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 LTS · root · 云端部署
+- 变更：在服务器上用 CPU 导出了 guard 的三个 ONNX 模型（clip_vision / clip_text / nsfw，共 905MB）并重启服务，图片预筛生效
+- 影响：运行环境（`deploy/linux/data/guard/`）
+- 提交：无代码变更
+
+## 2026-10-23 11:20
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 LTS · root · 云端部署
+- 变更：新服务器完成首次部署：Docker、swap、NapCat 扫码登录、OneBot WS（3001）、DeepSeek Key、白名单 `444119999`，端到端对话跑通
+- 影响：运行环境
+- 提交：无代码变更
+
+## 2026-10-23 10:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：Linux 部署包改用腾讯云内网镜像（apt 3MB/s、PyPI 12MB/s）；修复 guard 构建上下文（`app.py` 不在 `guard/` 子目录）
+- 影响：部署脚本 / Dockerfile
+- 提交：c9264c8 / 555efe2
+
+## 2026-10-23 10:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增 Linux 全云部署方案（`deploy/linux/`）：docker-compose、Dockerfile、Caddy、systemd、构建脚本、README；guard 推理后端按平台自适应
+- 影响：部署 / 文档
+- 提交：f1b988e
+
+## 2026-10-23 09:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增自动部署（Windows 一键上传 `scripts/deploy-to-server.ps1`；服务器 systemd timer 定时拉取 `deploy/linux/auto-deploy.sh`）
+- 影响：部署 / 脚本
+- 提交：d52baae
+
+## 2026-10-22（历史）
+
+早期里程碑（M0–M6、前端 P1–P3）的提交记录以 `git log` 为准，尚未逐条回填。
