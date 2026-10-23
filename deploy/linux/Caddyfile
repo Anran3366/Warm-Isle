@@ -1,0 +1,15 @@
+# 用法：把 {$DOMAIN} 换成你的域名，或直接写域名
+#   docker compose 启动 caddy 服务后自动申请 Let's Encrypt 证书
+#
+# 没有域名时：只用 http://<服务器IP>:8080 访问（需自行控制安全组）
+
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+
+	header {
+		Strict-Transport-Security "max-age=31536000;"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}

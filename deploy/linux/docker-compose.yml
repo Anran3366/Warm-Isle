@@ -1,0 +1,74 @@
+name: ai-companion
+
+services:
+  # ── QQ 协议端（首次启动需扫码登录）────────────────────────────
+  napcat:
+    image: mlikiowa/napcat-docker:latest
+    container_name: napcat
+    restart: unless-stopped
+    environment:
+      - NAPCAT_UID=1000
+      - NAPCAT_GID=1000
+    ports:
+      # 只绑回环，不对公网暴露
+      - "127.0.0.1:3001:3001"   # OneBot v11 WebSocket
+      - "127.0.0.1:6099:6099"   # NapCat WebUI（扫码用）
+    volumes:
+      - ./data/napcat/config:/app/napcat/config
+      - ./data/napcat/qq:/app/.config/QQ
+    shm_size: "256m"
+
+  # ── 图片安全预筛（CPU 推理）──────────────────────────────────
+  guard:
+    build: ./guard
+    container_name: imageguard
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - GUARD_USE_GPU=${GUARD_USE_GPU:-0}
+      - GUARD_MODEL_DIR=/models/hf
+      - GUARD_ONNX_DIR=/app/models
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./data/guard/models:/app/models   # 放 clip_vision.onnx / clip_text.onnx / nsfw.onnx
+      - ./data/guard/hf:/models/hf        # HF 缓存（transformers 预处理用）
+    ports:
+      - "127.0.0.1:8081:8081"
+    mem_limit: 1200m
+
+  # ── 机器人本体（Spring Boot + 内置前端）──────────────────────
+  qqbot:
+    build:
+      context: ../..
+      dockerfile: deploy/linux/Dockerfile.qqbot
+    container_name: qqbot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - TZ=Asia/Shanghai
+      - JAVA_OPTS=-Xms256m -Xmx512m -Dfile.encoding=UTF-8
+      - NAPCAT_WS_URL=ws://napcat:3001
+      - IMAGE_GUARD_URL=http://guard:8081
+    depends_on:
+      - napcat
+      - guard
+    volumes:
+      - ./data/qqbot:/app/data
+      - ./data/logs:/app/logs
+    ports:
+      - "127.0.0.1:8080:8080"
+    mem_limit: 700m
+
+  # ── 可选：自动 HTTPS 反代（有域名时启用）──────────────────────
+  # caddy:
+  #   image: caddy:2-alpine
+  #   container_name: caddy
+  #   restart: unless-stopped
+  #   ports:
+  #     - "80:80"
+  #     - "443:443"
+  #   volumes:
+  #     - ./Caddyfile:/etc/caddy/Caddyfile:ro
+  #     - ./data/caddy:/data
+  #   depends_on:
+  #     - qqbot
