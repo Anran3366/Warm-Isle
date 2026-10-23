@@ -65,6 +65,16 @@
         <!-- Table view -->
         <el-table v-else-if="viewMode === 'table'" :data="filteredFacts" stripe class="fact-table" :class="'density-' + density" max-height="520" @selection-change="onSelectionChange">
           <el-table-column type="selection" width="42" />
+          <el-table-column label="用户" width="140">
+            <template #default="{ row }">
+              <span class="qq-cell">{{ (row as Fact).qqId || '—' }}</span>
+            </template>
+          </el-table-column>
+          <el-table-column label="昵称" width="140">
+            <template #default="{ row }">
+              <span>{{ (row as Fact).nickname || '—' }}</span>
+            </template>
+          </el-table-column>
           <el-table-column label="类别" width="90">
             <template #default="{ row }">
               <el-tag size="small" effect="plain" :type="categoryTagType((row as Fact).category)">
@@ -284,7 +294,7 @@ async function loadData() {
   error.value = ''
   try {
     const [factsPage, pendingPage, sums] = await Promise.all([
-      api<Page<Fact>>('/facts?page=1&size=100&status=active'),
+      api<Page<Fact>>('/facts?page=1&size=200&status=active&all=true'),
       api<{ items: Fact[] }>('/facts/pending'),
       api<Summary[]>('/summaries?from=&to=')
     ])

@@ -17,6 +17,8 @@ export interface Persona { id: string; name: string; content: string; active: bo
 
 export interface Fact {
   id: string
+  qqId?: string
+  nickname?: string | null
   category: FactCategory
   key: string
   value: string

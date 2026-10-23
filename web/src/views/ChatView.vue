@@ -76,14 +76,14 @@
     <div v-else class="card error-card">
       <el-icon :size="40" color="var(--c-danger)"><WarningFilled /></el-icon>
       <p>加载失败：{{ error }}</p>
-      <el-button type="primary" @click="loadData">重试</el-button>
+      <el-button type="primary" @click="loadData()">重试</el-button>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
 defineOptions({ name: 'ChatView' })
-import { ref, computed, watch, onMounted, nextTick } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { Search, WarningFilled } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { normalizeMessages } from '@/api/adapters'
@@ -218,8 +218,10 @@ async function loadUsers() {
   }
 }
 
-async function loadData() {
-  loading.value = true
+async function loadData(silent = false) {
+  if (!silent) {
+    loading.value = true
+  }
   error.value = ''
   try {
     const params = new URLSearchParams({
@@ -233,12 +235,31 @@ async function loadData() {
     }
     const page = await api<Page<unknown>>('/messages?' + params.toString())
     messages.value = normalizeMessages(page.items)
-      .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+      .sort((a, b) => Number(a.id) - Number(b.id))
   } catch (e: any) {
-    error.value = e?.message ?? '未知错误'
+    if (!silent) {
+      error.value = e?.message ?? '未知错误'
+    }
   } finally {
-    loading.value = false
+    if (!silent) {
+      loading.value = false
+    }
   }
+}
+
+let refreshTimer: number | undefined
+
+function startRealtime() {
+  if (refreshTimer) window.clearInterval(refreshTimer)
+  refreshTimer = window.setInterval(() => {
+    if (document.visibilityState !== 'visible') return
+    loadData(true)
+  }, 4000)
+}
+
+function stopRealtime() {
+  if (refreshTimer) window.clearInterval(refreshTimer)
+  refreshTimer = undefined
 }
 
 watch(selectedQq, () => loadData())

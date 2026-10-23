@@ -33,14 +33,17 @@ public class MemoryAdminController {
     private final MessageStore messages;
     private final MemoryExtractor extractor;
     private final UserResolver users;
+    private final com.qqbot.memory.Db db;
 
     public MemoryAdminController(FactStore facts, SummaryStore summaries, MessageStore messages,
-                                 MemoryExtractor extractor, UserResolver users) {
+                                 MemoryExtractor extractor, UserResolver users,
+                                 com.qqbot.memory.Db db) {
         this.facts = facts;
         this.summaries = summaries;
         this.messages = messages;
         this.extractor = extractor;
         this.users = users;
+        this.db = db;
     }
 
     @GetMapping("/facts")
@@ -48,16 +51,53 @@ public class MemoryAdminController {
                                          @RequestParam(required = false) String category,
                                          @RequestParam(required = false) String q,
                                          @RequestParam(required = false) String status,
+                                         @RequestParam(defaultValue = "false") boolean all,
                                          @RequestParam(defaultValue = "1") int page,
                                          @RequestParam(defaultValue = "20") int size) {
-        long uid = users.resolve(qqId);
         int p = Math.max(1, page);
         int s = Math.min(100, Math.max(1, size));
-        List<Fact> list = facts.page(uid, category, q, status, (p - 1) * s, s);
+        Map<Long, String> nicknames = nicknames();
+        List<Map<String, Object>> items = new ArrayList<>();
+        long total = 0;
+        if (all) {
+            for (Long uid : messages.users()) {
+                for (Fact f : facts.page(uid, category, q, status, 0, 1000)) {
+                    items.add(toJson(f, nicknames.get(f.qqId())));
+                }
+                total += facts.count(uid, category, q, status);
+            }
+            items.sort((a, b) -> String.valueOf(b.get("lastConfirmed"))
+                    .compareTo(String.valueOf(a.get("lastConfirmed"))));
+            int from = Math.min(items.size(), (p - 1) * s);
+            int to = Math.min(items.size(), from + s);
+            items = new ArrayList<>(items.subList(from, to));
+        } else {
+            long uid = users.resolve(qqId);
+            for (Fact f : facts.page(uid, category, q, status, (p - 1) * s, s)) {
+                items.add(toJson(f, nicknames.get(f.qqId())));
+            }
+            total = facts.count(uid, category, q, status);
+        }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("items", list.stream().map(this::toJson).toList());
-        body.put("total", facts.count(uid, category, q, status));
+        body.put("items", items);
+        body.put("total", total);
         return body;
+    }
+
+    /** qq_id -> 昵称（好友同步时写入 friend_profile） */
+    private Map<Long, String> nicknames() {
+        Map<Long, String> map = new LinkedHashMap<>();
+        try (java.sql.Connection c = db.open();
+             java.sql.PreparedStatement ps = c.prepareStatement(
+                     "SELECT qq_id, nickname FROM friend_profile WHERE nickname IS NOT NULL AND nickname<>''");
+             java.sql.ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                map.put(rs.getLong(1), rs.getString(2));
+            }
+        } catch (Exception ignored) {
+            // 没有好友资料表时忽略
+        }
+        return map;
     }
 
     @GetMapping("/facts/pending")
@@ -172,8 +212,14 @@ public class MemoryAdminController {
     }
 
     private Map<String, Object> toJson(Fact f) {
+        return toJson(f, null);
+    }
+
+    private Map<String, Object> toJson(Fact f, String nickname) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("id", String.valueOf(f.id()));
+        m.put("qqId", String.valueOf(f.qqId()));
+        m.put("nickname", nickname);
         m.put("category", f.category());
         m.put("key", f.key());
         m.put("value", f.value());

@@ -145,7 +145,8 @@ public class MessageStore {
     /** 指定时间窗口内的消息（按时间正序），用于事实抽取与摘要 */
     public List<MessageRow> between(long qqId, String from, String to) {
         String sql = "SELECT created_at, role, content FROM messages "
-                + "WHERE qq_id=? AND created_at >= ? AND created_at < ? ORDER BY id ASC";
+                + "WHERE qq_id=? AND created_at >= ? AND created_at < ? "
+                + "AND kind NOT IN ('voice-test','emoji-test','test') ORDER BY id ASC";
         List<MessageRow> list = new ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, qqId);
