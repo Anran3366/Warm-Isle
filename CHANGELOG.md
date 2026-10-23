@@ -463,4 +463,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：机器人账号扫码弹窗新增「刷新二维码」按钮；后端新增 POST /api/account/{id}/qrcode/refresh（离线时重启该账号 NapCat 实例并等待新二维码）
 - 影响：后端（AccountService/AccountController）/ 前端（AccountView）
-- 提交：待填
+- 提交：d884849
