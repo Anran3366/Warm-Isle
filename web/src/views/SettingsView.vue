@@ -9,14 +9,14 @@
         <h3 class="section-title">外观设置</h3>
         <el-form label-width="120px" class="settings-form">
           <el-form-item label="主题模式">
-            <el-radio-group v-model="themeMode" @change="(v: string | number | boolean) => setThemeMode(v as any)">
+            <el-radio-group v-model="themeMode" @change="(v: any) => setThemeMode(v)">
               <el-radio-button value="system">跟随系统</el-radio-button>
               <el-radio-button value="light">浅色</el-radio-button>
               <el-radio-button value="dark">深色</el-radio-button>
             </el-radio-group>
           </el-form-item>
           <el-form-item label="主题色">
-            <el-radio-group v-model="colorTheme" @change="(v: string | number | boolean) => setColorTheme(v as any)">
+            <el-radio-group v-model="colorTheme" @change="(v: any) => setColorTheme(v)">
               <el-radio-button value="warm">暖色</el-radio-button>
               <el-radio-button value="cool">冷色</el-radio-button>
             </el-radio-group>
