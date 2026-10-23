@@ -48,16 +48,10 @@ public class OneBotRegistry {
     @EventListener(ApplicationReadyEvent.class)
     public void startAll() {
         try {
-            List<long[]> accounts = loadAccounts();
-            if (accounts.isEmpty()) {
-                seedDefault();
-                accounts = loadAccounts();
-            }
-            for (long[] a : accounts) {
-                long qq = a[0];
-                String ws = isDefault(qq) ? props.getNapcat().getWsUrl()
-                        : "ws://napcat-" + qq + ":3001";
-                start(qq, ws);
+            for (Object[] a : loadAccounts()) {
+                long id = ((Number) a[0]).longValue();
+                String ws = String.valueOf(a[1]);
+                start(id, ws);
             }
             log.info("已启动 {} 个机器人连接", clients.size());
         } catch (Exception e) {
@@ -65,38 +59,17 @@ public class OneBotRegistry {
         }
     }
 
-    private boolean isDefault(long qq) {
-        return qq == props.getBot().getDefaultId();
-    }
-
-    private List<long[]> loadAccounts() throws Exception {
-        List<long[]> list = new ArrayList<>();
+    private List<Object[]> loadAccounts() throws Exception {
+        List<Object[]> list = new ArrayList<>();
         try (Connection c = globalDb.open();
-             PreparedStatement ps = c.prepareStatement("SELECT qq_id FROM bot_accounts WHERE enabled=1");
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, ws_url FROM bot_accounts WHERE enabled=1 ORDER BY id");
              ResultSet rs = ps.executeQuery()) {
             while (rs.next()) {
-                list.add(new long[]{rs.getLong(1)});
+                list.add(new Object[]{rs.getLong("id"), rs.getString("ws_url")});
             }
         }
         return list;
-    }
-
-    /** 首次启动：把现有单账号配置登记为默认账号 */
-    private void seedDefault() throws Exception {
-        long qq = props.getBot().getDefaultId();
-        try (Connection c = globalDb.open();
-             PreparedStatement ps = c.prepareStatement(
-                     "INSERT OR IGNORE INTO bot_accounts(qq_id, name, container, ws_port, ui_port, created_at, enabled)"
-                             + " VALUES(?,?,?,?,?,?,1)")) {
-            ps.setLong(1, qq);
-            ps.setString(2, "默认账号");
-            ps.setString(3, "napcat");
-            ps.setInt(4, 3001);
-            ps.setInt(5, 6099);
-            ps.setString(6, LocalDateTime.now().format(TS));
-            ps.executeUpdate();
-        }
-        log.info("已登记默认机器人账号: {}", qq);
     }
 
     public void start(long botId, String wsUrl) {
@@ -123,7 +96,7 @@ public class OneBotRegistry {
 
     /** 未指定账号时用默认账号（兼容旧的单账号调用） */
     public OneBotClient defaultClient() {
-        OneBotClient c = clients.get(props.getBot().getDefaultId());
+        OneBotClient c = clients.get(1L);
         if (c != null) {
             return c;
         }

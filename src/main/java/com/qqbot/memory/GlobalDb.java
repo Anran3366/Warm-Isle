@@ -9,6 +9,8 @@ import org.springframework.stereotype.Component;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.sql.DriverManager;
 import java.sql.SQLException;
 import java.sql.Statement;
@@ -43,11 +45,14 @@ public class GlobalDb {
             """,
             """
             CREATE TABLE IF NOT EXISTS bot_accounts (
-              qq_id INTEGER PRIMARY KEY,
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER,
               name TEXT,
               container TEXT NOT NULL,
+              ws_url TEXT NOT NULL,
               ws_port INTEGER NOT NULL,
               ui_port INTEGER NOT NULL,
+              cache_dir TEXT,
               created_at TEXT NOT NULL,
               enabled INTEGER NOT NULL DEFAULT 1
             )
@@ -56,11 +61,13 @@ public class GlobalDb {
 
     private final Path path;
     private final String url;
+    private final long defaultBotId;
 
     public GlobalDb(BotProperties props) {
         Path base = Path.of(props.getDb().getPath()).toAbsolutePath().getParent();
         this.path = base.resolve("global.db");
         this.url = "jdbc:sqlite:" + path;
+        this.defaultBotId = props.getBot().getDefaultId();
     }
 
     @PostConstruct
@@ -75,11 +82,72 @@ public class GlobalDb {
                 for (String ddl : SCHEMA) {
                     s.execute(ddl);
                 }
+                migrateAccounts(c);
+                seedDefaultAccount(c);
             }
             log.info("全局库就绪: {}", path);
         } catch (Exception e) {
             throw new IllegalStateException("初始化全局库失败: " + e.getMessage(), e);
         }
+    }
+
+    /** 旧版以 qq_id 为主键，升级为自增 id（扫码前还不知道 QQ 号） */
+    private void migrateAccounts(Connection c) throws SQLException {
+        boolean hasId = false;
+        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("PRAGMA table_info(bot_accounts)")) {
+            while (rs.next()) {
+                if ("id".equals(rs.getString("name"))) {
+                    hasId = true;
+                }
+            }
+        }
+        if (hasId) {
+            return;
+        }
+        try (Statement s = c.createStatement()) {
+            s.execute("ALTER TABLE bot_accounts RENAME TO bot_accounts_old");
+            s.execute("""
+                    CREATE TABLE bot_accounts (
+                      id INTEGER PRIMARY KEY AUTOINCREMENT,
+                      qq_id INTEGER,
+                      name TEXT,
+                      container TEXT NOT NULL,
+                      ws_url TEXT NOT NULL,
+                      ws_port INTEGER NOT NULL,
+                      ui_port INTEGER NOT NULL,
+                      cache_dir TEXT,
+                      created_at TEXT NOT NULL,
+                      enabled INTEGER NOT NULL DEFAULT 1
+                    )
+                    """);
+            s.execute("""
+                    INSERT INTO bot_accounts(id, qq_id, name, container, ws_url, ws_port, ui_port, created_at, enabled)
+                    SELECT 1, qq_id, name, container, 'ws://napcat:3001', ws_port, ui_port, created_at, enabled
+                    FROM bot_accounts_old ORDER BY qq_id LIMIT 1
+                    """);
+            s.execute("DROP TABLE bot_accounts_old");
+        }
+        log.info("bot_accounts 已升级为自增 id");
+    }
+
+    /** 表为空时登记默认账号（沿用现有单账号配置） */
+    private void seedDefaultAccount(Connection c) throws SQLException {
+        try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM bot_accounts")) {
+            if (rs.next() && rs.getInt(1) > 0) {
+                return;
+            }
+        }
+        try (PreparedStatement ps = c.prepareStatement(
+                "INSERT INTO bot_accounts(id, qq_id, name, container, ws_url, ws_port, ui_port, created_at, enabled)"
+                        + " VALUES(1, ?, ?, ?, ?, 3001, 6099, ?, 1)")) {
+            ps.setLong(1, defaultBotId);
+            ps.setString(2, "默认账号");
+            ps.setString(3, "napcat");
+            ps.setString(4, "ws://napcat:3001");
+            ps.setString(5, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            ps.executeUpdate();
+        }
+        log.info("已登记默认机器人账号");
     }
 
     public Connection open() throws SQLException {

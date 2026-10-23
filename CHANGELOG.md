@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 18:30
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：多账号阶段 3 前置——bot_accounts 改为自增 id（扫码前拿不到 QQ 号），新增 ws_url/cache_dir 字段并自动迁移旧表；账号库 bots/<QQ>.db 重命名为 bots/1.db；Registry 按账号 id 连接。线上验证迁移成功、46 条消息完整、机器人在线
+- 影响：后端 / 数据库
+- 提交：见本次提交
+
 ## 2026-10-23 18:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

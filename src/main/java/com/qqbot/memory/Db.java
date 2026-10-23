@@ -243,6 +243,17 @@ public class Db {
     /** 旧库迁到 bots/<默认账号>.db（只做一次，失败保留原库） */
     private void migrateLegacy() {
         try {
+            // 账号主键改为 id 后，旧库名从 QQ 号改为 1
+            Path legacyById = botsDir.resolve(defaultBotId + ".db");
+            Path firstAccount = botsDir.resolve("1.db");
+            if (Files.exists(legacyById) && !Files.exists(firstAccount)) {
+                Files.move(legacyById, firstAccount);
+                Path wal = Path.of(legacyById + "-wal");
+                if (Files.exists(wal)) {
+                    Files.move(wal, Path.of(firstAccount + "-wal"));
+                }
+                log.info("账号库已重命名: {} -> {}", legacyById, firstAccount);
+            }
             Path target = botsDir.resolve(defaultBotId + ".db");
             if (Files.exists(target) || !Files.exists(path)) {
                 return;
