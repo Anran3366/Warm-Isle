@@ -14,6 +14,7 @@ OCR 仍用 rapidocr（CPU，模型很小，几十毫秒）。
 import base64
 import io
 import os
+import platform
 import time
 from typing import Any
 
@@ -24,7 +25,11 @@ from fastapi.responses import JSONResponse
 from PIL import Image
 from pydantic import BaseModel
 
-MODEL_DIR = os.environ.get("GUARD_MODEL_DIR", r"E:\tools\models\hf")
+_WIN_HF_DEFAULT = r"E:\tools\models\hf"
+_GUARD_HF_LOCAL = os.path.join(os.path.dirname(os.path.abspath(__file__)), "hf")
+MODEL_DIR = os.environ.get("GUARD_MODEL_DIR") or (
+    _WIN_HF_DEFAULT if os.path.isdir(_WIN_HF_DEFAULT) else _GUARD_HF_LOCAL
+)
 ONNX_DIR = os.environ.get("GUARD_ONNX_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "models"))
 os.environ.setdefault("HF_HOME", MODEL_DIR)
 os.environ.setdefault("HF_HUB_OFFLINE", "1")
@@ -37,7 +42,20 @@ CLIP_THRESHOLD = float(os.environ.get("GUARD_CLIP_THRESHOLD", "0.90"))
 OCR_ENABLED = os.environ.get("GUARD_OCR_ENABLED", "1") == "1"
 USE_GPU = os.environ.get("GUARD_USE_GPU", "1") == "1"
 
-PROVIDERS = ["DmlExecutionProvider", "CPUExecutionProvider"] if USE_GPU else ["CPUExecutionProvider"]
+def _resolve_providers() -> list:
+    """按平台选择推理后端：Windows 用 DirectML，Linux 用 CUDA（有则用）或 CPU。"""
+    if not USE_GPU:
+        return ["CPUExecutionProvider"]
+    available = set(ort.get_available_providers())
+    candidates = []
+    if platform.system() == "Windows":
+        candidates.append("DmlExecutionProvider")
+    candidates.extend(["CUDAExecutionProvider", "CPUExecutionProvider"])
+    chosen = [p for p in candidates if p in available]
+    return chosen or ["CPUExecutionProvider"]
+
+
+PROVIDERS = _resolve_providers()
 
 DOC_KEYWORDS = [
     "身份证", "居民身份证", "公民身份号码", "银行卡", "信用卡", "储蓄卡", "有效期",
