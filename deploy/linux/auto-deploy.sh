@@ -48,6 +48,13 @@ if ! git pull --ff-only origin main; then
   exit 1
 fi
 
+# 2.5) 只有代码变动才重建（纯文档/脚本改动直接跳过，避免无谓停机）
+CHANGED="$(git diff --name-only "$LOCAL" "$REMOTE" || true)"
+if ! echo "$CHANGED" | grep -qE '^(src/|web/|pom.xml|guard/|deploy/linux/Dockerfile|deploy/linux/guard/)'; then
+  log "本次仅文档/脚本变更，跳过构建与重启"
+  exit 0
+fi
+
 # 3) 构建
 log "构建 jar（前端 + 后端）"
 export MAVEN_OPTS="${MAVEN_OPTS:--Xmx768m}"

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:10
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 LTS · root · 运维
+- 变更：启用掉线看门狗 timer 与自动部署 timer；配置 SMTP（QQ 邮箱）并验证发信；自动部署增加变更过滤（纯文档提交不重建）
+- 影响：运维
+- 提交：见本次提交
+
 ## 2026-10-23 14:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
