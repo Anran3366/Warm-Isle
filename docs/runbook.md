@@ -134,3 +134,46 @@ E:\qqbot\scripts\backup-db.bat
 :: 手动指定异地目录
 E:\tools\python311\python.exe E:\qqbot\scripts\backup_db.py --mirror G:\backup\qqbot
 ```
+---
+
+## 多机器人账号（2026-10 起）
+
+### 数据位置
+
+```
+deploy/linux/data/qqbot/
+├── global.db     # 登录会话、账号列表
+├── shared.db     # 知识库/表情包/话题屏蔽（公用）
+└── bots/<id>.db  # 每个账号的业务数据
+```
+
+### 添加账号
+
+后台 →「机器人账号」→「添加账号」→ 自动创建 `napcat-<id>` 容器（端口 `3000+id` / `6100+id`）→ 扫码 → 20~40 秒后自动上线。
+
+- 登录成功后系统会自动补 `onebot11_<QQ>.json` 的 WebSocket 配置并重启一次；
+- 该过程不要关闭页面。
+
+### 下线 / 删除
+
+| 操作 | 结果 |
+|---|---|
+| 下线 | 停止容器，暂停看门狗（不会自动拉起）；数据保留 |
+| 删除 | 停连接 + 删容器 + 删 `bots/<id>.db`；默认账号不可删 |
+
+### 排障
+
+| 现象 | 检查 |
+|---|---|
+| 页面一直刷二维码 | 看 `docker logs napcat-<id>` 是否登录失败；确认扫码的是当前二维码 |
+| 账号显示离线 | `docker logs qqbot \| grep napcat-<id>`，确认 WS 端口 3001 是否监听 |
+| 内存不足 | 关于页看内存条；删除不用的账号；夜间解析低于 500MB 会自动暂停 |
+
+### 备份
+
+```bash
+cd /opt/qqbot-src/deploy/linux/data/qqbot
+tar czf /tmp/qqbot-backup-$(date +%F).tar.gz global.db shared.db bots/
+```
+
+建议每天备份 `global.db + shared.db + bots/` 三者，缺一不可。

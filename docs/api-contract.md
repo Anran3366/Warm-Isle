@@ -294,3 +294,62 @@
 | 话题屏蔽 | `topic-block` |
 | 设置 | `settings` |
 | 日志 | `logs` |
+
+---
+
+## 10. 多机器人账号（2026-10 新增）
+
+所有业务接口通过请求头 `X-Bot-Id` 指定机器人账号；缺省为 `1`（默认账号）。
+
+### 认证（扫码登录）
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| POST | `/api/auth/qr/new` | 创建扫码会话，返回 `{token, url, ttlSeconds}` |
+| GET | `/api/auth/qr/{token}` | `pending` / `approved` / `expired` |
+| POST | `/api/auth/qr/{token}/approve` | 手机提交 `{password}` |
+| POST | `/api/auth/qr/{token}/claim` | PC 领取会话 cookie（只能一次） |
+
+> 二维码地址必须是 hash 路由：`https://<host>/#/m/<token>`。
+
+### 机器人账号
+
+| 方法 | 路径 | 说明 |
+|---|---|---|
+| GET | `/api/account/list` | `{items:[{id,qqId,name,container,wsPort,online,qrcode,...}]}` |
+| POST | `/api/account/create` | 新建独立 NapCat 实例，`{name}` |
+| GET | `/api/account/{id}` | 单个账号详情 |
+| GET | `/api/account/{id}/qrcode` | 登录二维码（PNG） |
+| POST | `/api/account/{id}/logout` | 下线（停容器） |
+| DELETE | `/api/account/{id}` | 删除账号（容器 + 数据库；id=1 不可删） |
+| GET | `/api/account/{id}/whitelist` | `{ids:[...], allAllowed}` |
+| PUT | `/api/account/{id}/whitelist` | `{ids:[...]}`，空数组=不限制 |
+
+### 系统状态
+
+`GET /api/system`：
+
+```json
+{
+  "memory": { "totalMb": 3654, "usedMb": 1113, "availableMb": 2541, "percent": 30 },
+  "jvm": { "maxMb": 494, "usedMb": 33 },
+  "uptimeSec": 240,
+  "java": "21.0.12.1",
+  "os": "Linux 7.0.0-30-generic",
+  "instances": [{ "botId": 1, "qq": 1526792601, "online": true }],
+  "onlineCount": 2
+}
+```
+
+### 知识库解析类型
+
+`POST /api/knowledge/upload` 新增表单字段 `parseType`：
+
+| 值 | 行为 |
+|---|---|
+| `persona` | 从文本抽取角色，生成人设并自动命名，写入当前账号人设列表 |
+| `style` | 拆成台词/风格样本（默认） |
+| `raw` | 仅入库，不处理 |
+
+- 解析只在每天 **00:05–06:05** 运行，窗口外 `POST /api/knowledge/process` 返回 `OUT_OF_WINDOW`；
+- 每篇处理前检查可用内存，低于 500MB 自动暂停。
