@@ -638,4 +638,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：添加账号支持三种模式：全新 / 复制旧账号数据（保留旧账号）/ 迁移旧账号数据（删除旧账号）；复制用于旧号加好友受限、让用户加新号继续聊同一份数据
 - 影响：后端（AccountService/AccountController）/ 前端（AccountView）
-- 提交：待填
+- 提交：1a3e459
