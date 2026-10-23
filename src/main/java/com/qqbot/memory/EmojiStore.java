@@ -18,9 +18,9 @@ public class EmojiStore {
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final Db db;
+    private final SharedDb db;
 
-    public EmojiStore(Db db) {
+    public EmojiStore(SharedDb db) {
         this.db = db;
     }
 

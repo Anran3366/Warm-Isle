@@ -22,7 +22,7 @@ public class Db {
 
     private static final Logger log = LoggerFactory.getLogger(Db.class);
 
-    private static final String[] SCHEMA = {
+    public static final String[] SCHEMA = {
             """
             CREATE TABLE IF NOT EXISTS messages (
               id INTEGER PRIMARY KEY AUTOINCREMENT,

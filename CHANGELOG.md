@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 19:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增公用库 data/shared.db——知识库、表情包、话题屏蔽改为所有机器人账号共享，首次自动从默认账号库复制；话题屏蔽预置色情/赌博/毒品/政治敏感四类关键词
+- 影响：后端 / 数据库
+- 提交：见本次提交
+
 ## 2026-10-23 19:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

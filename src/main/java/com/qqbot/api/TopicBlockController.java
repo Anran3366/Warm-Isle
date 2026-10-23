@@ -2,7 +2,7 @@ package com.qqbot.api;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.qqbot.memory.SettingStore;
+import com.qqbot.memory.SharedSettings;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -27,11 +27,11 @@ public class TopicBlockController {
              "action":"refuse","replyTemplate":"这个我不太想聊，换个话题吧"}
             """;
 
-    private final SettingStore settings;
+    private final SharedSettings settings;
     private final ObjectMapper mapper;
     private final com.qqbot.topic.TopicBlockService service;
 
-    public TopicBlockController(SettingStore settings, ObjectMapper mapper,
+    public TopicBlockController(SharedSettings settings, ObjectMapper mapper,
                                 com.qqbot.topic.TopicBlockService service) {
         this.settings = settings;
         this.mapper = mapper;

@@ -2,7 +2,7 @@ package com.qqbot.topic;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.qqbot.memory.SettingStore;
+import com.qqbot.memory.SharedSettings;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -23,12 +23,30 @@ public class TopicBlockService {
     public record Match(String topic, String keyword, String action, String reply) {
     }
 
-    private final SettingStore settings;
+    private final SharedSettings settings;
     private final ObjectMapper mapper;
 
-    public TopicBlockService(SettingStore settings, ObjectMapper mapper) {
-        this.settings = settings;
+    public TopicBlockService(SharedSettings settings, ObjectMapper mapper) {
         this.mapper = mapper;
+        this.settings = settings;
+        seedDefaults();
+    }
+
+    private void seedDefaults() {
+        if (settings.get(KEY, null) != null) {
+            return;
+        }
+        String json = """
+                {"enabled":true,"action":"refuse","replyTemplate":"这个话题我不聊的，换个别的吧",
+                 "presets":[
+                   {"id":"porn","label":"色情内容","enabled":true,"keywords":["色情","黄色网站","裸聊","约炮","嫖娼","性交易","成人视频","黄片","A片","做爱"]},
+                   {"id":"gamble","label":"赌博","enabled":true,"keywords":["赌博","赌球","博彩","下注","百家乐","时时彩","六合彩","开赌"]},
+                   {"id":"drug","label":"毒品","enabled":true,"keywords":["毒品","冰毒","海洛因","摇头丸","大麻","吸毒","贩毒","K粉"]},
+                   {"id":"politics","label":"政治敏感","enabled":true,"keywords":["政治","领导人","国家主席","总统","共产党","政府腐败","游行示威","颠覆政权","台独","港独","疆独","藏独"]}
+                 ],
+                 "customTopics":[]}
+                """;
+        settings.set(KEY, json);
     }
 
     /** 命中返回 Match，否则 null */

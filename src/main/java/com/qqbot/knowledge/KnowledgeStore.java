@@ -1,6 +1,6 @@
 package com.qqbot.knowledge;
 
-import com.qqbot.memory.Db;
+import com.qqbot.memory.SharedDb;
 import org.springframework.stereotype.Component;
 
 import java.sql.Connection;
@@ -20,9 +20,9 @@ public class KnowledgeStore {
 
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
-    private final Db db;
+    private final SharedDb db;
 
-    public KnowledgeStore(Db db) {
+    public KnowledgeStore(SharedDb db) {
         this.db = db;
     }
 
