@@ -324,11 +324,16 @@ public class OneBotClient {
                 if (node.has("post_type")) {
                     String pt = node.path("post_type").asText("");
                     if (!"message".equals(pt)) {
-                        log.info("收到事件 post_type={} request_type={} notice_type={} user_id={} flag={}",
+                        String raw = node.toString();
+                        if (raw.length() > 800) {
+                            raw = raw.substring(0, 800);
+                        }
+                        log.info("收到事件 post_type={} request_type={} notice_type={} user_id={} flag={} raw={}",
                                 pt, node.path("request_type").asText(""),
                                 node.path("notice_type").asText(""),
                                 node.path("user_id").asLong(0),
-                                node.path("flag").asText(""));
+                                node.path("flag").asText(""),
+                                raw);
                     }
                     dispatcher.onEvent(botId, node);
                 } else if ("login_info".equals(echo)) {
