@@ -82,7 +82,7 @@
           <el-input v-model="newQq" placeholder="输入 QQ 号" style="max-width: 220px" @keyup.enter="addDraft" />
           <el-button @click="addDraft">添加</el-button>
         </div>
-        <p class="wl-tip">留空表示不限制。建议只填你自己的号。</p>
+        <p class="wl-tip">留空表示不限制。输入后点「添加」；直接点保存也会把输入框里的号加进去。</p>
       </div>
       <template #footer>
         <el-button @click="wlVisible = false">取消</el-button>
@@ -289,6 +289,12 @@ async function addDraft() {
 
 async function saveWl(silent = false) {
   if (!wlAccount.value) return
+  // 用户可能只输入没点「添加」，保存时把输入框里的号一并收进来
+  const typed = Number(newQq.value.trim())
+  if (typed && !Number.isNaN(typed) && !wlDraft.value.includes(typed)) {
+    wlDraft.value.push(typed)
+    newQq.value = ''
+  }
   wlSaving.value = true
   const botId = wlAccount.value.id
   try {
