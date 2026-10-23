@@ -617,4 +617,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：语音概率/每日上限改从公用库（shared.db）读取，和语音页保存位置一致，重启后不再回落到 20%
 - 影响：后端（SettingsService）
-- 提交：待填
+- 提交：e309e07
