@@ -77,12 +77,15 @@
         <el-form-item label="账号名称">
           <el-input v-model="createName" placeholder="例如：小满" maxlength="20" />
         </el-form-item>
-        <el-form-item label="迁移数据">
-          <el-switch v-model="migrateEnabled" />
-          <span class="form-hint">勾选后把旧账号的数据搬过来，然后删除旧账号</span>
+        <el-form-item label="数据">
+          <el-radio-group v-model="createMode">
+            <el-radio value="new">全新账号</el-radio>
+            <el-radio value="copy">复制旧账号数据</el-radio>
+            <el-radio value="move">迁移旧账号数据</el-radio>
+          </el-radio-group>
         </el-form-item>
-        <el-form-item v-if="migrateEnabled" label="旧账号">
-          <el-select v-model="migrateFrom" placeholder="选择要迁移的账号" style="width: 100%">
+        <el-form-item v-if="createMode !== 'new'" label="旧账号">
+          <el-select v-model="migrateFrom" placeholder="选择旧账号" style="width: 100%">
             <el-option
               v-for="a in items"
               :key="a.id"
@@ -92,12 +95,20 @@
           </el-select>
         </el-form-item>
         <el-alert
-          v-if="migrateEnabled && migrateFrom"
+          v-if="createMode === 'copy' && migrateFrom"
+          type="info"
+          :closable="false"
+          show-icon
+          title="旧账号保留，数据复制一份"
+          description="新账号从这份数据开始独立运行；之后两边各聊各的，互不覆盖。"
+        />
+        <el-alert
+          v-if="createMode === 'move' && migrateFrom"
           type="warning"
           :closable="false"
           show-icon
           title="旧账号会被删除"
-          description="聊天记录、记忆、人设、配置会复制到新账号；旧账号的容器与数据库随后删除，不可恢复。"
+          description="聊天记录、记忆、人设、配置会搬到新账号；旧账号的容器与数据库随后删除，不可恢复。"
         />
       </el-form>
       <template #footer>
@@ -172,7 +183,7 @@ const loading = ref(false)
 const creating = ref(false)
 const createVisible = ref(false)
 const createName = ref('')
-const migrateEnabled = ref(false)
+const createMode = ref<'new' | 'copy' | 'move'>('new')
 const migrateFrom = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 
@@ -236,14 +247,14 @@ async function load() {
 
 function createAccount() {
   createName.value = `账号 ${items.value.length + 1}`
-  migrateEnabled.value = false
+  createMode.value = 'new'
   migrateFrom.value = null
   createVisible.value = true
 }
 
 async function doCreate() {
-  if (migrateEnabled.value && !migrateFrom.value) {
-    ElMessage.warning('请选择要迁移数据的旧账号')
+  if (createMode.value !== 'new' && !migrateFrom.value) {
+    ElMessage.warning('请选择要复用数据的旧账号')
     return
   }
   creating.value = true
@@ -253,12 +264,14 @@ async function doCreate() {
       id: number
       message?: string
       migrated?: boolean
+      copied?: boolean
       migrateMessage?: string
     }>('/account/create', {
       method: 'POST',
       body: {
         name: createName.value.trim() || `账号 ${items.value.length + 1}`,
-        migrateFrom: migrateEnabled.value ? migrateFrom.value : null
+        migrateFrom: createMode.value === 'new' ? null : migrateFrom.value,
+        copyOnly: createMode.value === 'copy'
       }
     })
     if (!r.ok) {
@@ -266,10 +279,12 @@ async function doCreate() {
       return
     }
     createVisible.value = false
-    if (migrateEnabled.value && r.migrated) {
+    if (createMode.value === 'copy' && r.copied) {
+      ElMessage.success('已创建新账号，旧账号数据已复制（旧账号保留）')
+    } else if (createMode.value === 'move' && r.migrated) {
       ElMessage.success('已创建新账号，旧账号数据已迁移并删除旧账号')
-    } else if (migrateEnabled.value && r.migrateMessage) {
-      ElMessage.warning('新账号已创建，但迁移失败：' + r.migrateMessage)
+    } else if (createMode.value !== 'new' && r.migrateMessage) {
+      ElMessage.warning('新账号已创建，但数据复用失败：' + r.migrateMessage)
     } else {
       ElMessage.success('已创建新账号')
     }

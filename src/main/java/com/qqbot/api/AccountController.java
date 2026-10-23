@@ -36,7 +36,8 @@ public class AccountController {
         if (body != null && body.get("migrateFrom") instanceof Number n && n.longValue() > 0) {
             migrateFrom = n.longValue();
         }
-        return account.create(name, migrateFrom);
+        boolean copyOnly = body != null && Boolean.TRUE.equals(body.get("copyOnly"));
+        return account.create(name, migrateFrom, copyOnly);
     }
 
     @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)

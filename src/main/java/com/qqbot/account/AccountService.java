@@ -113,15 +113,16 @@ public class AccountService {
     // ---------- 新增账号 ----------
 
     public Map<String, Object> create(String name) throws Exception {
-        return create(name, null);
+        return create(name, null, false);
     }
 
     /**
      * 新建账号。
      *
-     * @param migrateFrom 要迁移数据的旧账号 id；传 null 表示全新账号
+     * @param migrateFrom 要复用数据的旧账号 id；传 null 表示全新账号
+     * @param copyOnly    true = 复制一份（旧账号保留）；false = 迁移（旧账号删除）
      */
-    public Map<String, Object> create(String name, Long migrateFrom) throws Exception {
+    public Map<String, Object> create(String name, Long migrateFrom, boolean copyOnly) throws Exception {
         long id;
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement(
@@ -159,18 +160,24 @@ public class AccountService {
             result.put("id", id);
             result.put("container", container);
 
-            // 可选：把旧账号的数据整份搬过来，然后删掉旧账号
+            // 可选：复用旧账号的数据。copyOnly=true 只复制，旧账号保留
             if (migrateFrom != null && migrateFrom > 0 && migrateFrom != id) {
                 try {
                     migrateData(migrateFrom, id);
-                    delete(migrateFrom);
-                    result.put("migrated", true);
-                    result.put("migratedFrom", migrateFrom);
-                    log.info("账号数据迁移完成 from={} to={}", migrateFrom, id);
+                    if (copyOnly) {
+                        result.put("copied", true);
+                        result.put("copiedFrom", migrateFrom);
+                        log.info("账号数据复制完成 from={} to={}（旧账号保留）", migrateFrom, id);
+                    } else {
+                        delete(migrateFrom);
+                        result.put("migrated", true);
+                        result.put("migratedFrom", migrateFrom);
+                        log.info("账号数据迁移完成 from={} to={}", migrateFrom, id);
+                    }
                 } catch (Exception e) {
-                    result.put("migrated", false);
+                    result.put(copyOnly ? "copied" : "migrated", false);
                     result.put("migrateMessage", String.valueOf(e.getMessage()));
-                    log.warn("账号数据迁移失败 from={} to={}: {}", migrateFrom, id, e.getMessage());
+                    log.warn("账号数据复用失败 from={} to={}: {}", migrateFrom, id, e.getMessage());
                 }
             } else {
                 result.put("migrated", false);
