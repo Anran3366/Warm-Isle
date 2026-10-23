@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 20:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：移除设置页的「能聊天的 QQ」卡片（与机器人账号页按账号配置重复，且只作用于默认账号）；白名单统一在「机器人账号」里配置
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-10-23 20:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

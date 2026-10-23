@@ -55,19 +55,6 @@
       </div>
 
       <div class="card form-card">
-        <h3 class="section-title">能聊天的 QQ</h3>
-        <p class="form-hint">只有名单里的 QQ 会得到回复；留空表示谁都能聊。改完立即生效，不用重启。</p>
-        <div class="wl-tags">
-          <el-tag v-for="id in whitelist" :key="id" closable class="wl-tag" @close="removeWl(id)">{{ id }}</el-tag>
-          <span v-if="!whitelist.length" class="muted">（当前不限，任何人都能聊）</span>
-        </div>
-        <div class="wl-add">
-          <el-input v-model="newQq" placeholder="输入 QQ 号，多个用逗号或空格分隔" style="max-width: 300px" @keyup.enter="addWl" />
-          <el-button type="primary" plain @click="addWl">添加</el-button>
-        </div>
-      </div>
-
-      <div class="card form-card">
         <h3 class="section-title">图片理解</h3>
         <el-form :model="form.vision" label-width="140px" class="settings-form">
           <el-form-item label="启用图片理解">
@@ -152,8 +139,6 @@ const { themeMode, colorTheme, setThemeMode, setColorTheme } = useTheme()
 
 const form = ref<Settings>(normalizeSettings(DEFAULT_SETTINGS))
 const loading = ref(true)
-const whitelist = ref<number[]>([])
-const newQq = ref('')
 const saving = ref(false)
 const error = ref('')
 let suppressDirty = false
@@ -209,49 +194,8 @@ async function save() {
   }
 }
 
-async function loadWhitelist() {
-  try {
-    const res = await api<{ ids: number[] }>('/whitelist')
-    whitelist.value = res.ids ?? []
-  } catch (e: any) {
-    ElMessage.error(e?.message ?? '白名单加载失败')
-  }
-}
-
-async function saveWhitelist(ids: number[]) {
-  try {
-    const res = await api<{ ids: number[] }>('/whitelist', { method: 'PUT', body: { ids } })
-    whitelist.value = res.ids ?? []
-    ElMessage.success('已保存，立即生效')
-  } catch (e: any) {
-    ElMessage.error(e?.message ?? '保存失败')
-  }
-}
-
-function addWl() {
-  const parts = newQq.value.split(/[,，\s]+/).map((s) => s.trim()).filter(Boolean)
-  const ids = whitelist.value.slice()
-  let invalid = false
-  for (const p of parts) {
-    const n = Number(p)
-    if (!Number.isFinite(n) || n < 10000) {
-      invalid = true
-      continue
-    }
-    if (!ids.includes(n)) ids.push(n)
-  }
-  if (invalid) ElMessage.warning('有不像 QQ 号的输入被忽略了')
-  newQq.value = ''
-  saveWhitelist(ids)
-}
-
-function removeWl(id: number) {
-  saveWhitelist(whitelist.value.filter((x) => x !== id))
-}
-
 onMounted(() => {
   loadData()
-  loadWhitelist()
 })
 </script>
 
