@@ -646,3 +646,10 @@
 - 变更：人设改为全局共享库，各机器人账号用 settings.persona.activeId 选择自己用哪个人设；人设抽取改为开头/中间/结尾采样，并在入库前让模型润色成完整提示词；知识库新增「人设」页可查看、编辑、启用
 - 影响：后端（PersonaStore/KnowledgeService）/ 前端（KnowledgeView）/ 数据迁移（shared.db personas + 各账号 activeId）
 - 提交：be3ec02
+
+## 2026-10-24 03:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：回滚「共用同一份数据」，恢复为「复制旧账号数据」——旧账号保留，新账号是独立快照，之后各聊各的
+- 影响：后端（GlobalDb/BotDataResolver/Db/AccountService/AccountController）/ 前端（AccountView）
+- 提交：64158d1
