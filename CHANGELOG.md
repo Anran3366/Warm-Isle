@@ -512,4 +512,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：可聊天 QQ 保存时自动收下输入框里未点「添加」的号码，弹窗提示文案同步说明
 - 影响：前端（AccountView）
-- 提交：待填
+- 提交：56753d7
