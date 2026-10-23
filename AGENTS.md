@@ -4,12 +4,19 @@
 
 ## 环境事实
 
-- **`E:\qqbot` 是运行时唯一工作副本，归「后端会话」专用**（项目固定放 E 盘，不改回 `D:\qqbot`）
+**生产环境在云端（2026-10-23 起）**，本地只做代码修改与构建，不再跑服务。
+
+- **服务器**：`110.42.203.207`（腾讯云 `VM-0-17-ubuntu`，Ubuntu 26.04，3.6G 内存）
+  - 登录：`ssh ubuntu@110.42.203.207`（Windows 开发机已配 `~/.ssh/id_ed25519_qqbot`，别名 `qqbot`）
+  - 代码：`/opt/qqbot-src`；部署：`deploy/linux/docker-compose.yml`；数据：`deploy/linux/data/qqbot`
+  - 容器：`caddy` / `qqbot` / `imageguard` / `napcat` / `napcat-<id>`
+  - 自动部署：`qqbot-autodeploy.timer` 每 5 分钟拉 Gitee，有变更就重建 `qqbot`
+- **公网后台**：`http://110.42.203.207`（Caddy 80 → qqbot:8080）
+- **Windows 开发机**（`E:\qqbot`）：只保留构建工具 `E:\tools\{jdk-21,maven,node}`；原先的 NSSM 服务、NapCat、imageguard、计划任务都已移除
 - 远程：`origin` = `git@gitee.com:menran/ai_companion.git`（SSH，密钥 `~/.ssh/id_ed25519_gitee`）
-- Git：`%LOCALAPPDATA%\Programs\MinGit\cmd\git.exe`，已加入用户 PATH
 - 提交身份：`MenRan <444119999@qq.com>`（已写入全局 git config）
-- 主分支 `main` 必须随时可构建、可启动；功能开发用 `feat/*` 分支
-- 依赖工具目录：`E:\tools`（NapCat、ffmpeg、Python、模型）
+- 主分支 `main` 必须随时可构建、可部署；功能开发用 `feat/*` 分支
+
 
 ## 多会话并行（重要）
 

@@ -401,3 +401,10 @@
 - 变更：同步文档——API 契约补 /api/auth/password、/api/messages 的 qqId/from/to、/api/messages/users；STATUS 更新接口与限制；runbook 补改密码/忘记密码流程与「聊天记录与主动消息」章节
 - 影响：文档
 - 提交：6392b99
+
+## 2026-10-23 19:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：按云端现状重写 README（生产在 110.42.203.207，Docker/Linux 部署为主、本地只做构建）与 runbook（容器运维、备份、改密码、排障）；AGENTS 环境事实改为云端 + 构建机；PLAN 进度表更新到 2026-10-23；多账号设计补运行现状
+- 影响：文档
+- 提交：待填

@@ -1,78 +1,132 @@
 # QQ 陪聊机器人
 
-一个跑在 Windows 台式机上的私人 QQ 陪聊机器人：会聊天、记得住你、发表情包、偶尔发语音条，并能在合适的时候主动关心你。
+一个私人 QQ 陪聊机器人：会聊天、记得住你、发表情包、发语音条、能看图、会在合适的时候主动找你，
+配一个功能完整的网页后台（多机器人账号、知识库、语音克隆、聊天记录检索）。
 
-> 完整方案见 [PLAN.md](PLAN.md) ｜ 当前进度见 [docs/STATUS.md](docs/STATUS.md) ｜ 运维见 [docs/runbook.md](docs/runbook.md)
-> 部署：Windows 见 `scripts/setup.bat`，Linux 全云见 [deploy/linux/README.md](deploy/linux/README.md)
+> 进度见 [docs/STATUS.md](docs/STATUS.md) ｜ 运维见 [docs/runbook.md](docs/runbook.md) ｜ 变更历史见 [CHANGELOG.md](CHANGELOG.md) ｜ 完整方案见 [PLAN.md](PLAN.md)
+
+## 当前形态（2026-10-23）
+
+**生产环境跑在一台 Linux 云服务器上**，Docker Compose 编排，代码推送到 Gitee 后 5 分钟内自动部署。
+
+```
+公网后台   http://110.42.203.207          （Caddy 监听 80，反代到 qqbot:8080）
+服务器     Ubuntu 26.04 / 3.6G 内存 / 69G 盘
+代码目录   /opt/qqbot-src
+```
+
+容器：
+
+| 容器 | 作用 |
+|---|---|
+| `caddy` | 反向代理，对外 80 |
+| `qqbot` | Spring Boot 后端 + 打包进 jar 的管理后台 |
+| `imageguard` | 本地图片预筛（NSFW / CLIP / OCR） |
+| `napcat` / `napcat-<id>` | 每个机器人 QQ 号一个 NapCat 实例 |
+
+## 功能
+
+- **聊天**：DeepSeek 驱动，人设可编辑；像微信一样拆条发送、带打字延迟、有心情状态机
+- **记忆**：事实卡（职业/偏好/关系/事件/承诺）+ 每日摘要 + 情感记忆（负面情绪两天后关心）
+- **看图**：本地 CLIP/NSFW 预筛（敏感图不上传云端）→ 视觉模型描述 → 参与回复
+- **表情包**：用户发的表情自动入库（保留 GIF）、模型打情绪/场景标签、聊天中按情绪发送
+- **语音**：MiMo TTS，音色克隆（上传样本即学）、语气指令、后台可调发送概率与每日上限
+- **主动消息**：早安 / 晚安 / 沉默 6 小时 / 跟进承诺 / 追问 / 停手 / 复聊抱怨
+- **知识库**：上传文档 → 清洗切片 → 自动分类 → 聊天时检索 top-3 注入（夜间处理，内存保护）
+- **多账号**：每个机器人号独立 NapCat 容器、独立数据库，后台可扫码登录/下线
+- **话题屏蔽**：命中不走模型，支持拒绝/转移/静默
+- **后台**：账号、聊天记录（按用户/时间/关键词筛选）、记忆、人设、表情、语音、知识库、推送、日志、关于
+
+## 架构
+
+```
+                    ┌──────────────── qqbot 进程 ────────────────┐
+Caddy :80 ────────> │ HTTP API（X-Bot-Id 切库）                   │
+                    │ OneBotRegistry                              │
+                    │   ├─ client A ──ws──> napcat-a (3001)       │
+                    │   └─ client B ──ws──> napcat-b (3002)       │
+                    └─────────────────────────────────────────────┘
+
+data/
+├── global.db          # 登录会话、扫码 token、账号列表
+├── shared.db          # 知识库 / 表情包 / 话题屏蔽 / 后台密码（全账号共用）
+└── bots/
+    ├── 1.db           # 账号 1 的全部数据（消息/事实/人设/心情/主动消息）
+    └── 4.db           # 账号 4
+```
+
+详见 [docs/multi-account-design.md](docs/multi-account-design.md)。
+
+## 部署（Linux，生产）
+
+```bash
+# 1) 拉代码
+git clone git@gitee.com:menran/ai_companion.git /opt/qqbot-src
+cd /opt/qqbot-src
+
+# 2) 配置
+cp deploy/linux/.env.example deploy/linux/.env
+vi deploy/linux/.env          # DeepSeek Key、MiMo Key、ADMIN_PASSWORD、PUBLIC_BASE_URL、QQBOT_WHITELIST
+
+# 3) 起服务
+cd deploy/linux
+sudo docker compose up -d --build
+```
+
+自动部署（已配置）：`qqbot-autodeploy.timer` 每 5 分钟检查 Gitee，有新提交就重建并重启 `qqbot`。
+手动触发：`sudo systemctl start qqbot-autodeploy.service`。
+
+扫码登录机器人：后台 →「机器人账号」→ 新建/选择账号 → 扫码。
+
+## 本地开发（Windows / macOS）
+
+本地只需要构建工具，**不需要跑服务**（功能调试都在云端）。
+
+```bat
+:: Windows：JDK 21 + Maven + Node 20
+mvn -DskipTests package                 :: 只编译后端
+cd web && npm ci && npm run build       :: 只构建前端
+```
+
+前端产物若要进 jar：`scripts\build-all.bat`（前端构建 → 复制到 `src/main/resources/static` → 打包）。
+
+## 配置项（`.env`）
+
+| 键 | 说明 |
+|---|---|
+| `DEEPSEEK_API_KEY` | DeepSeek Key（聊天 + 视觉） |
+| `DEEPSEEK_MODEL` | 默认 `deepseek-chat` |
+| `NAPCAT_ACCESS_TOKEN` | OneBot WS token |
+| `ADMIN_PASSWORD` | 后台初始授权码（后台可改，改后存 `shared.db`） |
+| `PUBLIC_BASE_URL` | 外网地址，扫码登录用，如 `http://110.42.203.207` |
+| `QQBOT_WHITELIST` | 允许聊天的 QQ，逗号分隔（按账号隔离时以后台为准） |
+| `MIMO_API_KEY` / `MIMO_TTS_MODEL` | 语音合成 |
+| `IMAGE_GUARD_URL` | 图片预筛地址，容器内 `http://guard:8081` |
+| `REPLY_MAX_CHARS` / `REPLY_SPLIT_DELAY_MS` / `REPLY_TYPING_MS` | 拆条与打字延迟 |
+| `GUARD_TIMEOUT_MS` | 预筛超时，默认 20000 |
+
+完整示例见 [.env.example](.env.example) 与 `deploy/linux/.env.example`。
+
+## 仓库结构
+
+```
+src/main/java/com/qqbot/   # 后端：bot / chat / memory / proactive / knowledge / voice / emoji / api
+web/                       # Vue3 管理后台
+guard/                     # 图片预筛（FastAPI + ONNX）
+deploy/linux/              # Docker Compose、Caddyfile、systemd、自动部署脚本
+scripts/                   # Windows 构建与数据库脚本
+docs/                      # STATUS / api-contract / runbook / 多账号设计
+```
+
+## 文档
+
+- [docs/STATUS.md](docs/STATUS.md) — 能力总览、接口一览、定时任务、已知限制
+- [docs/api-contract.md](docs/api-contract.md) — 接口契约
+- [docs/runbook.md](docs/runbook.md) — 运维手册（部署、备份、排障、改密码）
+- [docs/multi-account-design.md](docs/multi-account-design.md) — 多账号设计
+- [AGENTS.md](AGENTS.md) — 多会话协作约定（改代码前务必读）
+- [CHANGELOG.md](CHANGELOG.md) — 每次改动必须追加一条（含设备信息）
 
 ## 技术栈
 
-- **接入**：NapCat（OneBot v11）
-- **后端**：Java 21 + Spring Boot 3
-- **前端**：Vue 3 + Element Plus（管理后台）
-- **存储**：SQLite
-- **模型**：DeepSeek API
-- **语音**：MiMo TTS API + silk
-
-## 快速开始（Windows）
-
-```bat
-:: 1. 克隆（需要 Gitee 账号）
-git clone https://gitee.com/menran/ai_companion.git E:\qqbot
-
-:: 2. 双击运行，自动装环境并生成报告
-E:\qqbot\scripts\setup.bat
-
-:: 3. 之后
-scripts\check-env.bat      :: 复查环境
-scripts\build-all.bat     :: 前端构建 + 打包（推荐）
-scripts\start.bat          :: 启动
-```
-
-> `setup.bat` 会自动请求管理员权限，用 winget 安装 Git / JDK 21 / Maven / Node / ffmpeg，
-> 然后克隆代码，并把结果写到桌面 `env-report.txt`。
->
-> 若访问 GitHub 受限（winget 下载源），可改用国内镜像手动安装到 `E:\tools`，
-> 再运行 `scripts\check-env.bat` 自检。
-
-## 后端（M1）
-
-```bat
-:: 1. 准备配置（填入 DeepSeek Key、NapCat token、机器人 QQ 号）
-copy .env.example .env
-
-:: 2. 构建
-mvn -DskipTests package
-
-:: 3. 启动（默认 8080；NapCat 未启动时每 5 秒自动重连）
-java -jar target\qqbot.jar
-
-:: 4. 查看状态
-curl http://127.0.0.1:8080/api/status
-```
-
-> 本机依赖在 `E:\tools`（JDK 21 / Maven 3.9 / Node 20 / ffmpeg / NSSM），
-> `JAVA_HOME`、`MAVEN_HOME` 与用户 `PATH` 已配置。
-
-## 目录
-
-| 目录 | 说明 |
-|---|---|
-| `src/` | Java 后端与 Bot 核心 |
-| `web/` | 管理后台前端（Qoder 负责） |
-| `docs/` | API 契约与开发文档 |
-| `scripts/` | 构建、启动、服务注册、环境自检 |
-| `tools/` | ffmpeg、silk 编码器等本地工具 |
-| `data/` | 运行数据（SQLite、日志、表情包），**不入库** |
-
-## 开发约定
-
-- 提交信息：`feat:` / `fix:` / `docs:` / `chore:`
-- 里程碑 tag：`m1` … `m6`
-- 密钥只写本地 `.env`，**不进仓库**
-## 管理后台
-
-```bat
-scripts\build-all.bat        :: 前端构建 + 复制到 static + 打包 jar
-:: 启动后访问 http://127.0.0.1:8080，密码见 .env 的 ADMIN_PASSWORD
-```
+Java 21 / Spring Boot 3 · SQLite（WAL） · Vue 3 + Element Plus + Vite · NapCat（OneBot v11）· DeepSeek · MiMo TTS · ONNX Runtime（DirectML / CPU）· Docker Compose + Caddy
