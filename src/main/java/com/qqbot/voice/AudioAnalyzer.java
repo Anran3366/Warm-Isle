@@ -46,8 +46,7 @@ public class AudioAnalyzer {
             Ffmpeg.Exec probe = Ffmpeg.run(20, Ffmpeg.ffprobe(),
                     "-v", "error",
                     "-select_streams", "a:0",
-                    "-show_entries", "stream=codec_name,sample_rate,channels",
-                    "-show_entries", "format=duration",
+                    "-show_entries", "stream=codec_name,sample_rate,channels:format=duration",
                     "-of", "json", wav.toString());
             if (probe.ok()) {
                 JsonNode root = mapper.readTree(probe.output());
@@ -57,13 +56,21 @@ public class AudioAnalyzer {
                 channels = stream.path("channels").asInt(0);
                 seconds = root.path("format").path("duration").asDouble(0);
             } else {
-                issues.add("无法解析音频信息（ffprobe 失败）");
-                reject = true;
+                // ffprobe 缺失时不让整条链路挂掉：转码产物固定是 24k 单声道 16bit PCM，按时长估算足够准
+                seconds = estimateSeconds(wav);
+                sampleRate = 24000;
+                channels = 1;
+                codec = "pcm_s16le";
+                if (seconds > 0) {
+                    issues.add("ffprobe 不可用，已按时长估算，建议检查 ffmpeg 安装");
+                }
             }
         } catch (Exception e) {
             log.warn("ffprobe 失败: {}", e.getMessage());
-            issues.add("无法解析音频信息");
-            reject = true;
+            seconds = estimateSeconds(wav);
+            sampleRate = 24000;
+            channels = 1;
+            codec = "pcm_s16le";
         }
 
         if (seconds <= 0) {
@@ -139,6 +146,30 @@ public class AudioAnalyzer {
         String verdict = reject ? "reject" : (issues.isEmpty() ? "ok" : "warn");
         return new AudioAnalysis(seconds, sampleRate, channels, codec, meanDb, maxDb,
                 round(silenceRatio), transcript, verdict, issues);
+    }
+
+    /** 只读时长，用于上传后、转码前的"太长"预检，避免把 1 小时音频转成几百 MB 的 WAV */
+    public double probeSeconds(java.nio.file.Path file) {
+        try {
+            Ffmpeg.Exec probe = Ffmpeg.run(20, Ffmpeg.ffprobe(), "-v", "error",
+                    "-show_entries", "format=duration", "-of", "json", file.toString());
+            if (!probe.ok()) {
+                return 0;
+            }
+            return mapper.readTree(probe.output()).path("format").path("duration").asDouble(0);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 转码产物固定 24 kHz / 16 bit / 单声道 = 48000 字节/秒 */
+    private static double estimateSeconds(java.nio.file.Path wav) {
+        try {
+            long bytes = java.nio.file.Files.size(wav);
+            return bytes <= 44 ? 0 : Math.round((bytes - 44) / 48000.0 * 10) / 10.0;
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     private static double firstMatch(Pattern p, String text, double fallback) {

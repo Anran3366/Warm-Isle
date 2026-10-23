@@ -126,6 +126,15 @@ public class VoiceCloneService {
         Path raw = dir.resolve(key + ".upload");
         file.transferTo(raw);
 
+        // 先看时长：1 小时的录音转成 WAV 会撑爆磁盘，也没必要
+        double rawSeconds = analyzer.probeSeconds(raw);
+        if (rawSeconds > 60) {
+            Files.deleteIfExists(raw);
+            AudioAnalysis tooLong = new AudioAnalysis(rawSeconds, 0, 0, "", 0, 0, 0, null, "reject",
+                    List.of(String.format("音频 %.0f 秒，太长，请截取 5–15 秒（每次合成都要重传，越长越慢）", rawSeconds)));
+            return new SaveResult(null, tooLong);
+        }
+
         Path wav = dir.resolve(key + ".wav");
         boolean ok = convertToWav(raw, wav);
         Files.deleteIfExists(raw);

@@ -2,30 +2,40 @@ package com.qqbot.api;
 
 import com.qqbot.bot.OneBotClient;
 import com.qqbot.memory.MessageStore;
+import com.qqbot.voice.AudioAnalysis;
 import com.qqbot.voice.VoiceCloneService;
+import com.qqbot.voice.VoiceProfile;
 import com.qqbot.voice.VoiceService;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
-/** 语音：配置、试听（合成后返回可直接播放的 URL，同时发到 QQ） */
+/** 语音：配置、试听（合成后返回可直接播放的 URL，同时发到 QQ）、音色库 */
 @RestController
 @RequestMapping("/api/voice")
 public class VoiceController {
 
-    private static final java.util.List<String> VOICES = java.util.List.of(
+    private static final List<String> VOICES = List.of(
             "mimo_default", "冰糖", "茉莉", "苏打", "白桦", "Mia", "Chloe", "Milo", "Dean");
+
+    /** 学习完成后立刻用新音色念这一句，让用户马上听到效果 */
+    private static final String PREVIEW_TEXT = "你好呀，我是你的新音色，以后就用这个声音和你说话啦。";
 
     private final VoiceService voice;
     private final OneBotClient oneBot;
@@ -62,10 +72,13 @@ public class VoiceController {
         body.put("chatProbability", props.getVoice().getChatProbability());
         body.put("dailyLimit", props.getVoice().getDailyLimit());
 
+        VoiceProfile active = clone.active();
         Map<String, Object> cloneInfo = new LinkedHashMap<>();
         cloneInfo.put("enabled", clone.enabled());
         cloneInfo.put("hasRef", clone.hasRef());
         cloneInfo.put("name", clone.name());
+        cloneInfo.put("activeId", active == null ? null : active.id());
+        cloneInfo.put("profiles", profileViews(clone.list()));
         body.put("clone", cloneInfo);
         return body;
     }
@@ -147,28 +160,116 @@ public class VoiceController {
         }
     }
 
-    /** 上传音色样本，学习音色 */
+    /**
+     * 上传音色样本：转码 → 质检 → 入库 → 立刻用新音色合成一句试听。
+     * 质检不通过时返回 ok=false + code=AUDIO_REJECTED，前端据此展示原因。
+     */
     @PostMapping("/clone")
-    public Map<String, Object> uploadClone(@org.springframework.web.bind.annotation.RequestParam("file")
-                                               org.springframework.web.multipart.MultipartFile file,
-                                           @org.springframework.web.bind.annotation.RequestParam(required = false)
-                                               String name) {
+    public Map<String, Object> uploadClone(@RequestParam("file") MultipartFile file,
+                                           @RequestParam(required = false) String name) {
+        VoiceCloneService.SaveResult result;
         try {
-            double seconds = clone.save(file, name);
-            Map<String, Object> out = new LinkedHashMap<>();
-            out.put("ok", true);
-            out.put("seconds", seconds);
-            out.put("name", clone.name());
-            out.put("hasRef", clone.hasRef());
-            return out;
+            result = clone.register(file, name);
         } catch (IllegalArgumentException e) {
             return Map.of("code", "INVALID_AUDIO", "message", e.getMessage());
         } catch (Exception e) {
             return Map.of("code", "CLONE_FAILED", "message", String.valueOf(e.getMessage()));
         }
+
+        AudioAnalysis analysis = result.analysis();
+        if (result.profile() == null) {
+            String message = analysis.issues().isEmpty() ? "音频不合格" : analysis.issues().get(0);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", false);
+            out.put("code", "AUDIO_REJECTED");
+            out.put("message", message);
+            out.put("analysis", analysis);
+            return out;
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("profile", profileView(result.profile()));
+        out.put("analysis", analysis);
+
+        String previewUrl = null;
+        String previewError = null;
+        if (!voice.configured()) {
+            previewError = "未配置 MIMO_API_KEY，暂不能试听";
+        } else {
+            try {
+                String ref = clone.refDataUrl(result.profile().id());
+                if (ref == null) {
+                    throw new IllegalStateException("样本文件不存在");
+                }
+                byte[] wav = voice.synthesize(PREVIEW_TEXT, ref);
+                previewUrl = "/api/voice/audio/" + voice.saveAudio(wav);
+            } catch (Exception e) {
+                previewError = "试听生成失败：" + e.getMessage();
+            }
+        }
+        out.put("previewUrl", previewUrl);
+        out.put("previewError", previewError);
+        return out;
     }
 
-    @org.springframework.web.bind.annotation.DeleteMapping("/clone")
+    /** 音色库列表 */
+    @GetMapping("/clones")
+    public Map<String, Object> clones() {
+        VoiceProfile active = clone.active();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("activeId", active == null ? null : active.id());
+        out.put("profiles", profileViews(clone.list()));
+        return out;
+    }
+
+    /** 切换当前音色 */
+    @PutMapping("/clones/{id}/activate")
+    public Map<String, Object> activateClone(@PathVariable String id) {
+        if (!clone.activate(id)) {
+            return Map.of("code", "PROFILE_NOT_FOUND", "message", "音色不存在");
+        }
+        return Map.of("ok", true, "activeId", id);
+    }
+
+    /** 试听指定音色 */
+    @PostMapping("/clones/{id}/preview")
+    public Map<String, Object> previewClone(@PathVariable String id) {
+        if (clone.find(id) == null) {
+            return Map.of("code", "PROFILE_NOT_FOUND", "message", "音色不存在");
+        }
+        if (!voice.configured()) {
+            return Map.of("code", "TTS_NOT_CONFIGURED", "message", "未配置 MIMO_API_KEY");
+        }
+        try {
+            String ref = clone.refDataUrl(id);
+            if (ref == null) {
+                return Map.of("code", "SAMPLE_MISSING", "message", "音色样本文件不存在，请重新上传");
+            }
+            byte[] wav = voice.synthesize(PREVIEW_TEXT, ref);
+            return Map.of("ok", true, "fileUrl", "/api/voice/audio/" + voice.saveAudio(wav));
+        } catch (Exception e) {
+            return Map.of("code", "TTS_FAILED", "message", String.valueOf(e.getMessage()));
+        }
+    }
+
+    /** 删除指定音色 */
+    @DeleteMapping("/clones/{id}")
+    public Map<String, Object> deleteClone(@PathVariable String id) {
+        if (!clone.delete(id)) {
+            return Map.of("code", "PROFILE_NOT_FOUND", "message", "音色不存在");
+        }
+        VoiceProfile active = clone.active();
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("activeId", active == null ? null : active.id());
+        out.put("profiles", profileViews(clone.list()));
+        return out;
+    }
+
+    /** 兼容旧前端：删掉当前音色 */
+    @DeleteMapping("/clone")
     public Map<String, Object> clearClone() {
         clone.clear();
         return Map.of("ok", true);
@@ -190,5 +291,27 @@ public class VoiceController {
         } catch (Exception e) {
             return ResponseEntity.internalServerError().build();
         }
+    }
+
+    /** 只暴露展示需要的字段，绝对路径不下发前端 */
+    private List<Map<String, Object>> profileViews(List<VoiceProfile> profiles) {
+        List<Map<String, Object>> views = new ArrayList<>();
+        for (VoiceProfile p : profiles) {
+            Map<String, Object> view = new LinkedHashMap<>();
+            view.put("id", p.id());
+            view.put("name", p.name());
+            view.put("seconds", p.seconds());
+            view.put("sampleRate", p.sampleRate());
+            view.put("verdict", p.verdict());
+            view.put("issues", p.issues());
+            view.put("transcript", p.transcript());
+            view.put("createdAt", p.createdAt());
+            views.add(view);
+        }
+        return views;
+    }
+
+    private Map<String, Object> profileView(VoiceProfile p) {
+        return profileViews(List.of(p)).get(0);
     }
 }

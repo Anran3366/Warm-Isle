@@ -46,10 +46,37 @@ export interface Emoji {
   source: 'upload' | 'auto'
 }
 
+export interface VoiceProfileView {
+  id: string
+  name: string
+  seconds: number
+  sampleRate: number
+  /** ok: 质检通过；warn: 能用但有提醒；reject: 已拒绝（不会入库） */
+  verdict: 'ok' | 'warn' | 'reject'
+  issues: string[]
+  transcript?: string | null
+  createdAt: string
+}
+
 export interface VoiceCloneInfo {
   enabled: boolean
   hasRef: boolean
   name: string
+  activeId?: string | null
+  profiles?: VoiceProfileView[]
+}
+
+export interface AudioAnalysis {
+  seconds: number
+  sampleRate: number
+  channels: number
+  codec: string
+  meanDb: number
+  maxDb: number
+  silenceRatio: number
+  transcript?: string | null
+  verdict: 'ok' | 'warn' | 'reject'
+  issues: string[]
 }
 
 export interface VoiceConfig {

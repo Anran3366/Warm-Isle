@@ -101,13 +101,17 @@ public class VoiceService {
 
     /** 合成语音，返回 WAV 字节；失败抛异常 */
     public byte[] synthesize(String text) throws Exception {
+        return synthesize(text, clone.enabled() ? clone.refDataUrl() : null);
+    }
+
+    /** 指定参考音色合成（上传后立刻试听时用，不依赖"当前音色"是否已切换） */
+    public byte[] synthesize(String text, String cloneRef) throws Exception {
         String key = env.getProperty("MIMO_API_KEY");
         if (key == null || key.isBlank()) {
             throw new IllegalStateException("TTS_NOT_CONFIGURED");
         }
 
         ObjectNode body = mapper.createObjectNode();
-        String cloneRef = clone.enabled() ? clone.refDataUrl() : null;
         body.put("model", cloneRef != null ? "mimo-v2.5-tts-voiceclone" : model());
         ArrayNode messages = body.putArray("messages");
         ObjectNode msg = messages.addObject();

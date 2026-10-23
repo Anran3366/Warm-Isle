@@ -4,7 +4,8 @@
  */
 import type {
   ChatMessage, Emoji, Fact, LogLine, Page, Persona, PromptPreview,
-  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint, VoiceConfig
+  PushConfig, PushRecord, Settings, StatusResp, Summary, TopicBlockConfig, UsagePoint,
+  VoiceConfig, VoiceProfileView
 } from '@/api/types'
 import { cloneTopicBlock, defaultTopicBlock } from './topicBlock'
 
@@ -73,6 +74,35 @@ const emoji: Emoji[] = Array.from({ length: 12 }, (_, i) => ({
 }))
 
 const voice: VoiceConfig = { provider: 'mimo', voice: '茉莉', speed: 1.0, enabled: true, chatProbability: 0.2, dailyLimit: 3 }
+
+/** 音色库（Mock）：上传不真的读文件，返回固定样例 */
+let voiceProfiles: VoiceProfileView[] = [
+  {
+    id: 'v1',
+    name: '我的音色',
+    seconds: 11.2,
+    sampleRate: 24000,
+    verdict: 'ok',
+    issues: [],
+    transcript: '今天天气不错，我们出去走走吧。',
+    createdAt: '2026-10-12 21:40'
+  }
+]
+let voiceActiveId: string | null = 'v1'
+
+function voiceConfigWithClone(): VoiceConfig {
+  const active = voiceProfiles.find((p) => p.id === voiceActiveId) ?? null
+  return {
+    ...voice,
+    clone: {
+      enabled: Boolean(active),
+      hasRef: Boolean(active),
+      name: active?.name ?? '',
+      activeId: voiceActiveId,
+      profiles: voiceProfiles
+    }
+  }
+}
 
 const push: PushConfig = {
   enabled: true,
@@ -160,7 +190,55 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
   if (p === '/memory/extract') return w({ ok: true, jobId: 'job-1' })
   if (p === '/emoji') return w(pageOf(emoji, path))
   if (p.startsWith('/emoji')) return w({ ok: true })
-  if (p === '/voice/config') return w(voice)
+  if (p === '/voice/config') return w(voiceConfigWithClone())
+  if (p === '/voice/clone' && method === 'POST') {
+    const profile: VoiceProfileView = {
+      id: 'v' + (voiceProfiles.length + 1),
+      name: '我的新音色',
+      seconds: 10.4,
+      sampleRate: 24000,
+      verdict: 'ok',
+      issues: [],
+      transcript: '这是一段用来验证音色的示例录音。',
+      createdAt: new Date().toISOString().slice(0, 16).replace('T', ' ')
+    }
+    voiceProfiles = [profile, ...voiceProfiles]
+    voiceActiveId = profile.id
+    return w({
+      ok: true,
+      profile,
+      analysis: {
+        seconds: 10.4, sampleRate: 24000, channels: 1, codec: 'pcm_s16le',
+        meanDb: -21, maxDb: -3, silenceRatio: 0.08,
+        transcript: profile.transcript, verdict: 'ok', issues: []
+      },
+      previewUrl: '/files/tts/clone-preview.wav',
+      previewError: null
+    })
+  }
+  if (p === '/voice/clones') return w({ ok: true, activeId: voiceActiveId, profiles: voiceProfiles })
+  const cloneMatch = p.match(/^\/voice\/clones\/([^/?]+)(?:\/(activate|preview))?$/)
+  if (cloneMatch) {
+    const id = decodeURIComponent(cloneMatch[1])
+    const action = cloneMatch[2]
+    if (method === 'PUT' && action === 'activate') {
+      voiceActiveId = id
+      return w({ ok: true, activeId: id })
+    }
+    if (method === 'POST' && action === 'preview') {
+      return w({ ok: true, fileUrl: '/files/tts/clone-preview.wav' })
+    }
+    if (method === 'DELETE') {
+      voiceProfiles = voiceProfiles.filter((x) => x.id !== id)
+      if (voiceActiveId === id) voiceActiveId = voiceProfiles[0]?.id ?? null
+      return w({ ok: true, activeId: voiceActiveId, profiles: voiceProfiles })
+    }
+  }
+  if (p === '/voice/clone' && method === 'DELETE') {
+    if (voiceActiveId) voiceProfiles = voiceProfiles.filter((x) => x.id !== voiceActiveId)
+    voiceActiveId = voiceProfiles[0]?.id ?? null
+    return w({ ok: true })
+  }
   if (p === '/voice/test') return w({ fileUrl: '/files/tts/test.silk' })
   if (p === '/push/config') return w(push)
   if (p === '/push/history') return w(pageOf(pushHistory, path))
