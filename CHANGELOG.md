@@ -589,4 +589,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：聊天记录兜底轮询从 15 秒改为 2 秒，即使 SSE 不可用也能接近实时
 - 影响：前端（ChatView）
-- 提交：待填
+- 提交：a397f56
