@@ -119,7 +119,7 @@ public class VoiceController {
             if (oneBot.isConnected()) {
                 oneBot.sendPrivateRecord(uid, wav);
                 sent = true;
-                messages.add(uid, "assistant", "（语音）" + text, "voice");
+                messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");
             }
             Map<String, Object> result = new LinkedHashMap<>();
             result.put("ok", true);
@@ -148,7 +148,7 @@ public class VoiceController {
             byte[] wav = voice.synthesize(text);
             long uid = users.resolve(null);
             oneBot.sendPrivateRecord(uid, wav);
-            messages.add(uid, "assistant", "（语音）" + text, "voice");
+            messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("ok", true);
             out.put("sentTo", uid);

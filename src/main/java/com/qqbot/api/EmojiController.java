@@ -142,7 +142,7 @@ public class EmojiController {
             byte[] bytes = service.read(emoji);
             long uid = users.resolve(null);
             oneBot.sendPrivateImage(uid, bytes);
-            messages.add(uid, "assistant", "（表情包）" + (emoji.emoTags() == null ? "无标签" : emoji.emoTags()), "emoji");
+            messages.add(uid, "assistant", "（表情包测试）" + (emoji.emoTags() == null ? "无标签" : emoji.emoTags()), "emoji-test");
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", true);
             body.put("sentTo", uid);

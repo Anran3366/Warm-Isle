@@ -47,7 +47,7 @@ public class MessageStore {
     /** 把该用户最后一条消息标记为语音 */
     public void markLastAsVoice(long qqId) {
         String sql = "UPDATE messages SET kind='voice', content='（语音）' || content "
-                + "WHERE id = (SELECT MAX(id) FROM messages WHERE qq_id=?)";
+                + "WHERE id = (SELECT MAX(id) FROM messages WHERE qq_id=? AND role='assistant')";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, qqId);
             ps.executeUpdate();
@@ -57,7 +57,8 @@ public class MessageStore {
     }
 
     public List<ChatMessage> recent(long qqId, int limit) {
-        String sql = "SELECT role, content FROM messages WHERE qq_id=? ORDER BY id DESC LIMIT ?";
+        String sql = "SELECT role, content FROM messages WHERE qq_id=?"
+                + " AND kind NOT IN ('voice-test','emoji-test') ORDER BY id DESC LIMIT ?";
         List<ChatMessage> list = new ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, qqId);

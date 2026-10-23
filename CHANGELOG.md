@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 15:40
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复语音/表情包的上下文连续性：① 后台“试听/测试发送”产生的消息改为 voice-test / emoji-test 并从聊天历史中排除（此前会污染对话）；② markLastAsVoice 只标记 assistant 消息，避免误标用户消息；③ 表情包记录改为“（表情包：标签）”，提示词增加“不要模仿（语音）/（表情包）标记”
+- 影响：后端 / 提示词
+- 提交：见本次提交
+
 ## 2026-10-23 15:30
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -51,7 +51,7 @@ public class ChatEmojiReplier {
             }
             byte[] bytes = emojiService.read(emoji);
             client.sendPrivateImage(userId, bytes);
-            messages.add(userId, "assistant", "（表情包）" + safe(emoji.emoTags()), "emoji");
+            messages.add(userId, "assistant", "（表情包：" + safe(emoji.emoTags()) + "）", "emoji");
             settings.set("emoji.sinceLast", "0");
             log.info("发出表情 id={} 给 {}", emoji.id(), userId);
         } catch (Exception e) {
