@@ -370,9 +370,10 @@ async function rejectFact(f: Fact) {
 async function extract() {
   extracting.value = true
   try {
-    const res = await api<{ written?: number }>('/memory/extract', { method: 'POST' })
-    const written = typeof res.written === 'number' ? `，更新 ${res.written} 条` : ''
-    ElMessage.success(`记忆抽取完成${written}`)
+    const res = await api<{ written?: number; users?: number }>('/memory/extract', { method: 'POST' })
+    const written = typeof res.written === 'number' ? res.written : 0
+    const users = typeof res.users === 'number' ? res.users : 0
+    ElMessage.success(`已抽取 ${users} 个用户，共更新 ${written} 条记忆`)
     await loadData()
   } catch (e: any) {
     ElMessage.error(e?.message ?? '抽取失败')

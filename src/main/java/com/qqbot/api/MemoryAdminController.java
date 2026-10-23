@@ -212,12 +212,41 @@ public class MemoryAdminController {
 
     @PostMapping("/memory/extract")
     public Map<String, Object> extract(@RequestParam(required = false) Long qqId) {
-        long uid = users.resolve(qqId);
-        int written = extractor.extract(uid, LocalDateTime.now(), true);
+        LocalDateTime now = LocalDateTime.now();
         Map<String, Object> body = new LinkedHashMap<>();
+        if (qqId != null) {
+            long uid = users.resolve(qqId);
+            int written = extractor.extract(uid, now, true);
+            body.put("ok", true);
+            body.put("written", written);
+            body.put("users", 1);
+            body.put("active", facts.countActive(uid));
+            return body;
+        }
+        // 不指定用户 = 抽取所有聊过天的人
+        int total = 0;
+        int done = 0;
+        List<Map<String, Object>> detail = new ArrayList<>();
+        for (Long uid : messages.users()) {
+            try {
+                int written = extractor.extract(uid, now, true);
+                total += written;
+                done++;
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("qqId", uid);
+                item.put("written", written);
+                detail.add(item);
+            } catch (Exception e) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("qqId", uid);
+                item.put("error", e.getMessage());
+                detail.add(item);
+            }
+        }
         body.put("ok", true);
-        body.put("written", written);
-        body.put("active", facts.countActive(uid));
+        body.put("written", total);
+        body.put("users", done);
+        body.put("detail", detail);
         return body;
     }
 

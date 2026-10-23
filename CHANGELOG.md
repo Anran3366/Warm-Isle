@@ -597,3 +597,10 @@
 - 变更：修复 ChatView 未在 onMounted 调用 startRealtime/startStream 的问题——之前 SSE 与轮询代码写了但从未启动，所以聊天记录不会自动刷新
 - 影响：前端（ChatView）
 - 提交：f4d02b2
+
+## 2026-10-24 01:25
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：手动「抽取记忆」改为抽取所有聊过天的用户（不再只抽当前用户），返回用户数与总条数
+- 影响：后端（MemoryAdminController）/ 前端（MemoryView）
+- 提交：待填
