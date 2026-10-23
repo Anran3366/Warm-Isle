@@ -6,6 +6,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -22,11 +24,17 @@ public class AuthController {
     public static final String COOKIE_NAME = "qqbot_session";
 
     private final AuthService auth;
+    private final QrLoginService qr;
     private final com.qqbot.config.BotProperties props;
+    private final org.springframework.core.env.Environment env;
 
-    public AuthController(AuthService auth, com.qqbot.config.BotProperties props) {
+    public AuthController(AuthService auth, QrLoginService qr,
+                          com.qqbot.config.BotProperties props,
+                          org.springframework.core.env.Environment env) {
         this.auth = auth;
+        this.qr = qr;
         this.props = props;
+        this.env = env;
     }
 
     public record LoginRequest(String password) {
@@ -53,6 +61,73 @@ public class AuthController {
                 .build();
         response.addHeader("Set-Cookie", cookie.toString());
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    // ---------- 扫码登录 ----------
+
+    /** PC 端申请二维码：返回 token 与手机可打开的地址 */
+    @PostMapping("/qr/new")
+    public ResponseEntity<?> qrNew(HttpServletRequest request) {
+        try {
+            Map<String, Object> body = new java.util.LinkedHashMap<>(qr.create());
+            String publicBase = env.getProperty("PUBLIC_BASE_URL", "");
+            if (publicBase.isBlank()) {
+                String scheme = request.getScheme();
+                int port = request.getServerPort();
+                String host = request.getServerName();
+                boolean defaultPort = ("http".equals(scheme) && port == 80) || ("https".equals(scheme) && port == 443);
+                publicBase = scheme + "://" + host + (defaultPort ? "" : ":" + port);
+            }
+            body.put("url", publicBase.replaceAll("/+$", "") + "/m/" + body.get("token"));
+            return ResponseEntity.ok(body);
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", "QR_FAILED", "message", String.valueOf(e.getMessage())));
+        }
+    }
+
+    @GetMapping("/qr/{token}")
+    public ResponseEntity<?> qrStatus(@PathVariable String token) {
+        try {
+            return ResponseEntity.ok(Map.of("status", qr.status(token)));
+        } catch (Exception e) {
+            return ResponseEntity.ok(Map.of("status", "expired"));
+        }
+    }
+
+    /** 手机端提交授权码 */
+    @PostMapping("/qr/{token}/approve")
+    public ResponseEntity<?> qrApprove(@PathVariable String token, @RequestBody LoginRequest body) {
+        try {
+            if (qr.approve(token, body == null ? null : body.password())) {
+                return ResponseEntity.ok(Map.of("ok", true));
+            }
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(Map.of("code", "AUTH_FAILED", "message", "授权码错误"));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", "QR_FAILED", "message", String.valueOf(e.getMessage())));
+        }
+    }
+
+    /** PC 端确认后领取会话 cookie */
+    @PostMapping("/qr/{token}/claim")
+    public ResponseEntity<?> qrClaim(@PathVariable String token, HttpServletResponse response) {
+        try {
+            String session = qr.claim(token);
+            if (session == null) {
+                return ResponseEntity.status(HttpStatus.CONFLICT)
+                        .body(Map.of("code", "NOT_APPROVED", "message", "尚未确认或已被领取"));
+            }
+            long ttlSeconds = Duration.ofDays(props.getAdmin().getSessionTtlDays()).toSeconds();
+            ResponseCookie cookie = ResponseCookie.from(COOKIE_NAME, session)
+                    .httpOnly(true).path("/").maxAge(Duration.ofSeconds(ttlSeconds)).sameSite("Lax").build();
+            response.addHeader("Set-Cookie", cookie.toString());
+            return ResponseEntity.ok(Map.of("ok", true));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(Map.of("code", "QR_FAILED", "message", String.valueOf(e.getMessage())));
+        }
     }
 
     @PostMapping("/logout")

@@ -110,6 +110,14 @@ public class Db {
             )
             """,
             """
+            CREATE TABLE IF NOT EXISTS login_qr (
+              token TEXT PRIMARY KEY,
+              status TEXT NOT NULL DEFAULT 'pending',
+              created_at TEXT NOT NULL,
+              expires_at TEXT NOT NULL
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS auth_sessions (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               token_hash TEXT NOT NULL UNIQUE,

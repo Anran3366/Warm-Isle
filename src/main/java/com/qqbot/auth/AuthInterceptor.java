@@ -32,7 +32,8 @@ public class AuthInterceptor implements HandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI();
-        if (path.startsWith("/api/auth/login") || path.equals("/api/ping") || path.equals("/api/health")) {
+        if (path.startsWith("/api/auth/login") || path.startsWith("/api/auth/qr")
+                || path.equals("/api/ping") || path.equals("/api/health")) {
             return true;
         }
         if (!auth.configured()) {

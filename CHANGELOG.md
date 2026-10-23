@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 16:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：① 登录页重做：粒子背景 + 毛玻璃卡片 + 扫码/密码双模式；② 新增扫码登录后端（login_qr 表、/api/auth/qr/new|status|approve|claim）与手机确认页 /m/:token（二维码 5 分钟有效、确认后 PC 轮询自动登录）；③ 新增「机器人账号」页：显示 QQ 号/在线状态/容器状态，扫码登录（重启 NapCat 取二维码）与下线（停容器并暂停看门狗）；④ 补 SPA 深链接回退，刷新 /m/xxx 不再 404；⑤ NapCat cache 目录挂载、qqbot 挂载 docker.sock 用于容器控制
+- 影响：后端 / 前端 / 部署（compose）
+- 提交：见本次提交
+
 ## 2026-10-23 16:00
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

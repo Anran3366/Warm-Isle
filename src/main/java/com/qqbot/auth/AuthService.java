@@ -34,13 +34,23 @@ public class AuthService {
 
     /** 校验密码；成功返回 token，失败返回 null */
     public String login(String password) {
+        if (!checkPassword(password)) {
+            return null;
+        }
+        return issueToken();
+    }
+
+    /** 只校验密码，不建会话（扫码授权页用） */
+    public boolean checkPassword(String password) {
         String expected = props.getAdmin().getPassword();
-        if (expected == null || expected.isBlank()) {
-            return null;
+        if (expected == null || expected.isBlank() || password == null) {
+            return false;
         }
-        if (password == null || !constantTimeEquals(expected, password)) {
-            return null;
-        }
+        return constantTimeEquals(expected, password);
+    }
+
+    /** 直接签发一个会话 token（扫码确认后调用） */
+    public String issueToken() {
         String token = randomToken();
         LocalDateTime expires = LocalDateTime.now().plusDays(props.getAdmin().getSessionTtlDays());
         String sql = "INSERT INTO auth_sessions(token_hash, created_at, expires_at) VALUES(?,?,?)";

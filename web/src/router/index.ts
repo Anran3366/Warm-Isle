@@ -6,6 +6,7 @@ const router = createRouter({
   history: createWebHashHistory(),
   routes: [
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
+    { path: '/m/:token', name: 'mobile-approve', component: () => import('@/views/MobileApproveView.vue'), meta: { public: true } },
     {
       path: '/',
       component: MainLayout,
@@ -14,6 +15,7 @@ const router = createRouter({
         { path: 'dashboard', name: 'dashboard', component: () => import('@/views/DashboardView.vue'), meta: { title: '仪表盘' } },
         { path: 'persona', name: 'persona', component: () => import('@/views/PersonaView.vue'), meta: { title: '人设' } },
         { path: 'memory', name: 'memory', component: () => import('@/views/MemoryView.vue'), meta: { title: '记忆' } },
+        { path: 'account', name: 'account', component: () => import('@/views/AccountView.vue'), meta: { title: '机器人账号' } },
         { path: 'knowledge', name: 'knowledge', component: () => import('@/views/KnowledgeView.vue'), meta: { title: '知识库' } },
         { path: 'emoji', name: 'emoji', component: () => import('@/views/EmojiView.vue'), meta: { title: '表情包' } },
         { path: 'voice', name: 'voice', component: () => import('@/views/VoiceView.vue'), meta: { title: '语音' } },

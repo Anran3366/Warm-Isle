@@ -147,7 +147,13 @@ def send_mail(cfg, attempt, has_qr):
         return False
 
 
+PAUSE_FLAG = "/opt/qqbot-src/deploy/linux/data/qqbot/watchdog.pause"
+
+
 def main():
+    if os.path.exists(PAUSE_FLAG):
+        print("已手动下线（watchdog.pause 存在），跳过")
+        return 0
     cfg = load_env()
     state = read_state()
 

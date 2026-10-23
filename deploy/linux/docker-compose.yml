@@ -16,6 +16,8 @@ services:
     volumes:
       - ./data/napcat/config:/app/napcat/config
       - ./data/napcat/qq:/app/.config/QQ
+      # 二维码落盘给 qqbot 读取（账号管理页展示）
+      - ./data/napcat/cache:/app/napcat/cache
     shm_size: "256m"
 
   # ── 图片安全预筛（CPU 推理）──────────────────────────────────
@@ -64,6 +66,10 @@ services:
     volumes:
       - ./data/qqbot:/app/data
       - ./data/logs:/app/logs
+      # 读取 NapCat 二维码（账号管理）
+      - ./data/napcat/cache:/app/napcat-cache:ro
+      # 允许控制 NapCat 容器（重启/停用），仅本机
+      - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "127.0.0.1:8080:8080"
     mem_limit: 700m
