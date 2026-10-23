@@ -1,0 +1,11 @@
+[Unit]
+Description=Auto deploy qqbot from Gitee (build & restart)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/qqbot-src
+Environment=QQBOT_ROOT=/opt/qqbot-src
+ExecStart=/opt/qqbot-src/deploy/linux/auto-deploy.sh
+TimeoutStartSec=1800
