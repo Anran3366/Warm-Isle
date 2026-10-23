@@ -533,4 +533,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：设置页「聊天表情自动入库」开关接上真实配置（emoji.autoCollect），去掉「后端暂未支持」的只读提示
 - 影响：后端（SettingsService）/ 前端（SettingsView）
-- 提交：待填
+- 提交：f0dfba7
