@@ -15,6 +15,17 @@
             :value="u.qqId"
           />
         </el-select>
+        <el-date-picker
+          v-model="dateRange"
+          type="datetimerange"
+          class="date-range"
+          range-separator="至"
+          start-placeholder="开始时间"
+          end-placeholder="结束时间"
+          value-format="YYYY-MM-DD HH:mm:ss"
+          :shortcuts="dateShortcuts"
+          unlink-panels
+        />
         <el-input
           v-model="searchText"
           placeholder="搜索聊天记录…"
@@ -22,9 +33,8 @@
           class="search-input"
           :prefix-icon="Search"
         />
-        <span class="search-count num" v-if="searchText.trim()">
-          {{ matchCount }} 条结果
-        </span>
+        <el-button v-if="hasFilter" text size="small" @click="resetFilters">清空筛选</el-button>
+        <span class="search-count num">{{ matchCount }} 条</span>
       </div>
 
       <div class="card chat-card">
@@ -89,6 +99,45 @@ const chatListRef = ref<HTMLElement | null>(null)
 const personaName = '小满'
 const selectedQq = ref<number>(0)
 const userList = ref<Array<{ qqId: number }>>([])
+const dateRange = ref<[string, string] | null>(null)
+
+const dateShortcuts = [
+  {
+    text: '今天',
+    value: () => {
+      const start = new Date()
+      start.setHours(0, 0, 0, 0)
+      return [start, new Date()]
+    }
+  },
+  {
+    text: '近 3 天',
+    value: () => {
+      const start = new Date()
+      start.setDate(start.getDate() - 2)
+      start.setHours(0, 0, 0, 0)
+      return [start, new Date()]
+    }
+  },
+  {
+    text: '近 7 天',
+    value: () => {
+      const start = new Date()
+      start.setDate(start.getDate() - 6)
+      start.setHours(0, 0, 0, 0)
+      return [start, new Date()]
+    }
+  },
+  {
+    text: '近 30 天',
+    value: () => {
+      const start = new Date()
+      start.setDate(start.getDate() - 29)
+      start.setHours(0, 0, 0, 0)
+      return [start, new Date()]
+    }
+  }
+]
 
 function avatarOf(msg: ChatMessage) {
   const id = msg.qqId ?? ''
@@ -117,7 +166,7 @@ const groupedMessages = computed<DateGroup[]>(() => {
 })
 
 const matchCount = computed(() => {
-  if (!searchText.value.trim()) return 0
+  if (!searchText.value.trim()) return messages.value.length
   return messages.value.filter(m => m.content.includes(searchText.value.trim())).length
 })
 
@@ -173,7 +222,16 @@ async function loadData() {
   loading.value = true
   error.value = ''
   try {
-    const page = await api<Page<unknown>>('/messages?page=1&size=200&qqId=' + selectedQq.value)
+    const params = new URLSearchParams({
+      page: '1',
+      size: '200',
+      qqId: String(selectedQq.value)
+    })
+    if (dateRange.value && dateRange.value.length === 2) {
+      params.set('from', dateRange.value[0])
+      params.set('to', dateRange.value[1])
+    }
+    const page = await api<Page<unknown>>('/messages?' + params.toString())
     messages.value = normalizeMessages(page.items)
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
   } catch (e: any) {
@@ -184,6 +242,17 @@ async function loadData() {
 }
 
 watch(selectedQq, () => loadData())
+watch(dateRange, () => loadData())
+
+const hasFilter = computed(
+  () => selectedQq.value !== 0 || Boolean(dateRange.value?.length) || Boolean(searchText.value.trim())
+)
+
+function resetFilters() {
+  selectedQq.value = 0
+  dateRange.value = null
+  searchText.value = ''
+}
 
 onMounted(() => {
   loadUsers()
@@ -195,6 +264,7 @@ onMounted(() => {
 .chat-page { display: flex; flex-direction: column; gap: 16px; }
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .user-select { width: 160px; flex: none; }
+.date-range { width: 360px; flex: none; }
 .search-input { max-width: 400px; }
 .search-count { font-size: 13px; color: var(--c-text-2); }
 .chat-card { padding: 0; overflow: hidden; }

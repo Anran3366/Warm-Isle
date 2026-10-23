@@ -366,3 +366,10 @@
 - 变更：聊天记录页显示每条消息来自哪个 QQ，并新增「全部用户 / 指定 QQ」筛选；后端 /api/messages 支持 qqId=0 查全部，新增 /api/messages/users
 - 影响：后端（MemoryAdminController/MessageStore/MessageItem）/ 前端（ChatView）
 - 提交：18f1ab5
+
+## 2026-10-23 19:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：聊天记录页新增时间范围筛选（今天/近3天/近7天/近30天快捷项 + 自定义起止时间），与「全部用户/指定 QQ」筛选联动，支持清空筛选
+- 影响：前端（ChatView）
+- 提交：待填
