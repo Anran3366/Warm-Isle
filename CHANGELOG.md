@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-23 14:42
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：自动部署改为只暂停 guard，qqbot 全程在线，停机从约 2 分钟降到几秒（此前用户消息撞上重启窗口丢失）
+- 影响：部署脚本
+- 提交：见本次提交
+
 ## 2026-10-23 14:35
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

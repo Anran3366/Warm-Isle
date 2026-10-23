@@ -35,9 +35,9 @@ fi
 
 log "发现新提交 ${REMOTE:0:8}（本地 ${LOCAL:0:8}），开始部署"
 
-# 1) 停服务腾内存（guard 常驻约 1G）
-log "停止应用容器"
-"${COMPOSE[@]}" stop qqbot guard >/dev/null 2>&1 || true
+# 1) 只停 guard（常驻约 1G），qqbot 保持在线接收消息
+log "暂停 guard 腾内存"
+"${COMPOSE[@]}" stop guard >/dev/null 2>&1 || true
 
 # 2) 拉代码
 log "拉取代码"
