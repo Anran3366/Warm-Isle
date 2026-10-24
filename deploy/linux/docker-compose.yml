@@ -38,7 +38,7 @@ services:
       - ./data/guard/hf:/models/hf        # HF 缓存（transformers 预处理用）
     ports:
       - "127.0.0.1:8081:8081"
-    mem_limit: 1500m
+    mem_limit: 1800m
     healthcheck:
       # 定期访问 /health，同时起到模型预热作用（首次请求会加载模型）
       test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8081/health', timeout=60).read()"]
@@ -58,18 +58,19 @@ services:
       - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
     expose:
       - "8080"
-    mem_limit: 320m
+    mem_limit: 512m
   # ── 机器人本体（Spring Boot + 内置前端）──────────────────────
   qqbot:
     build:
       context: ../..
       dockerfile: deploy/linux/Dockerfile.qqbot
     container_name: qqbot
+    mem_limit: 1200m
     restart: unless-stopped
     env_file: .env
     environment:
       - TZ=Asia/Shanghai
-      - JAVA_OPTS=-Xms256m -Xmx512m -Dfile.encoding=UTF-8
+      - JAVA_OPTS=-Xms256m -Xmx768m -Dfile.encoding=UTF-8
       - NAPCAT_WS_URL=ws://napcat:3001
       - IMAGE_GUARD_URL=http://guard:8081
       - ACCOUNT_HOST_DIR=/opt/qqbot-src/deploy/linux/data/napcat-accounts
@@ -88,13 +89,13 @@ services:
       - /var/run/docker.sock:/var/run/docker.sock
     ports:
       - "127.0.0.1:8080:8080"
-    mem_limit: 700m
 
   # ── 可选：自动 HTTPS 反代（有域名时启用）──────────────────────
   # 反向代理：对外 80（无域名时），有域名后自动 HTTPS
   caddy:
     image: caddy:2-alpine
     container_name: caddy
+    mem_limit: 256m
     restart: unless-stopped
     network_mode: host
     volumes:
