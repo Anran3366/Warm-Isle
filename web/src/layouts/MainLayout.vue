@@ -110,7 +110,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
   ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled,
-  CircleClose, Files, Cellphone, MagicStick, TrendCharts, Connection
+  CircleClose, Files, Cellphone, MagicStick, TrendCharts, Connection, Money
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
@@ -143,6 +143,7 @@ const menuItems = [
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
   { path: '/voice', icon: 'Microphone', label: '语音' },
   { path: '/push', icon: 'ChatDotRound', label: '主动消息' },
+  { path: '/cost', icon: 'Money', label: '成本' },
   { path: '/review', icon: 'TrendCharts', label: '每日复盘' },
   { path: '/expression', icon: 'MagicStick', label: '人格表达' },
   { path: '/topic-block', icon: 'CircleClose', label: '话题屏蔽' },
@@ -161,6 +162,7 @@ const routeLoaders: Record<string, () => Promise<any>> = {
   '/voice': () => import('@/views/VoiceView.vue'),
   '/push': () => import('@/views/PushView.vue'),
   '/review': () => import('@/views/ReviewView.vue'),
+  '/cost': () => import('@/views/CostView.vue'),
   '/expression': () => import('@/views/ExpressionView.vue'),
   '/topic-block': () => import('@/views/TopicBlockView.vue'),
   '/settings': () => import('@/views/SettingsView.vue'),

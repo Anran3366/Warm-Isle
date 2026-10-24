@@ -20,6 +20,7 @@ const router = createRouter({
         { path: 'emoji', name: 'emoji', component: () => import('@/views/EmojiView.vue'), meta: { title: '表情包' } },
         { path: 'voice', name: 'voice', component: () => import('@/views/VoiceView.vue'), meta: { title: '语音' } },
         { path: 'push', name: 'push', component: () => import('@/views/PushView.vue'), meta: { title: '主动消息' } },
+        { path: 'cost', name: 'cost', component: () => import('@/views/CostView.vue'), meta: { title: '成本' } },
         { path: 'review', name: 'review', component: () => import('@/views/ReviewView.vue'), meta: { title: '每日复盘' } },
         { path: 'relation', name: 'relation', component: () => import('@/views/RelationView.vue'), meta: { title: '关系与心情' } },
         { path: 'expression', name: 'expression', component: () => import('@/views/ExpressionView.vue'), meta: { title: '人格表达' } },

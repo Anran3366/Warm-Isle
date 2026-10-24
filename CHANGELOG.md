@@ -863,3 +863,10 @@
 - 变更：usage 记录增加 qq_id，新增按用户汇总花费查询（成本表后端第一步）
 - 影响：后端（Db/UsageStore/ChatService）
 - 提交：51448da
+
+## 2026-10-25 06:00
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增「成本」页面：今日花费/Token、近 7 天花费、按用户花费排行（含昵称）
+- 影响：前端（CostView/路由/菜单）
+- 提交：待填
