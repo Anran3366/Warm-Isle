@@ -856,3 +856,10 @@
 - 变更：表情包增加感知哈希（aHash）去重，压缩/转格式后的同一张图也能识别，汉明距离 ≤6 视为重复
 - 影响：后端（SharedDb/EmojiStore/EmojiService）
 - 提交：f2ada47
+
+## 2026-10-25 05:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：usage 记录增加 qq_id，新增按用户汇总花费查询（成本表后端第一步）
+- 影响：后端（Db/UsageStore/ChatService）
+- 提交：待填

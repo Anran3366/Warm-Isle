@@ -182,7 +182,7 @@ public class ChatService {
             messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", stored, "text");
             usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
-                    llm.cost(result.promptTokens(), result.completionTokens()));
+                    llm.cost(result.promptTokens(), result.completionTokens()), userId);
         } catch (Exception e) {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
         }

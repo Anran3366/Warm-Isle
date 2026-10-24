@@ -24,13 +24,18 @@ public class UsageStore {
     }
 
     public void add(String model, int inputTokens, int outputTokens, double cost) {
-        String sql = "INSERT INTO usage(model, input_tokens, output_tokens, cost, created_at) VALUES(?,?,?,?,?)";
+        add(model, inputTokens, outputTokens, cost, 0);
+    }
+
+    public void add(String model, int inputTokens, int outputTokens, double cost, long qqId) {
+        String sql = "INSERT INTO usage(model, input_tokens, output_tokens, cost, qq_id, created_at) VALUES(?,?,?,?,?,?)";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, model);
             ps.setInt(2, inputTokens);
             ps.setInt(3, outputTokens);
             ps.setDouble(4, cost);
-            ps.setString(5, LocalDateTime.now().format(TS));
+'            ps.setLong(5, qqId);
+            ps.setString(6, LocalDateTime.now().format(TS));'
             ps.executeUpdate();
         } catch (Exception e) {
             // 计费失败不应影响聊天
@@ -56,6 +61,29 @@ public class UsageStore {
             }
         } catch (Exception e) {
             return list;
+        }
+        return list;
+    }
+
+    /** 每个用户今天/近 7 天的花费 */
+    public java.util.List<java.util.Map<String, Object>> perUser(String from) {
+        String sql = "SELECT qq_id, SUM(cost) c, SUM(input_tokens+output_tokens) t, COUNT(*) n "
+                + "FROM usage WHERE created_at >= ? GROUP BY qq_id ORDER BY c DESC LIMIT 50";
+        java.util.List<java.util.Map<String, Object>> list = new java.util.ArrayList<>();
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, from);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+                    m.put("qqId", rs.getLong("qq_id"));
+                    m.put("cost", Math.round(rs.getDouble("c") * 10000.0) / 10000.0);
+                    m.put("tokens", rs.getLong("t"));
+                    m.put("calls", rs.getInt("n"));
+                    list.add(m);
+                }
+            }
+        } catch (Exception ignored) {
+            // 返回空
         }
         return list;
     }
