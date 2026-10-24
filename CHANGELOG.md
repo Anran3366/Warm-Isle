@@ -757,4 +757,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增「关系与心情」页面，按用户展示熟悉度等级/进度、聊天条数、认识天数、当前心情和语气说明
 - 影响：后端（RelationController/FamiliarityService/MoodService）/ 前端（RelationView/路由/菜单）
-- 提交：待填
+- 提交：63661f3
