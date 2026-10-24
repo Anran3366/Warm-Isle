@@ -1,8 +1,28 @@
-# 无域名：直接监听 80，反代到本机 8080（配合安全组放行 80）
+# 无域名：监听 80；后台走反代，个人主页/项目页走静态文件
 # 有域名后：把 :80 换成你的域名，Caddy 会自动申请 HTTPS 证书
 :80 {
 	encode zstd gzip
-	reverse_proxy 127.0.0.1:8080
+
+	# 个人主页：/home/
+	redir /home /home/ 308
+	handle_path /home/* {
+		root * /srv/site/home
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 小满项目介绍：/xiaoman/
+	redir /xiaoman /xiaoman/ 308
+	handle_path /xiaoman/* {
+		root * /srv/site/xiaoman
+		try_files {path} /index.html
+		file_server
+	}
+
+	# 其余全部给管理后台（不改变现有行为）
+	handle {
+		reverse_proxy 127.0.0.1:8080
+	}
 
 	header {
 		X-Content-Type-Options "nosniff"

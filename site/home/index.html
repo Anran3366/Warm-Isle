@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>我的个人主页</title>
+<meta name="description" content="个人主页：一名独立开发者的项目与记录。" />
+<style>
+  :root{
+    --bg:#f7f4f0; --card:rgba(255,253,251,.82); --line:#ecdcd3;
+    --text:#3a2f2a; --muted:#8b7268; --accent:#e8927c; --accent2:#d9738f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0; background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased; overflow-x:hidden;
+  }
+  #bg{position:fixed; inset:0; z-index:0; pointer-events:none}
+  .blob{position:fixed; border-radius:50%; filter:blur(90px); opacity:.55; z-index:0; pointer-events:none}
+  .blob.a{width:520px;height:520px;background:#f7cbb8;top:-180px;left:-120px}
+  .blob.b{width:460px;height:460px;background:#f3c3d8;bottom:-200px;right:-120px}
+  .glow{position:fixed;width:260px;height:260px;border-radius:50%;pointer-events:none;z-index:1;
+    background:radial-gradient(circle,rgba(232,146,124,.22),transparent 65%);
+    transform:translate(-50%,-50%); transition:opacity .3s}
+  .wrap{position:relative; z-index:2; max-width:1080px; margin:0 auto; padding:0 24px}
+
+  header{position:sticky; top:0; z-index:10; backdrop-filter:blur(14px);
+    background:rgba(247,244,240,.72); border-bottom:1px solid rgba(236,220,211,.7)}
+  .nav{display:flex; align-items:center; justify-content:space-between; height:64px}
+  .logo{display:flex; align-items:center; gap:10px; font-weight:700; letter-spacing:.4px}
+  .logo i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-style:normal;
+    background:linear-gradient(135deg,var(--accent),var(--accent2)); box-shadow:0 6px 18px rgba(232,146,124,.35)}
+  .nav a{color:var(--muted); text-decoration:none; font-size:14px; margin-left:22px; transition:color .2s}
+  .nav a:hover{color:var(--accent)}
+
+  .hero{padding:110px 0 70px}
+  .kicker{display:inline-flex; align-items:center; gap:8px; padding:6px 12px; border-radius:999px;
+    background:#fff6f1; border:1px solid #f3d9cc; color:#b8573f; font-size:12.5px}
+  .dot{width:6px;height:6px;border-radius:50%;background:#4caf7d;box-shadow:0 0 0 3px rgba(76,175,125,.18)}
+  h1{font-size:clamp(34px,6vw,62px); line-height:1.12; margin:22px 0 18px; letter-spacing:-.5px}
+  .grad{background:linear-gradient(120deg,var(--accent),var(--accent2) 60%,#c96a55);
+    -webkit-background-clip:text; background-clip:text; color:transparent}
+  .lead{font-size:17px; line-height:1.9; color:var(--muted); max-width:620px}
+  .cta{display:flex; gap:12px; flex-wrap:wrap; margin-top:32px}
+  .btn{padding:12px 22px;border-radius:12px;text-decoration:none;font-size:14.5px;transition:transform .2s,box-shadow .2s}
+  .btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 10px 26px rgba(232,146,124,.35)}
+  .btn.ghost{color:var(--text);border:1px solid var(--line);background:rgba(255,255,255,.6)}
+  .btn:hover{transform:translateY(-2px)}
+
+  section{padding:64px 0}
+  .sec-title{font-size:13px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin:0 0 10px}
+  h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 14px;letter-spacing:-.3px}
+  .sec-desc{color:var(--muted);line-height:1.9;max-width:680px;margin:0}
+
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px;margin-top:28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;
+    backdrop-filter:blur(10px); transition:transform .25s,box-shadow .25s}
+  .card:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(180,130,110,.14)}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}
+  .ico{width:40px;height:40px;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;font-size:19px;
+    background:linear-gradient(135deg,#fdeee7,#fbe3ec)}
+
+  .tech{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+  .chip{padding:8px 14px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.6);
+    font-size:13px;color:var(--muted)}
+
+  .timeline{margin-top:26px;border-left:2px solid #f0ddd2;padding-left:22px}
+  .tl{position:relative;margin-bottom:22px}
+  .tl::before{content:"";position:absolute;left:-29px;top:6px;width:10px;height:10px;border-radius:50%;
+    background:var(--accent);box-shadow:0 0 0 4px #fbe9e1}
+  .tl time{font-size:12.5px;color:var(--accent)}
+  .tl p{margin:4px 0 0;font-size:14px;color:var(--muted);line-height:1.8}
+
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
+  .reveal.in{opacity:1;transform:none}
+
+  footer{padding:48px 0 60px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px}
+  @media (max-width:640px){
+    .nav a{margin-left:14px;font-size:13px}
+    .hero{padding:80px 0 50px}
+  }
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="blob a"></div><div class="blob b"></div>
+<div class="glow" id="glow"></div>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo"><i>我</i> 我的个人主页</div>
+    <nav>
+      <a href="#about">关于</a>
+      <a href="#work">项目</a>
+      <a href="#stack">技术</a>
+      <a href="#log">记录</a>
+      <a href="/xiaoman/">小满</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="kicker"><span class="dot"></span> 个人项目 · 持续更新</span>
+    <h1>写代码，<br/>也写一个<span class="grad">会记得你的机器人</span></h1>
+    <p class="lead">
+      这里是一名独立开发者的个人主页，记录我在 AI 陪伴机器人方向上的实践：
+      长期记忆、人设、语音、主动关心，以及背后的一整套工程实现。
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="/xiaoman/">看看小满 →</a>
+      <a class="btn ghost" href="#work">项目介绍</a>
+    </div>
+  </section>
+
+  <section id="about" class="reveal">
+    <p class="sec-title">About</p>
+    <h2>关于这个主页</h2>
+    <p class="sec-desc">
+      这不是一个商业站点，只是个人作品与学习记录的集合。
+      所有内容均为个人开发实践，不提供任何收费服务。
+    </p>
+    <div class="grid">
+      <div class="card"><div class="ico">🧠</div><h3>在做的事</h3><p>把大模型做成一个能长期陪伴、记得住细节的聊天对象。</p></div>
+      <div class="card"><div class="ico">🛠</div><h3>怎么做的</h3><p>Spring Boot + SQLite + NapCat 协议端，自建检索与图片安全预筛。</p></div>
+      <div class="card"><div class="ico">📝</div><h3>为什么记录</h3><p>把踩过的坑和设计取舍写下来，方便自己复盘，也供同好参考。</p></div>
+    </div>
+  </section>
+
+  <section id="work" class="reveal">
+    <p class="sec-title">Project</p>
+    <h2>小满 · AI 陪伴机器人</h2>
+    <p class="sec-desc">
+      一个跑在 QQ 上的陪伴型机器人：会记住你说过的话，有自己的语气和生活小事，
+      会在合适的时候主动找你，也能听懂语音、看懂表情包。
+    </p>
+    <div class="grid">
+      <div class="card"><h3>长期记忆</h3><p>从聊天里抽取事实，分用户保存，越聊越了解你。</p></div>
+      <div class="card"><h3>人设与语气</h3><p>可切换人设，按关系熟悉度调整说话方式。</p></div>
+      <div class="card"><h3>语音与表情</h3><p>能发语音、听语音，也会按时段挑合适的表情包。</p></div>
+      <div class="card"><h3>主动关心</h3><p>沉默太久会来找你，但不会刷屏，也不会赶人走。</p></div>
+    </div>
+    <div class="cta"><a class="btn ghost" href="/xiaoman/">查看完整介绍 →</a></div>
+  </section>
+
+  <section id="stack" class="reveal">
+    <p class="sec-title">Stack</p>
+    <h2>用到的技术</h2>
+    <p class="sec-desc">尽量用简单、可控的组件，把复杂度留在该留的地方。</p>
+    <div class="tech">
+      <span class="chip">Java 21</span><span class="chip">Spring Boot</span><span class="chip">SQLite</span>
+      <span class="chip">Vue 3</span><span class="chip">Vite</span><span class="chip">Docker Compose</span>
+      <span class="chip">NapCat / OneBot</span><span class="chip">SearXNG</span><span class="chip">ONNX</span>
+    </div>
+  </section>
+
+  <section id="log" class="reveal">
+    <p class="sec-title">Log</p>
+    <h2>最近在做</h2>
+    <div class="timeline">
+      <div class="tl"><time>2026 · 10</time><p>接入每日复盘、关系与心情面板，开始让机器人自己总结聊天里的问题。</p></div>
+      <div class="tl"><time>2026 · 09</time><p>完成多账号、人设共享库与图片安全预筛，机器人可以稳定长跑。</p></div>
+      <div class="tl"><time>2026 · 08</time><p>从零搭起消息链路、记忆抽取与主动消息，让“陪伴”这件事开始有连续性。</p></div>
+    </div>
+  </section>
+
+  <footer>
+    © <span id="year"></span> 我的个人主页 · 个人项目展示，非商业用途
+  </footer>
+</main>
+
+<script>
+/* 暖色粒子网络 */
+(function(){
+  const cv = document.getElementById('bg');
+  const ctx = cv.getContext('2d');
+  let w=0,h=0,dpr=Math.min(devicePixelRatio||1,2);
+  let pts=[];
+  function resize(){
+    w=innerWidth; h=innerHeight;
+    cv.width=w*dpr; cv.height=h*dpr;
+    cv.style.width=w+'px'; cv.style.height=h+'px';
+    ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n=Math.min(90, Math.round(w*h/22000));
+    pts=Array.from({length:n},()=>({
+      x:Math.random()*w, y:Math.random()*h,
+      vx:(Math.random()-.5)*.28, vy:(Math.random()-.5)*.28,
+      r:Math.random()*1.6+.7
+    }));
+  }
+  function tick(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of pts){
+      p.x+=p.vx; p.y+=p.vy;
+      if(p.x<0||p.x>w) p.vx*=-1;
+      if(p.y<0||p.y>h) p.vy*=-1;
+      ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle='rgba(214,120,96,.42)'; ctx.fill();
+    }
+    for(let i=0;i<pts.length;i++){
+      for(let j=i+1;j<pts.length;j++){
+        const a=pts[i],b=pts[j];
+        const dx=a.x-b.x, dy=a.y-b.y, d2=dx*dx+dy*dy;
+        if(d2<13000){
+          ctx.beginPath(); ctx.moveTo(a.x,a.y); ctx.lineTo(b.x,b.y);
+          ctx.strokeStyle='rgba(226,150,120,'+(0.16*(1-d2/13000))+')';
+          ctx.lineWidth=1; ctx.stroke();
+        }
+      }
+    }
+    requestAnimationFrame(tick);
+  }
+  addEventListener('resize',resize);
+  resize(); tick();
+
+  /* 光标光晕 */
+  const glow=document.getElementById('glow');
+  addEventListener('mousemove',e=>{
+    glow.style.left=e.clientX+'px'; glow.style.top=e.clientY+'px';
+    glow.style.opacity=1;
+  });
+  addEventListener('mouseleave',()=>glow.style.opacity=0);
+
+  /* 滚动显现 */
+  const io=new IntersectionObserver(es=>{
+    es.forEach(e=>{ if(e.isIntersecting) e.target.classList.add('in'); });
+  },{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+
+  document.getElementById('year').textContent=new Date().getFullYear();
+})();
+</script>
+</body>
+</html>

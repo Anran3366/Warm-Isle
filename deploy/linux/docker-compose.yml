@@ -100,6 +100,7 @@ services:
     network_mode: host
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./site:/srv/site:ro
       - ./data/caddy:/data
     depends_on:
       - qqbot

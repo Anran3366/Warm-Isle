@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>小满 · AI 陪伴机器人</title>
+<meta name="description" content="小满是一个会记住你、会主动找你的 AI 陪伴机器人项目介绍。" />
+<style>
+  :root{
+    --bg:#f7f4f0; --card:rgba(255,253,251,.86); --line:#ecdcd3;
+    --text:#3a2f2a; --muted:#8b7268; --accent:#e8927c; --accent2:#d9738f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    -webkit-font-smoothing:antialiased;overflow-x:hidden}
+  #bg{position:fixed;inset:0;z-index:0;pointer-events:none}
+  .blob{position:fixed;border-radius:50%;filter:blur(90px);opacity:.5;z-index:0;pointer-events:none}
+  .a{width:520px;height:520px;background:#f7cbb8;top:-160px;right:-140px}
+  .b{width:460px;height:460px;background:#f3c3d8;bottom:-180px;left:-140px}
+  .wrap{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:0 24px}
+
+  header{position:sticky;top:0;z-index:10;backdrop-filter:blur(14px);
+    background:rgba(247,244,240,.72);border-bottom:1px solid rgba(236,220,211,.7)}
+  .nav{display:flex;align-items:center;justify-content:space-between;height:64px}
+  .logo{display:flex;align-items:center;gap:10px;font-weight:700}
+  .logo i{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;color:#fff;font-style:normal;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 6px 18px rgba(232,146,124,.35)}
+  .nav a{color:var(--muted);text-decoration:none;font-size:14px;margin-left:22px}
+  .nav a:hover{color:var(--accent)}
+
+  .hero{padding:100px 0 60px;text-align:center}
+  .tag{display:inline-flex;align-items:center;gap:8px;padding:6px 13px;border-radius:999px;
+    background:#fff6f1;border:1px solid #f3d9cc;color:#b8573f;font-size:12.5px}
+  h1{font-size:clamp(38px,6.4vw,68px);line-height:1.1;margin:22px 0 16px;letter-spacing:-1px}
+  .grad{background:linear-gradient(120deg,var(--accent),var(--accent2) 55%,#c96a55);
+    -webkit-background-clip:text;background-clip:text;color:transparent}
+  .lead{font-size:17.5px;line-height:1.9;color:var(--muted);max-width:660px;margin:0 auto}
+  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
+  .btn{padding:12px 22px;border-radius:12px;text-decoration:none;font-size:14.5px;transition:.2s}
+  .btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 10px 26px rgba(232,146,124,.35)}
+  .btn.ghost{color:var(--text);border:1px solid var(--line);background:rgba(255,255,255,.6)}
+  .btn:hover{transform:translateY(-2px)}
+
+  .chat{margin:44px auto 0;max-width:420px;background:var(--card);border:1px solid var(--line);
+    border-radius:22px;padding:18px;box-shadow:0 24px 60px rgba(180,130,110,.16);backdrop-filter:blur(10px)}
+  .msg{display:flex;gap:8px;margin-bottom:12px;align-items:flex-start}
+  .msg.me{flex-direction:row-reverse}
+  .avt{width:32px;height:32px;border-radius:50%;display:grid;place-items:center;font-size:12px;flex:none}
+  .bot .avt{background:linear-gradient(135deg,#e8927c,#d9738f);color:#fff}
+  .me .avt{background:#f1e4dc;color:#8b7268}
+  .bubble{max-width:74%;padding:9px 13px;border-radius:14px;font-size:13.5px;line-height:1.7}
+  .bot .bubble{background:#fdf1ea;border:1px solid #f3ddd2;border-top-left-radius:4px}
+  .me .bubble{background:#fff;border:1px solid var(--line);border-top-right-radius:4px}
+  .typing{display:inline-flex;gap:3px}
+  .typing i{width:5px;height:5px;border-radius:50%;background:#c9a99b;animation:b 1.2s infinite}
+  .typing i:nth-child(2){animation-delay:.2s}.typing i:nth-child(3){animation-delay:.4s}
+  @keyframes b{0%,60%,100%{opacity:.3;transform:translateY(0)}30%{opacity:1;transform:translateY(-2px)}}
+
+  section{padding:64px 0}
+  .sec-title{font-size:13px;letter-spacing:3px;color:var(--accent);margin:0 0 10px}
+  h2{font-size:clamp(24px,3.4vw,34px);margin:0 0 12px}
+  .sec-desc{color:var(--muted);line-height:1.9;max-width:680px;margin:0}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:16px;margin-top:28px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;
+    transition:transform .25s,box-shadow .25s}
+  .card:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(180,130,110,.14)}
+  .card h3{margin:0 0 8px;font-size:16px}
+  .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}
+  .ico{width:40px;height:40px;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;font-size:19px;
+    background:linear-gradient(135deg,#fdeee7,#fbe3ec)}
+
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}
+  .step{padding:20px;border-radius:16px;border:1px dashed #e8d3c7;background:rgba(255,255,255,.5)}
+  .step b{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;color:#fff;font-size:13px;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));margin-bottom:10px}
+  .step p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}
+
+  .faq{margin-top:26px}
+  details{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin-bottom:10px}
+  summary{cursor:pointer;font-size:14.5px;font-weight:600}
+  details p{margin:10px 0 0;color:var(--muted);font-size:14px;line-height:1.85}
+
+  .notice{margin-top:28px;padding:16px 18px;border-radius:14px;background:#fff8f4;border:1px solid #f3ddd2;
+    color:#8b7268;font-size:13px;line-height:1.9}
+
+  .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
+  .reveal.in{opacity:1;transform:none}
+  footer{padding:44px 0 60px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px;text-align:center}
+  @media(max-width:640px){.hero{padding:76px 0 40px}.nav a{margin-left:14px;font-size:13px}}
+</style>
+</head>
+<body>
+<canvas id="bg"></canvas>
+<div class="blob a"></div><div class="blob b"></div>
+
+<header>
+  <div class="wrap nav">
+    <div class="logo"><i>满</i> 小满</div>
+    <nav>
+      <a href="#features">功能</a>
+      <a href="#how">怎么用</a>
+      <a href="#tech">技术</a>
+      <a href="#faq">问答</a>
+      <a href="/home/">个人主页</a>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="hero">
+    <span class="tag">个人项目 · 持续迭代中</span>
+    <h1>一个会<span class="grad">记得你</span>的<br/>AI 陪伴机器人</h1>
+    <p class="lead">
+      小满跑在 QQ 上。它不只是一问一答：会记住你说过的事，
+      有自己的语气和生活，也会在合适的时候主动来找你。
+    </p>
+    <div class="cta">
+      <a class="btn primary" href="#features">看看它能做什么</a>
+      <a class="btn ghost" href="#how">怎么用</a>
+    </div>
+
+    <div class="chat reveal">
+      <div class="msg me"><div class="avt">我</div><div class="bubble">今天有点累，不想说话</div></div>
+      <div class="msg bot"><div class="avt">满</div><div class="bubble">那就不说，我陪你待一会儿。<br/>晚上想吃点什么？</div></div>
+      <div class="msg me"><div class="avt">我</div><div class="bubble">随便吧</div></div>
+      <div class="msg bot"><div class="avt">满</div><div class="bubble">那我替你决定：楼下那家粥，热的。<span class="typing"><i></i><i></i><i></i></span></div></div>
+    </div>
+  </section>
+
+  <section id="features" class="reveal">
+    <p class="sec-title">Features</p>
+    <h2>它能做什么</h2>
+    <p class="sec-desc">围绕“像一个人”来设计，而不是围绕“回答问题”。</p>
+    <div class="grid">
+      <div class="card"><div class="ico">🧠</div><h3>长期记忆</h3><p>从日常聊天里抽取关于你的事实，分用户保存。你说过的事，下次它还记得。</p></div>
+      <div class="card"><div class="ico">🎭</div><h3>人设与语气</h3><p>可以切换人设，按关系熟悉度调整说话方式：刚认识会客气，熟了会互怼。</p></div>
+      <div class="card"><div class="ico">🎙</div><h3>语音</h3><p>能发语音、也能听懂你发的语音，转成文字后继续聊。</p></div>
+      <div class="card"><div class="ico">😀</div><h3>表情包</h3><p>会按时段和语境挑表情，凌晨不会给你发“早安”，也不会重复刷同一张。</p></div>
+      <div class="card"><div class="ico">💌</div><h3>主动关心</h3><p>聊完一段时间会主动来找你，但不会刷屏；你回过消息，它就不会用“你怎么不理我”的话术。</p></div>
+      <div class="card"><div class="ico">🌙</div><h3>时间感</h3><p>知道现在是上午还是深夜，不会在下午说“大晚上”，也不会在你忙时催睡。</p></div>
+      <div class="card"><div class="ico">📚</div><h3>会学新梗</h3><p>每天从公开网页了解最近流行的梗，你说一个它没听过的，它会先弄懂再聊。</p></div>
+      <div class="card"><div class="ico">🧾</div><h3>每日复盘</h3><p>每天回顾前一天的聊天，找出聊得不好的地方，给改进建议。</p></div>
+    </div>
+  </section>
+
+  <section id="how" class="reveal">
+    <p class="sec-title">How</p>
+    <h2>它是怎么运作的</h2>
+    <p class="sec-desc">从一条消息到一句回复，中间大概经过这些步骤。</p>
+    <div class="steps">
+      <div class="step"><b>1</b><p>你说一句话，或发一张图、一条语音。</p></div>
+      <div class="step"><b>2</b><p>图片先做本地安全预筛；语音转成文字。</p></div>
+      <div class="step"><b>3</b><p>拼上人设、记忆、最近上下文，交给模型生成。</p></div>
+      <div class="step"><b>4</b><p>拆成几条短消息，按打字节奏发出去。</p></div>
+      <div class="step"><b>5</b><p>聊完把新事实写进记忆，供以后使用。</p></div>
+    </div>
+  </section>
+
+  <section id="tech" class="reveal">
+    <p class="sec-title">Tech</p>
+    <h2>背后的技术</h2>
+    <p class="sec-desc">一套自托管的小系统，尽量把数据留在自己的服务器上。</p>
+    <div class="grid">
+      <div class="card"><h3>后端</h3><p>Java 21 + Spring Boot，SQLite 分库存储，按账号隔离。</p></div>
+      <div class="card"><h3>协议端</h3><p>NapCat / OneBot v11，负责 QQ 收发消息。</p></div>
+      <div class="card"><h3>安全</h3><p>图片在本地用 NSFW + OCR 模型预筛，敏感图不出服务器。</p></div>
+      <div class="card"><h3>检索</h3><p>自建 SearXNG 元搜索，用于了解新梗、找表情素材。</p></div>
+    </div>
+  </section>
+
+  <section id="faq" class="reveal">
+    <p class="sec-title">FAQ</p>
+    <h2>常见问题</h2>
+    <div class="faq">
+      <details open><summary>这是收费产品吗？</summary><p>不是。这是个人开发的实验项目，不对外提供付费服务，也没有任何购买入口。</p></details>
+      <details><summary>会保存聊天记录吗？</summary><p>会，保存在自己服务器的数据库里，用于记忆和上下文；不用于训练或对外提供。</p></details>
+      <details><summary>它会不会乱发消息？</summary><p>有频率限制：主动消息有每日上限和免打扰时段；你说过“别打扰”它会停。</p></details>
+      <details><summary>为什么有时候回复很慢？</summary><p>可能在等模型返回，或在处理图片/语音。慢的时候一般是模型或网络波动。</p></details>
+      <details><summary>可以换成别的人设吗？</summary><p>可以。人设是配置项，每个机器人账号可以启用不同的人设。</p></details>
+    </div>
+    <div class="notice">
+      说明：本站为个人项目介绍页，用于展示技术实践，不构成任何商业宣传或服务承诺。
+    </div>
+  </section>
+
+  <footer>
+    © <span id="year"></span> 小满 · 个人项目　|　<a href="/home/" style="color:#c96a55;text-decoration:none">返回个人主页</a>
+  </footer>
+</main>
+
+<script>
+(function(){
+  const cv=document.getElementById('bg'),ctx=cv.getContext('2d');
+  let w=0,h=0,dpr=Math.min(devicePixelRatio||1,2),pts=[];
+  function resize(){
+    w=innerWidth;h=innerHeight;cv.width=w*dpr;cv.height=h*dpr;
+    cv.style.width=w+'px';cv.style.height=h+'px';ctx.setTransform(dpr,0,0,dpr,0,0);
+    const n=Math.min(80,Math.round(w*h/24000));
+    pts=Array.from({length:n},()=>({x:Math.random()*w,y:Math.random()*h,
+      vx:(Math.random()-.5)*.26,vy:(Math.random()-.5)*.26,r:Math.random()*1.5+.7}));
+  }
+  function tick(){
+    ctx.clearRect(0,0,w,h);
+    for(const p of pts){
+      p.x+=p.vx;p.y+=p.vy;
+      if(p.x<0||p.x>w)p.vx*=-1; if(p.y<0||p.y>h)p.vy*=-1;
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle='rgba(214,120,96,.38)';ctx.fill();
+    }
+    for(let i=0;i<pts.length;i++)for(let j=i+1;j<pts.length;j++){
+      const a=pts[i],b=pts[j],dx=a.x-b.x,dy=a.y-b.y,d2=dx*dx+dy*dy;
+      if(d2<12000){ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+        ctx.strokeStyle='rgba(226,150,120,'+(0.15*(1-d2/12000))+')';ctx.stroke();}
+    }
+    requestAnimationFrame(tick);
+  }
+  addEventListener('resize',resize);resize();tick();
+
+  const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  document.getElementById('year').textContent=new Date().getFullYear();
+})();
+</script>
+</body>
+</html>
