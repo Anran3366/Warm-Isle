@@ -834,4 +834,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增新好友引导——通过申请后自动自我介绍；3 小时无回复补一个话题；再 6 小时仍无回复则停止主动，不再打扰
 - 影响：后端（OnboardingService/Db/MessageDispatcher/FriendRequestController）
-- 提交：待填
+- 提交：d1322bc
