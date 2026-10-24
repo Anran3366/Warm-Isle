@@ -79,7 +79,7 @@ public class ProactiveComposer {
                 LlmResult r = llm.chat(prompt, 1.0, 80);
                 String text = r.content() == null ? "" : r.content().trim();
                 if (!text.isBlank() && !text.equals(last) && !containsSymptom(text)) {
-                    return text;
+                    return sanitize(text);
                 }
             } catch (Exception e) {
                 log.warn("生成日程消息失败: {}", e.getMessage());
@@ -158,7 +158,7 @@ public class ProactiveComposer {
             prompt.add(Map.of("role", "user", "content", ctx.toString()));
 
             LlmResult r = llm.chat(prompt, 1.1, 120);
-            return r.content();
+            return sanitize(r.content());
         } catch (Exception e) {
             log.warn("生成主动消息失败，用模板兜底: {}", e.getMessage());
             return null;
@@ -192,8 +192,32 @@ public class ProactiveComposer {
                 6. 这是你主动开启对话，不要用回应式开头（例如「你这话说的」「你说呢」）。
                 7. 不要编造对方没说过的细节，只依据上面给出的信息；不要自行把话题替换成更具体的说法（例如把「感冒」说成「嗓子疼」「发烧」）。
                 8. 除非用户原话里出现过某个具体细节，否则不要提及任何症状（嗓子、发烧、咳嗽、鼻涕等）或具体事件；宁可说得笼统一点。
+                9. 绝对不要在消息里写具体时间点（例如“都9.55了”“12点了”“现在三点”），也不要复述上次聊天的时间。
+                10. 只能按“当前时间”判断对方状态：06:00–11:00 才可以说早安/起了吗；11:00–14:00 说中午/吃饭；14:00–18:00 说下午/忙不忙；18:00–22:00 说晚上；22:00 以后才说睡。
+                11. 如果今天对方已经回过消息，不要说“还没睡醒”“没回我”“怎么不理我”这类话；可以正常开启新话题。
                 """);
         return sb.toString();
+    }
+
+    /** 去掉报时句式、修正白天里的“没睡醒” */
+    private String sanitize(String text) {
+        if (text == null || text.isBlank()) {
+            return text;
+        }
+        String out = text.replaceAll("都\\s*\\d{1,2}\\s*[.:：]\\s*\\d{2}\\s*了[，,、]?\\s*", "")
+                .replaceAll("\\d{1,2}\\s*[.:：]\\s*\\d{2}\\s*了[，,、]?\\s*", "")
+                .trim();
+        int hour = LocalDateTime.now().getHour();
+        if (hour >= 11) {
+            out = out.replace("还没睡醒", "在忙")
+                    .replace("没睡醒", "在忙")
+                    .replace("睡醒了没", "忙完了吗")
+                    .replace("睡醒了吗", "忙完了吗");
+        }
+        if (hour >= 18) {
+            out = out.replace("早安", "晚上好");
+        }
+        return out;
     }
 
     private String fallback(String topic, String situation) {

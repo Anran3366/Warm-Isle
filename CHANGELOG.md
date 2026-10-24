@@ -688,3 +688,10 @@
 - 变更：新增「每日复盘」——每天 00:10 自动复盘前一天聊天，按用户给出评分/问题/建议，可在页面手动运行并把建议以【复盘补充】追加到当前人设
 - 影响：后端（DailyReviewService/ReviewController/Db）/ 前端（ReviewView/路由/菜单）
 - 提交：84ba190
+
+## 2026-10-24 14:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复主动消息时间错乱——提示词禁止写具体时间点、按时段判断状态；新增 sanitize 去掉「都9.55了」并把白天的「没睡醒」改为「在忙」
+- 影响：后端（ProactiveComposer）/ 文档（prompt-changelog）
+- 提交：待填
