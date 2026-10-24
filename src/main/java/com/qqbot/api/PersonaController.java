@@ -85,6 +85,25 @@ public class PersonaController {
         return action.get();
     }
 
+    /** 系统提示词（只读）：固定规则 + 当前生效人设 */
+    @GetMapping("/prompt/system")
+    public Map<String, Object> systemPrompt() {
+        Map<String, Object> body = new LinkedHashMap<>();
+        try {
+            var active = personas.active();
+            body.put("persona", active == null ? "" : active.content());
+            body.put("personaName", active == null ? "" : active.name());
+            body.put("rules", PromptBuilder.staticRules());
+            body.put("time", java.time.LocalDateTime.now()
+                    .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            body.put("ok", true);
+        } catch (Exception e) {
+            body.put("ok", false);
+            body.put("message", e.getMessage());
+        }
+        return body;
+    }
+
     /** 最近一次回复实际使用的 prompt 分段 */
     @GetMapping("/prompt/preview")
     public Map<String, Object> preview() {

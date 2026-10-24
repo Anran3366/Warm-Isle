@@ -27,17 +27,20 @@ public class ChatService {
     private final PromptBuilder promptBuilder;
     private final DeepSeekClient llm;
     private final BotProperties props;
+    private final com.qqbot.llm.TimeGuard timeGuard;
 
     public ChatService(MessageStore messages,
                        UsageStore usage,
                        PromptBuilder promptBuilder,
                        DeepSeekClient llm,
-                       BotProperties props) {
+                       BotProperties props,
+                       com.qqbot.llm.TimeGuard timeGuard) {
         this.messages = messages;
         this.usage = usage;
         this.promptBuilder = promptBuilder;
         this.llm = llm;
         this.props = props;
+        this.timeGuard = timeGuard;
     }
 
     /**
@@ -95,6 +98,18 @@ public class ChatService {
         String replyText = result.content();
         if (suffix != null && !suffix.isBlank()) {
             replyText = replyText + "\n" + suffix;
+        }
+
+        // 时间感兜底：白天出现夜间用语时改写（表情标记不算正文）
+        try {
+            java.util.regex.Matcher markerMatcher = java.util.regex.Pattern
+                    .compile("\\[\\[表情[:：][^\\]]{0,30}\\]\\]").matcher(replyText);
+            String marker = markerMatcher.find() ? markerMatcher.group() : "";
+            String body = markerMatcher.replaceAll("").trim();
+            String fixed = timeGuard.fix(body, java.time.LocalDateTime.now());
+            replyText = (fixed == null || fixed.isBlank() ? body : fixed) + marker;
+        } catch (Exception e) {
+            log.warn("时间感处理失败: {}", e.getMessage());
         }
 
         try {

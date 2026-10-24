@@ -19,7 +19,17 @@
         <span class="bar-hint">人设的「启用」只对当前选择的账号生效</span>
         <div class="bar-spacer" />
         <el-button size="small" @click="loadBots">刷新账号</el-button>
+        <el-button size="small" type="primary" plain @click="openSystemPrompt">查看系统提示词</el-button>
       </div>
+
+      <el-dialog v-model="systemVisible" title="系统提示词（只读）" width="720px">
+        <p class="bar-hint">下面是拼进模型的固定规则 + 当前账号生效的人设，不能直接编辑。</p>
+        <el-input v-model="systemText" type="textarea" :rows="20" readonly />
+        <template #footer>
+          <el-button @click="copySystemPrompt">复制</el-button>
+          <el-button type="primary" @click="systemVisible = false">关闭</el-button>
+        </template>
+      </el-dialog>
       <div class="persona-layout">
         <div class="card sidebar">
           <div class="sidebar-head">
@@ -173,6 +183,33 @@ const { isDirty, markDirty, markClean } = useUnsavedGuard()
 const personas = ref<Persona[]>([])
 const bots = ref<Array<{ id: number; name?: string; qqId?: number }>>([])
 const selectedBot = ref<number>(Number(localStorage.getItem('activeBotId')) || 1)
+
+const systemVisible = ref(false)
+const systemText = ref('')
+
+async function openSystemPrompt() {
+  systemVisible.value = true
+  systemText.value = '加载中…'
+  try {
+    const r = await api<{
+      personaName?: string
+      persona?: string
+      rules?: string
+      time?: string
+    }>('/prompt/system')
+    systemText.value =
+      '【当前时间】' + (r.time ?? '') + '\n\n' +
+      '【人设：' + (r.personaName ?? '') + '】\n' + (r.persona ?? '') + '\n\n' +
+      '【固定规则】\n' + (r.rules ?? '')
+  } catch (e: any) {
+    systemText.value = '加载失败：' + (e?.message ?? '未知错误')
+  }
+}
+
+async function copySystemPrompt() {
+  const ok = await copyToClipboard(systemText.value)
+  ElMessage[ok ? 'success' : 'error'](ok ? '已复制' : '复制失败')
+}
 
 async function loadBots() {
   try {

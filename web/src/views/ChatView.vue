@@ -373,8 +373,29 @@ onBeforeUnmount(() => {
 .error-card { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 48px; color: var(--c-text-2); }
 
 @media (max-width: 768px) {
-  .search-input { max-width: 100%; width: 100%; }
-  .toolbar { flex-direction: column; align-items: stretch; }
-  .msg-body { max-width: 80%; }
+  .chat-page { gap: 12px; }
+  .toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 12px;
+  }
+  .user-select,
+  .date-range,
+  .search-input {
+    width: 100% !important;
+    max-width: 100%;
+    flex: none;
+  }
+  .date-range :deep(.el-range-input) { font-size: 12px; }
+  .search-count { align-self: flex-end; }
+  .chat-card { border-radius: 12px; }
+  .chat-list { max-height: none; padding: 12px 10px; }
+  .message-row { gap: 6px; margin-bottom: 10px; }
+  .msg-body { max-width: 86%; }
+  .bubble { font-size: 14px; padding: 9px 12px; }
+  .avatar { width: 28px; height: 28px; font-size: 11px; }
+  .msg-time { font-size: 10.5px; }
+  .date-label { font-size: 11.5px; }
 }
 </style>
