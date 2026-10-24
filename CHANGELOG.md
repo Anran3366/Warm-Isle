@@ -758,3 +758,10 @@
 - 变更：新增「关系与心情」页面，按用户展示熟悉度等级/进度、聊天条数、认识天数、当前心情和语气说明
 - 影响：后端（RelationController/FamiliarityService/MoodService）/ 前端（RelationView/路由/菜单）
 - 提交：63661f3
+
+## 2026-10-24 18:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：提升表情包理解——视觉描述要求识别文字与谐音梗；聊天提示词新增「看懂表情包」，不按字面追问
+- 影响：后端（VisionClient/PromptBuilder）/ 文档
+- 提交：待填
