@@ -53,15 +53,65 @@ public class EmojiService {
         return new Saved(id, target.toString());
     }
 
-    /** 直接保存字节（聊天中自动收集表情用） */
+    /** 直接保存字节（聊天中自动收集表情用）；重复图片返回已有 id */
     public long saveBytes(byte[] image, String ext, String emoTags, String sceneTags, String description, String status) throws IOException {
+        String hash = sha256(image);
+        long existing = store.findByHash(hash);
+        if (existing > 0) {
+            log.info("表情重复，跳过收集 id={}", existing);
+            return existing;
+        }
         Files.createDirectories(dir);
         String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         Path target = dir.resolve(name);
         Files.write(target, image);
-        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status);
+        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status, hash);
         log.info("自动收集表情 id={} file={} size={}", id, name, image.length);
         return id;
+    }
+
+    private String sha256(byte[] bytes) {
+        try {
+            var md = java.security.MessageDigest.getInstance("SHA-256");
+            byte[] d = md.digest(bytes);
+            StringBuilder sb = new StringBuilder();
+            for (byte b : d) {
+                sb.append(String.format("%02x", b));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    /** 启动时补齐哈希，并把已经重复的表情删掉 */
+    @jakarta.annotation.PostConstruct
+    public void dedupeExisting() {
+        try {
+            java.util.Map<String, Long> seen = new java.util.HashMap<>();
+            for (Emoji e : store.all()) {
+                try {
+                    java.nio.file.Path p = java.nio.file.Path.of(e.path());
+                    if (!java.nio.file.Files.exists(p)) {
+                        continue;
+                    }
+                    String hash = sha256(java.nio.file.Files.readAllBytes(p));
+                    Long first = seen.get(hash);
+                    if (first != null) {
+                        store.delete(e.id());
+                        Files.deleteIfExists(p);
+                        log.info("删除重复表情 id={} 与 id={} 相同", e.id(), first);
+                    } else {
+                        seen.put(hash, e.id());
+                        store.setHash(e.id(), hash);
+                    }
+                } catch (Exception ignored) {
+                    // 单张失败跳过
+                }
+            }
+        } catch (Exception e) {
+            log.warn("表情去重失败: {}", e.getMessage());
+        }
     }
 
     public byte[] read(Emoji emoji) throws IOException {

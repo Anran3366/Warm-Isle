@@ -72,6 +72,75 @@ public class EmojiStore {
         }
     }
 
+    public long insert(String path, String emoTags, String sceneTags, String description,
+                       boolean enabled, String status, String hash) {
+        String sql = "INSERT INTO emoji(path, emo_tags, scene_tags, description, status, enabled, created_at, image_hash) "
+                + "VALUES(?,?,?,?,?,?,datetime('now','localtime'),?)";
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, path);
+            ps.setString(2, emoTags);
+            ps.setString(3, sceneTags);
+            ps.setString(4, description);
+            ps.setString(5, status == null ? "approved" : status);
+            ps.setInt(6, enabled ? 1 : 0);
+            ps.setString(7, hash);
+            ps.executeUpdate();
+            try (PreparedStatement q = c.prepareStatement("SELECT last_insert_rowid()");
+                 ResultSet rs = q.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        } catch (Exception e) {
+            throw new IllegalStateException("保存表情失败: " + e.getMessage(), e);
+        }
+    }
+
+    /** 全部表情（去重用） */
+    public java.util.List<Emoji> all() {
+        java.util.List<Emoji> list = new java.util.ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, path, emo_tags, scene_tags, description, status, sent_count, last_sent_at, enabled, created_at FROM emoji ORDER BY id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new Emoji(rs.getLong("id"), rs.getString("path"), rs.getString("emo_tags"),
+                        rs.getString("scene_tags"), rs.getString("description"), rs.getString("status"),
+                        rs.getInt("sent_count"), rs.getString("last_sent_at"), rs.getInt("enabled") == 1,
+                        rs.getString("created_at")));
+            }
+        } catch (Exception ignored) {
+            // 返回空
+        }
+        return list;
+    }
+
+    public void setHash(long id, String hash) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("UPDATE emoji SET image_hash=? WHERE id=?")) {
+            ps.setString(1, hash);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 忽略
+        }
+    }
+
+    /** 图片哈希是否已存在，返回已有 id（0 表示没有） */
+    public long findByHash(String hash) {
+        if (hash == null || hash.isBlank()) {
+            return 0;
+        }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT id FROM emoji WHERE image_hash=? LIMIT 1")) {
+            ps.setString(1, hash);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     public long insert(String path, String emoTags, String sceneTags, String description, boolean enabled) {
         return insert(path, emoTags, sceneTags, description, enabled, "approved");
     }

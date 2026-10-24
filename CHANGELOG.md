@@ -793,3 +793,10 @@
 - 变更：时间分段调整——18:00-20:00 为傍晚，禁止“大晚上/这么晚/该睡了”，20:00 后才算晚上；主动消息同步调整并清洗
 - 影响：后端（PromptBuilder/TimeGuard/ProactiveComposer）/ 文档
 - 提交：0fd2857
+
+## 2026-10-25 01:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：表情包按 SHA-256 去重，自动收集时重复图片直接跳过；启动时补齐哈希并清理已存在的重复文件；审核「拒绝」改为直接删除表情
+- 影响：后端（SharedDb/EmojiStore/EmojiService/EmojiController）/ 前端（EmojiView）
+- 提交：待填

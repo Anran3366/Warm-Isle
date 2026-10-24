@@ -120,7 +120,7 @@
           </div>
           <div class="emoji-actions">
             <el-button v-if="em.status === 'pending'" text size="small" type="success" @click="approve(em)">通过</el-button>
-            <el-button v-if="em.status === 'pending'" text size="small" type="warning" @click="reject(em)">拒绝</el-button>
+            <el-button v-if="em.status === 'pending'" text size="small" type="warning" @click="reject(em)">删除</el-button>
             <el-button text size="small" type="primary" @click="openEdit(em)">编辑</el-button>
             <el-button text size="small" @click="testSend(em)">试发</el-button>
             <el-button text size="small" type="danger" @click="removeEmoji(em)">删除</el-button>
@@ -376,8 +376,7 @@ async function approve(em: Emoji) {
 
 async function reject(em: Emoji) {
   await api(`/emoji/${em.id}/reject`, { method: 'POST' })
-  em.status = 'rejected'
-  ElMessage.success('已拒绝，不会用于聊天')
+  ElMessage.success('已删除这张表情')
 }
 
 async function removeEmoji(em: Emoji) {

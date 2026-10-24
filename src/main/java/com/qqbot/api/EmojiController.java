@@ -203,10 +203,16 @@ public class EmojiController {
         return Map.of("ok", true, "status", "approved");
     }
 
+    /** 审核拒绝 = 直接删掉，不再保留「已拒绝」记录 */
     @PostMapping("/{id}/reject")
     public Map<String, Object> reject(@PathVariable long id) {
-        store.setStatus(id, "rejected");
-        return Map.of("ok", true, "status", "rejected");
+        Emoji existing = store.byId(id);
+        if (existing == null) {
+            return notFound();
+        }
+        store.delete(id);
+        service.deleteFile(existing);
+        return Map.of("ok", true, "deleted", true);
     }
 
     @PostMapping("/chat-test")
