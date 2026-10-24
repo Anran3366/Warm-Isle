@@ -88,6 +88,18 @@
   /* 右下角小满形象 */
   .mascot{position:fixed;right:26px;bottom:26px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:10px;
     font-family:inherit;user-select:none}
+  .hero-portrait{position:absolute;right:-30px;top:40px;width:320px;pointer-events:none;z-index:0;
+    -webkit-mask-image:linear-gradient(180deg,#000 78%,transparent 100%);
+    mask-image:linear-gradient(180deg,#000 78%,transparent 100%)}
+  .hero-portrait img{width:100%;height:auto;display:block;border-radius:22px;
+    filter:drop-shadow(0 24px 50px rgba(180,130,110,.22))}
+  .portrait-glow{position:absolute;inset:-40px;border-radius:50%;z-index:-1;
+    background:radial-gradient(circle,rgba(232,146,124,.28),transparent 65%);filter:blur(20px)}
+  @media(max-width:900px){
+    .hero-portrait{position:relative;right:auto;top:auto;width:220px;margin:0 auto 10px}
+  }
+  .mascot-img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block}
+
   .mascot-bubble{max-width:230px;background:#fffdfb;border:1px solid var(--line);border-radius:14px 14px 4px 14px;
     padding:10px 13px;font-size:13px;line-height:1.7;color:#6b554a;box-shadow:0 10px 30px rgba(180,130,110,.18);
     opacity:0;transform:translateY(8px);transition:.3s var(--ease);pointer-events:none}
@@ -161,6 +173,10 @@
 
 <main class="wrap">
   <section class="hero">
+    <div class="hero-portrait" aria-hidden="true">
+      <img id="heroImg" src="/xiaoman/assets/xiaoman-male.webp" alt="小满形象" />
+      <span class="portrait-glow"></span>
+    </div>
     <span class="tag">个人项目 · 持续迭代中</span>
     <h1>一个会<span class="grad">记得你</span>的<br/>AI 陪伴机器人</h1>
     <p class="lead">
@@ -307,6 +323,13 @@
     });
   }
 
+  /* 每次打开随机切换男/女形象 */
+  const gender = Math.random() < 0.5 ? 'male' : 'female';
+  const heroImg = document.getElementById('heroImg');
+  const mascotImg = document.getElementById('mascotImg');
+  if (heroImg) heroImg.src = '/xiaoman/assets/xiaoman-' + gender + '.webp';
+  if (mascotImg) mascotImg.src = '/xiaoman/assets/mascot-' + gender + '.png';
+
   document.getElementById('year').textContent=new Date().getFullYear();
 })();
 </script>
@@ -314,12 +337,7 @@
   <div class="mascot-bubble">我是小满～ 想了解我什么？</div>
   <div class="mascot-face" role="button" tabindex="0" aria-label="小满形象">
     <button class="mascot-close" aria-label="收起">×</button>
-    <div class="hair"></div>
-    <div class="eye-socket left"><div class="pupil"></div></div>
-    <div class="eye-socket right"><div class="pupil"></div></div>
-    <div class="blush left"></div>
-    <div class="blush right"></div>
-    <div class="mouth"></div>
+    <img class="mascot-img" id="mascotImg" src="/xiaoman/assets/mascot-male.png" alt="小满" />
   </div>
 </div>
 </body>
