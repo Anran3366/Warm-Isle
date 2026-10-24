@@ -21,11 +21,11 @@ public class FamiliarityService {
         int days = messages.daysSinceFirst(qqId);
         int level;
         String label;
-        if (count <= 10 || days == 0) {
+        if (count <= 10) {
             level = 1; label = "刚认识";
-        } else if (count < 60 || days <= 3) {
+        } else if (count < 60) {
             level = 2; label = "聊过几次";
-        } else if (count < 300 || days <= 14) {
+        } else if (count < 300) {
             level = 3; label = "比较熟";
         } else {
             level = 4; label = "很熟";
@@ -45,13 +45,13 @@ public class FamiliarityService {
     public String hint(long qqId) {
         int count = messages.countUser(qqId);
         int days = messages.daysSinceFirst(qqId);
-        if (count <= 10 || days == 0) {
+        if (count <= 10) {
             return "关系阶段：刚认识。语气客气一点，别太自来熟，不随便开玩笑。";
         }
-        if (count < 60 || days <= 3) {
+        if (count < 60) {
             return "关系阶段：聊过几次。可以放松一点，开始有一点玩笑，但不要过分亲昵。";
         }
-        if (count < 300 || days <= 14) {
+        if (count < 300) {
             return "关系阶段：比较熟。可以互怼、起外号、说话更短更直接，不用每句都客气。";
         }
         return "关系阶段：很熟。说话随意，会拆台、会怼人、也会直接关心；不用解释太多。";
