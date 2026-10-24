@@ -124,13 +124,29 @@ public class FactReviewService {
                     Map.of("role", "user", "content", prompt)
             ), 0.1, 80);
             String out = result.content() == null ? "" : result.content().trim();
-            if (out.startsWith("APPROVE") || out.startsWith("REJECT") || out.startsWith("UNSURE")) {
+            String upper = out.toUpperCase(java.util.Locale.ROOT);
+            if (upper.contains("APPROVE") || upper.contains("REJECT") || upper.contains("UNSURE")) {
+                // 模型拿不准，但原文里明确出现过这个说法 → 通过
+                if (upper.contains("UNSURE") && mentions(transcript, fact)) {
+                    return "APPROVE 聊天里明确提到过";
+                }
                 return out;
             }
+            log.info("审核返回无法识别: {}", out);
         } catch (Exception e) {
             log.warn("审核模型失败: {}", e.getMessage());
         }
         return null;
+    }
+
+    /** 聊天原文里是否直接出现过这条记忆的关键词 */
+    private boolean mentions(String transcript, Fact fact) {
+        String value = fact.value() == null ? "" : fact.value().trim();
+        String key = fact.key() == null ? "" : fact.key().trim();
+        if (value.length() >= 2 && transcript.contains(value)) {
+            return true;
+        }
+        return key.length() >= 2 && transcript.contains(key);
     }
 
     private String reason(String verdict) {
