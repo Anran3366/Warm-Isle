@@ -715,4 +715,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：说说草稿与发布历史显示定向受众的 QQ 和昵称（仅TA可见时不再只有一个标签）
 - 影响：后端（QzoneExpressionService）/ 前端（ExpressionView）
-- 提交：待填
+- 提交：bfd106a
