@@ -841,4 +841,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：表情包按时段过滤——凌晨/白天不会发「早安」类表情，上午不会发「晚安」类；选表情时也会提示当前时段
 - 影响：后端（EmojiTimeFilter/EmojiPicker/EmojiSelector/ChatEmojiReplier）
-- 提交：待填
+- 提交：03ef42f
