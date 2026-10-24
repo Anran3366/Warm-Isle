@@ -13,9 +13,18 @@ public class AccessService {
     private static final String KEY = "access.open";
 
     private final SettingStore settings;
+    private final com.qqbot.memory.FriendRequestStore requests;
+    private final com.qqbot.bot.OneBotRegistry registry;
+    private final com.qqbot.chat.OnboardingService onboarding;
 
-    public AccessService(SettingStore settings) {
+    public AccessService(SettingStore settings,
+                         com.qqbot.memory.FriendRequestStore requests,
+                         com.qqbot.bot.OneBotRegistry registry,
+                         com.qqbot.chat.OnboardingService onboarding) {
         this.settings = settings;
+        this.requests = requests;
+        this.registry = registry;
+        this.onboarding = onboarding;
     }
 
     public boolean open() {
