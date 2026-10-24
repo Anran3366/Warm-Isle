@@ -702,3 +702,10 @@
 - 变更：主动消息区分 reach/silence——用户回过后不再用「沉默/你没回我」话术，改为分享自己的小事；时间规则禁止引用旧时间点
 - 影响：后端（ProactiveService/ProactiveComposer）/ 文档
 - 提交：e527d00
+
+## 2026-10-24 15:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：人格表达新增「每日自动生成说说」配置（0-5 条/天，每小时检查）；新增待审核说说表格，可改受众、发布、删除
+- 影响：后端（ExpressionConfig/QzoneExpressionService/ExpressionController）/ 前端（ExpressionView）
+- 提交：待填

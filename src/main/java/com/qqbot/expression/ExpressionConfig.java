@@ -30,6 +30,7 @@ public class ExpressionConfig {
         qzone.put("publicUgcRight", num("qzone.publicUgcRight", 4));
         qzone.put("maxPerDay", num("qzone.maxPerDay", 1));
         qzone.put("includeImages", bool("qzone.includeImages", false));
+        qzone.put("autoDraftPerDay", num("qzone.autoDraftPerDay", 0));
 
         Map<String, Object> quiet = new LinkedHashMap<>();
         quiet.put("from", str("qzone.quiet.from", "23:30"));
@@ -76,7 +77,7 @@ public class ExpressionConfig {
             }
         }
         for (String name : new String[]{"publicUgcRight", "maxPerDay", "refreshHours",
-                "closeThreshold", "frequentThreshold", "quietDays"}) {
+                "closeThreshold", "frequentThreshold", "quietDays", "autoDraftPerDay"}) {
             if (map.get(name) instanceof Number n) {
                 store.set(K + prefix + name, String.valueOf(n.intValue()));
             }
@@ -115,6 +116,11 @@ public class ExpressionConfig {
 
     public int maxPerDay() {
         return Math.max(1, num("qzone.maxPerDay", 1));
+    }
+
+    /** 每天自动生成多少条说说草稿（0 = 不自动生成） */
+    public int autoDraftPerDay() {
+        return Math.max(0, Math.min(5, num("qzone.autoDraftPerDay", 0)));
     }
 
     public boolean includeImages() {

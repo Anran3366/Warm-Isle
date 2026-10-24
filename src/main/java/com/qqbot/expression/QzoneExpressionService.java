@@ -17,6 +17,7 @@ import com.qqbot.topic.TopicBlockService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.scheduling.annotation.Scheduled;
 
 import java.sql.Connection;
 import java.sql.PreparedStatement;
@@ -142,6 +143,135 @@ public class QzoneExpressionService {
         result.put("targetUins", decision.targetUins());
         result.put("reason", decision.reason());
         return result;
+    }
+
+    /** 每小时检查一次：按配置每天自动生成若干条说说草稿，等待人工审核 */
+    @Scheduled(cron = "0 20 10-21 * * *")
+    public void autoDraftTick() {
+        if (!config.qzoneEnabled() || config.autoDraftPerDay() <= 0) {
+            return;
+        }
+        if (isQuiet()) {
+            return;
+        }
+        if (draftsToday() >= config.autoDraftPerDay()) {
+            return;
+        }
+        try {
+            String content = generate(0, null);
+            if (content == null || content.isBlank()) {
+                return;
+            }
+            QzoneAudienceDecider.QzoneDecision decision =
+                    audienceDecider.decide(content, 0, false, "平静");
+            save(0, content, decision, "draft", null);
+            log.info("自动生成说说草稿: {}", content);
+        } catch (Exception e) {
+            log.warn("自动生成说说失败: {}", e.getMessage());
+        }
+    }
+
+    private int draftsToday() {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COUNT(*) FROM qzone_post WHERE status='draft' AND date(created_at)=date('now','localtime')");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getInt(1) : 0;
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 待审核的说说草稿 */
+    public Map<String, Object> drafts() {
+        List<Map<String, Object>> items = new ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, content, audience, ugc_right, target_uins, reason, created_at "
+                             + "FROM qzone_post WHERE status='draft' ORDER BY id DESC LIMIT 50");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> item = new LinkedHashMap<>();
+                item.put("id", rs.getLong("id"));
+                item.put("content", rs.getString("content"));
+                item.put("audience", rs.getString("audience"));
+                item.put("ugcRight", rs.getInt("ugc_right"));
+                item.put("targetUins", rs.getString("target_uins"));
+                item.put("reason", rs.getString("reason"));
+                item.put("createdAt", rs.getString("created_at"));
+                items.add(item);
+            }
+        } catch (Exception e) {
+            log.warn("读取说说草稿失败: {}", e.getMessage());
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("items", items);
+        return body;
+    }
+
+    /** 修改草稿受众 */
+    public Map<String, Object> updateDraftAudience(long id, String audience) {
+        QzoneAudienceDecider.QzoneDecision decision = override(audience, 0, "平静");
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE qzone_post SET audience=?, ugc_right=?, target_uins=?, reason=? "
+                             + "WHERE id=? AND status='draft'")) {
+            ps.setString(1, decision.audience().name().toLowerCase());
+            ps.setInt(2, decision.ugcRight());
+            ps.setString(3, decision.targetUins().isEmpty() ? null : decision.targetUins().get(0).toString());
+            ps.setString(4, decision.reason());
+            ps.setLong(5, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+        return Map.of("ok", true, "audience", decision.audience().name().toLowerCase());
+    }
+
+    /** 发布草稿：成功后删掉草稿记录 */
+    public Map<String, Object> publishDraft(long id) {
+        String content = null;
+        String audience = "auto";
+        long qqId = 0;
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT content, audience, qq_id FROM qzone_post WHERE id=? AND status='draft'")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    content = rs.getString("content");
+                    audience = rs.getString("audience");
+                    qqId = rs.getLong("qq_id");
+                }
+            }
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+        if (content == null) {
+            return Map.of("ok", false, "message", "草稿不存在");
+        }
+        try {
+            Map<String, Object> result = publish(content, qqId, audience, List.of());
+            try (Connection c = db.open();
+                 PreparedStatement ps = c.prepareStatement("DELETE FROM qzone_post WHERE id=?")) {
+                ps.setLong(1, id);
+                ps.executeUpdate();
+            }
+            return result;
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+    }
+
+    public Map<String, Object> deleteDraft(long id) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("DELETE FROM qzone_post WHERE id=? AND status='draft'")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+        return Map.of("ok", true);
     }
 
     public Map<String, Object> history(int page, int size) {

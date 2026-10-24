@@ -42,6 +42,10 @@
               <el-option label="所有人可见" :value="1" />
             </el-select>
           </el-form-item>
+          <el-form-item label="每日自动生成">
+            <el-input-number v-model="form.qzone.autoDraftPerDay" :min="0" :max="5" @change="saveConfig" />
+            <span class="hint">条草稿/天（0 = 不自动生成，生成后等你审核）</span>
+          </el-form-item>
           <el-form-item label="每日上限">
             <el-input-number v-model="form.qzone.maxPerDay" :min="1" :max="5" />
             <span class="hint">条/天</span>
@@ -116,6 +120,34 @@
             <el-button @click="draft = null">取消</el-button>
           </div>
         </div>
+
+        <el-divider content-position="left">待审核说说（{{ drafts.length }}）</el-divider>
+        <el-table :data="drafts" size="small" max-height="320">
+          <el-table-column prop="content" label="内容" min-width="240" show-overflow-tooltip />
+          <el-table-column label="受众" width="150">
+            <template #default="{ row }">
+              <el-select
+                :model-value="row.audience"
+                size="small"
+                @change="(v: string) => changeAudience(row, v)"
+              >
+                <el-option label="自动判断" value="public" />
+                <el-option label="好友可见" value="public" />
+                <el-option label="只给TA看" value="targeted" />
+                <el-option label="仅自己" value="private" />
+              </el-select>
+            </template>
+          </el-table-column>
+          <el-table-column label="生成时间" width="150">
+            <template #default="{ row }">{{ formatRelativeTime(row.createdAt) }}</template>
+          </el-table-column>
+          <el-table-column label="操作" width="150" fixed="right">
+            <template #default="{ row }">
+              <el-button text size="small" type="primary" @click="publishRow(row)">发布</el-button>
+              <el-button text size="small" type="danger" @click="removeRow(row)">删除</el-button>
+            </template>
+          </el-table-column>
+        </el-table>
 
         <el-divider content-position="left">发布历史</el-divider>
         <el-table :data="history" size="small" max-height="320">
@@ -207,6 +239,7 @@ interface QzoneConfig {
   audienceMode: string
   publicUgcRight: number
   maxPerDay: number
+  autoDraftPerDay: number
   includeImages: boolean
   quiet: { from: string; to: string }
 }
@@ -265,11 +298,13 @@ const form = ref<ExpressionConfig>({
     audienceMode: 'auto',
     publicUgcRight: 4,
     maxPerDay: 1,
+    autoDraftPerDay: 0,
     includeImages: false,
     quiet: { from: '23:30', to: '08:00' }
   },
   friends: { autoCategory: true, refreshHours: 6, nativeSync: false }
 })
+const drafts = ref<Array<{ id: number; content: string; audience: string; createdAt: string }>>([])
 const draft = ref<Draft | null>(null)
 const draftContent = ref('')
 const publishAudience = ref('auto')
@@ -301,6 +336,56 @@ function categoryTag(value: string): 'danger' | 'warning' | 'success' | 'info' {
 
 async function loadConfig() {
   form.value = await api<ExpressionConfig>('/expression/config')
+}
+
+async function loadDrafts() {
+  try {
+    const r = await api<{ items: typeof drafts.value }>('/expression/qzone/drafts')
+    drafts.value = r.items ?? []
+  } catch {
+    drafts.value = []
+  }
+}
+
+async function changeAudience(row: any, audience: string) {
+  try {
+    await api(`/expression/qzone/drafts/${row.id}/audience`, {
+      method: 'PUT',
+      body: { audience }
+    })
+    row.audience = audience
+    ElMessage.success('受众已更新')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '更新失败')
+  }
+}
+
+async function publishRow(row: any) {
+  try {
+    const r = await api<{ ok: boolean; message?: string }>(
+      `/expression/qzone/drafts/${row.id}/publish`,
+      { method: 'POST' }
+    )
+    if (!r.ok) {
+      ElMessage.error(r.message ?? '发布失败')
+      return
+    }
+    ElMessage.success('已发布到 QQ 空间')
+    await loadDrafts()
+    await loadHistory()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '发布失败')
+  }
+}
+
+async function removeRow(row: any) {
+  try {
+    await api(`/expression/qzone/drafts/${row.id}`, { method: 'DELETE' })
+    drafts.value = drafts.value.filter(x => x.id !== row.id)
+    ElMessage.success('已删除')
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '删除失败')
+  }
 }
 
 async function loadHistory() {

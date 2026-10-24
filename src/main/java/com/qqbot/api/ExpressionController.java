@@ -3,7 +3,9 @@ package com.qqbot.api;
 import com.qqbot.expression.ExpressionConfig;
 import com.qqbot.expression.FriendCategoryService;
 import com.qqbot.expression.QzoneExpressionService;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -78,6 +80,43 @@ public class ExpressionController {
         } catch (Exception e) {
             return error("PUBLISH_FAILED", e.getMessage());
         }
+    }
+
+    @GetMapping("/expression/qzone/drafts")
+    public Map<String, Object> drafts() {
+        try {
+            return qzone.drafts();
+        } catch (Exception e) {
+            return error("DRAFTS_FAILED", e.getMessage());
+        }
+    }
+
+    @PutMapping("/expression/qzone/drafts/{id}/audience")
+    public Map<String, Object> updateDraftAudience(@PathVariable long id,
+                                                   @RequestBody(required = false) Map<String, Object> body) {
+        String audience = body == null || body.get("audience") == null
+                ? "auto" : String.valueOf(body.get("audience"));
+        try {
+            return qzone.updateDraftAudience(id, audience);
+        } catch (Exception e) {
+            return error("DRAFT_UPDATE_FAILED", e.getMessage());
+        }
+    }
+
+    @PostMapping("/expression/qzone/drafts/{id}/publish")
+    public Map<String, Object> publishDraft(@PathVariable long id) {
+        try {
+            return qzone.publishDraft(id);
+        } catch (IllegalArgumentException e) {
+            return error("INVALID_CONTENT", e.getMessage());
+        } catch (Exception e) {
+            return error("PUBLISH_FAILED", e.getMessage());
+        }
+    }
+
+    @DeleteMapping("/expression/qzone/drafts/{id}")
+    public Map<String, Object> deleteDraft(@PathVariable long id) {
+        return qzone.deleteDraft(id);
     }
 
     @GetMapping("/expression/qzone/history")
