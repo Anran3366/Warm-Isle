@@ -778,4 +778,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：换头像意图识别扩展到「把头像设置成/用这张」等说法；支持两步——先答应、再发图自动替换，不再只是嘴上答应
 - 影响：后端（MessageDispatcher/BotProfileService）
-- 提交：待填
+- 提交：c6b092f
