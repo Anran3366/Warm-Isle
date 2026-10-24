@@ -51,7 +51,7 @@
 
   /* Hero */
   .hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center;padding:90px 0 60px;position:relative}
-  .kicker{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  .kicker{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
     background:rgba(255,246,241,.8);border:1px solid #f3d9cc;color:var(--deep);font-size:12.5px;backdrop-filter:blur(8px)}
   .dot{width:6px;height:6px;border-radius:50%;background:#4caf7d;box-shadow:0 0 0 3px rgba(76,175,125,.18);animation:blink 2.4s infinite}
   @keyframes blink{50%{opacity:.35}}
@@ -77,144 +77,12 @@
   .btn.ghost{color:var(--text);border:1px solid var(--line);background:rgba(255,255,255,.55);backdrop-filter:blur(8px)}
   .btn:hover{transform:translateY(-3px)}
 
-  .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:2;filter:blur(2px)}
-  .o1{width:120px;height:120px;right:8%;top:18%;background:radial-gradient(circle at 30% 30%,#fbe3d6,#f3c3d8 70%);opacity:.65}
-  .o2{width:64px;height:64px;left:6%;bottom:22%;background:radial-gradient(circle at 30% 30%,#fff1e8,#f7cbb8 70%);opacity:.7}
-  .scroll-hint{'
-)
-# JS
-$t=$t.Replace("  document.getElementById('year').textContent=new Date().getFullYear();",@'
-  /* ===== 加载动画 ===== */
-  const loader=document.getElementById('loader');
-  function hideLoader(){ loader.classList.add('done'); }
-  addEventListener('load',()=>setTimeout(hideLoader,500));
-  setTimeout(hideLoader,3800);
-
-  /* ===== Three.js 3D 物体 ===== */
-  const threeCv=document.getElementById('three');
-  if(!reduce && window.THREE && innerWidth>760){
-    try{
-      const scene=new THREE.Scene();
-      const cam=new THREE.PerspectiveCamera(45,threeCv.clientWidth/threeCv.clientHeight,.1,100);
-      cam.position.set(0,0,7.2);
-      const renderer=new THREE.WebGLRenderer({canvas:threeCv,alpha:true,antialias:true});
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
-      function size3(){ const r=threeCv.getBoundingClientRect();
-        renderer.setSize(r.width,r.height,false);
-        cam.aspect=r.width/Math.max(1,r.height); cam.updateProjectionMatrix(); }
-      size3(); addEventListener('resize',size3);
-
-      const group=new THREE.Group();
-      const geo=new THREE.TorusKnotGeometry(1.15,.34,180,28);
-      const mat=new THREE.MeshStandardMaterial({color:0xe8927c,roughness:.35,metalness:.15,
-        emissive:0xd9738f,emissiveIntensity:.25});
-      const knot=new THREE.Mesh(geo,mat);
-      const wire=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xb8573f,wireframe:true,transparent:true,opacity:.18}));
-      wire.scale.setScalar(1.01);
-      group.add(knot,wire);
-      group.position.set(2.35,.1,0); group.rotation.x=.4;
-      scene.add(group);
-      scene.add(new THREE.AmbientLight(0xffe9df,1.1));
-      const l1=new THREE.DirectionalLight(0xffffff,1.2); l1.position.set(3,4,5); scene.add(l1);
-      const l2=new THREE.PointLight(0xf3c3d8,1.4,14); l2.position.set(-3,-2,4); scene.add(l2);
-
-      let mx=0,my=0;
-      addEventListener('mousemove',e=>{ mx=(e.clientX/innerWidth-.5); my=(e.clientY/innerHeight-.5); });
-      const clock=new THREE.Clock();
-      (function loop3(){
-        const t=clock.getElapsedTime();
-        group.rotation.y=t*.35; group.rotation.x=.4+Math.sin(t*.6)*.12;
-        group.position.y=.1+Math.sin(t*.9)*.12;
-        cam.position.x=mx*1.1; cam.position.y=-my*.8; cam.lookAt(2.0,0,0);
-        renderer.render(scene,cam);
-        requestAnimationFrame(loop3);
-      })();
-    }catch(e){ threeCv.style.display='none'; }
-  } else { threeCv.style.display='none'; }
-
-  /* ===== 鼠标拖尾光带 ===== */
-  const trail=document.getElementById('trail');
-  if(!reduce && matchMedia('(pointer:fine)').matches){
-    const tc=trail.getContext('2d');
-    let tw=0,th=0,td=Math.min(devicePixelRatio||1,2);
-    function sizeTrail(){ tw=innerWidth; th=innerHeight; trail.width=tw*td; trail.height=th*td;
-      trail.style.width=tw+'px'; trail.style.height=th+'px'; tc.setTransform(td,0,0,td,0,0); }
-    sizeTrail(); addEventListener('resize',sizeTrail);
-    const parts=[];
-    let last=0;
-    addEventListener('mousemove',e=>{
-      const now=performance.now();
-      if(now-last<14) return; last=now;
-      for(let i=0;i<2;i++){
-        parts.push({x:e.clientX+(Math.random()-.5)*6,y:e.clientY+(Math.random()-.5)*6,
-          vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8-.25,
-          r:Math.random()*7+4,life:1,
-          c:Math.random()>.5?'232,146,124':'217,115,143'});
-      }
-      if(parts.length>260) parts.splice(0,parts.length-260);
-    });
-    (function trailLoop(){
-      tc.globalCompositeOperation='source-over';
-      tc.fillStyle='rgba(247,244,240,0.16)';
-      tc.fillRect(0,0,tw,th);
-      tc.globalCompositeOperation='lighter';
-      for(let i=parts.length-1;i>=0;i--){
-        const p=parts[i];
-        p.x+=p.vx; p.y+=p.vy; p.vy+=.005; p.life-=.018;
-        if(p.life<=0){ parts.splice(i,1); continue; }
-        const g=tc.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*2.6);
-        g.addColorStop(0,'rgba('+p.c+','+(p.life*.55)+')');
-        g.addColorStop(1,'rgba('+p.c+',0)');
-        tc.fillStyle=g; tc.beginPath(); tc.arc(p.x,p.y,p.r*2.6,0,Math.PI*2); tc.fill();
-      }
-      requestAnimationFrame(trailLoop);
-    })();
-  } else { trail.style.display='none'; }
-
-  /* ===== 滚动视差 ===== */
-  const pxEls=[...document.querySelectorAll('[data-parallax]')];
-  if(!reduce && pxEls.length){
-    let ticking=false;
-    function parallax(){
-      const vh=innerHeight;
-      pxEls.forEach(el=>{
-        const r=el.getBoundingClientRect();
-        const off=(r.top+r.height/2-vh/2)*parseFloat(el.dataset.parallax||'0');
-        el.style.transform='translate3d(0,'+(-off).toFixed(1)+'px,0)';
-      });
-      ticking=false;
-    }
-    addEventListener('scroll',()=>{ if(!ticking){ requestAnimationFrame(parallax); ticking=true; } },{passive:true});
-    parallax();
-  }
-
-  document.getElementById('year').textContent=new Date().getFullYear();position:absolute;bottom:26px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;
+  .scroll-hint{position:absolute;bottom:26px;left:50%;transform:translateX(-50%);color:var(--muted);font-size:12px;
     display:flex;flex-direction:column;align-items:center;gap:8px;opacity:.8}
   .mouse{width:20px;height:32px;border:1.5px solid #cbb2a4;border-radius:12px;position:relative}
   .mouse::after{content:"";position:absolute;left:50%;top:7px;width:3px;height:6px;border-radius:2px;background:var(--accent);
     transform:translateX(-50%);animation:wheel 1.8s infinite}
   @keyframes wheel{0%{opacity:0;transform:translate(-50%,0)}30%{opacity:1}100%{opacity:0;transform:translate(-50%,10px)}}
-
-  /* 加载动画 */
-  #loader{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;
-    background:radial-gradient(700px 500px at 50% 40%,#fdf1ea,#f7f4f0 70%);
-    transition:opacity .7s var(--ease),visibility .7s}
-  #loader.done{opacity:0;visibility:hidden}
-  .ld-inner{display:flex;flex-direction:column;align-items:center;gap:16px}
-  .ld-logo{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;font-size:28px;font-weight:800;
-    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 16px 40px rgba(232,146,124,.45);
-    animation:ldPulse 1.6s var(--ease) infinite}
-  @keyframes ldPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
-  .ld-bar{width:150px;height:4px;border-radius:99px;background:#f0e2da;overflow:hidden}
-  .ld-bar i{display:block;width:40%;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));
-    animation:ldSlide 1.2s var(--ease) infinite}
-  @keyframes ldSlide{0%{transform:translateX(-100%)}100%{transform:translateX(280%)}}
-  .ld-inner p{margin:0;font-size:12.5px;color:var(--muted);letter-spacing:1px}
-
-  /* 3D 画布 & 拖尾 */
-  #three{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;opacity:.95}
-  #trail{position:fixed;inset:0;z-index:8;pointer-events:none}
-  .hero .wrap,.hero h1,.hero .lead,.hero .cta,.hero .kicker{z-index:5}
 
   /* 跑马灯 */
   .marquee{margin:10px 0 0;overflow:hidden;border-top:1px solid rgba(236,220,211,.8);border-bottom:1px solid rgba(236,220,211,.8);padding:14px 0;
@@ -265,120 +133,31 @@ $t=$t.Replace("  document.getElementById('year').textContent=new Date().getFullY
     .hero{min-height:auto;padding:70px 0 40px}
     .nav a{margin-left:14px;font-size:13px}
     section{padding:56px 0}
-    .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:2;filter:blur(2px)}
+    .scroll-hint{display:none}
+  }
+  /* 加载动画 */
+  #loader{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;
+    background:radial-gradient(700px 500px at 50% 40%,#fdf1ea,#f7f4f0 70%);
+    transition:opacity .7s var(--ease),visibility .7s}
+  #loader.done{opacity:0;visibility:hidden}
+  .ld-inner{display:flex;flex-direction:column;align-items:center;gap:16px}
+  .ld-logo{width:64px;height:64px;border-radius:20px;display:grid;place-items:center;color:#fff;font-size:28px;font-weight:800;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 16px 40px rgba(232,146,124,.45);
+    animation:ldPulse 1.6s var(--ease) infinite}
+  @keyframes ldPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+  .ld-bar{width:150px;height:4px;border-radius:99px;background:#f0e2da;overflow:hidden}
+  .ld-bar i{display:block;width:40%;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--accent),var(--accent2));
+    animation:ldSlide 1.2s var(--ease) infinite}
+  @keyframes ldSlide{0%{transform:translateX(-100%)}100%{transform:translateX(280%)}}
+  .ld-inner p{margin:0;font-size:12.5px;color:var(--muted);letter-spacing:1px}
+
+  #three{position:absolute;inset:0;width:100%;height:100%;z-index:3;pointer-events:none;opacity:.95}
+  #trail{position:fixed;inset:0;z-index:8;pointer-events:none}
+  .orb{position:absolute;border-radius:50%;pointer-events:none;z-index:2;filter:blur(2px)}
   .o1{width:120px;height:120px;right:8%;top:18%;background:radial-gradient(circle at 30% 30%,#fbe3d6,#f3c3d8 70%);opacity:.65}
   .o2{width:64px;height:64px;left:6%;bottom:22%;background:radial-gradient(circle at 30% 30%,#fff1e8,#f7cbb8 70%);opacity:.7}
-  .scroll-hint{'
-)
-# JS
-$t=$t.Replace("  document.getElementById('year').textContent=new Date().getFullYear();",@'
-  /* ===== 加载动画 ===== */
-  const loader=document.getElementById('loader');
-  function hideLoader(){ loader.classList.add('done'); }
-  addEventListener('load',()=>setTimeout(hideLoader,500));
-  setTimeout(hideLoader,3800);
 
-  /* ===== Three.js 3D 物体 ===== */
-  const threeCv=document.getElementById('three');
-  if(!reduce && window.THREE && innerWidth>760){
-    try{
-      const scene=new THREE.Scene();
-      const cam=new THREE.PerspectiveCamera(45,threeCv.clientWidth/threeCv.clientHeight,.1,100);
-      cam.position.set(0,0,7.2);
-      const renderer=new THREE.WebGLRenderer({canvas:threeCv,alpha:true,antialias:true});
-      renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.6));
-      function size3(){ const r=threeCv.getBoundingClientRect();
-        renderer.setSize(r.width,r.height,false);
-        cam.aspect=r.width/Math.max(1,r.height); cam.updateProjectionMatrix(); }
-      size3(); addEventListener('resize',size3);
-
-      const group=new THREE.Group();
-      const geo=new THREE.TorusKnotGeometry(1.15,.34,180,28);
-      const mat=new THREE.MeshStandardMaterial({color:0xe8927c,roughness:.35,metalness:.15,
-        emissive:0xd9738f,emissiveIntensity:.25});
-      const knot=new THREE.Mesh(geo,mat);
-      const wire=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xb8573f,wireframe:true,transparent:true,opacity:.18}));
-      wire.scale.setScalar(1.01);
-      group.add(knot,wire);
-      group.position.set(2.35,.1,0); group.rotation.x=.4;
-      scene.add(group);
-      scene.add(new THREE.AmbientLight(0xffe9df,1.1));
-      const l1=new THREE.DirectionalLight(0xffffff,1.2); l1.position.set(3,4,5); scene.add(l1);
-      const l2=new THREE.PointLight(0xf3c3d8,1.4,14); l2.position.set(-3,-2,4); scene.add(l2);
-
-      let mx=0,my=0;
-      addEventListener('mousemove',e=>{ mx=(e.clientX/innerWidth-.5); my=(e.clientY/innerHeight-.5); });
-      const clock=new THREE.Clock();
-      (function loop3(){
-        const t=clock.getElapsedTime();
-        group.rotation.y=t*.35; group.rotation.x=.4+Math.sin(t*.6)*.12;
-        group.position.y=.1+Math.sin(t*.9)*.12;
-        cam.position.x=mx*1.1; cam.position.y=-my*.8; cam.lookAt(2.0,0,0);
-        renderer.render(scene,cam);
-        requestAnimationFrame(loop3);
-      })();
-    }catch(e){ threeCv.style.display='none'; }
-  } else { threeCv.style.display='none'; }
-
-  /* ===== 鼠标拖尾光带 ===== */
-  const trail=document.getElementById('trail');
-  if(!reduce && matchMedia('(pointer:fine)').matches){
-    const tc=trail.getContext('2d');
-    let tw=0,th=0,td=Math.min(devicePixelRatio||1,2);
-    function sizeTrail(){ tw=innerWidth; th=innerHeight; trail.width=tw*td; trail.height=th*td;
-      trail.style.width=tw+'px'; trail.style.height=th+'px'; tc.setTransform(td,0,0,td,0,0); }
-    sizeTrail(); addEventListener('resize',sizeTrail);
-    const parts=[];
-    let last=0;
-    addEventListener('mousemove',e=>{
-      const now=performance.now();
-      if(now-last<14) return; last=now;
-      for(let i=0;i<2;i++){
-        parts.push({x:e.clientX+(Math.random()-.5)*6,y:e.clientY+(Math.random()-.5)*6,
-          vx:(Math.random()-.5)*.8,vy:(Math.random()-.5)*.8-.25,
-          r:Math.random()*7+4,life:1,
-          c:Math.random()>.5?'232,146,124':'217,115,143'});
-      }
-      if(parts.length>260) parts.splice(0,parts.length-260);
-    });
-    (function trailLoop(){
-      tc.globalCompositeOperation='source-over';
-      tc.fillStyle='rgba(247,244,240,0.16)';
-      tc.fillRect(0,0,tw,th);
-      tc.globalCompositeOperation='lighter';
-      for(let i=parts.length-1;i>=0;i--){
-        const p=parts[i];
-        p.x+=p.vx; p.y+=p.vy; p.vy+=.005; p.life-=.018;
-        if(p.life<=0){ parts.splice(i,1); continue; }
-        const g=tc.createRadialGradient(p.x,p.y,0,p.x,p.y,p.r*2.6);
-        g.addColorStop(0,'rgba('+p.c+','+(p.life*.55)+')');
-        g.addColorStop(1,'rgba('+p.c+',0)');
-        tc.fillStyle=g; tc.beginPath(); tc.arc(p.x,p.y,p.r*2.6,0,Math.PI*2); tc.fill();
-      }
-      requestAnimationFrame(trailLoop);
-    })();
-  } else { trail.style.display='none'; }
-
-  /* ===== 滚动视差 ===== */
-  const pxEls=[...document.querySelectorAll('[data-parallax]')];
-  if(!reduce && pxEls.length){
-    let ticking=false;
-    function parallax(){
-      const vh=innerHeight;
-      pxEls.forEach(el=>{
-        const r=el.getBoundingClientRect();
-        const off=(r.top+r.height/2-vh/2)*parseFloat(el.dataset.parallax||'0');
-        el.style.transform='translate3d(0,'+(-off).toFixed(1)+'px,0)';
-      });
-      ticking=false;
-    }
-    addEventListener('scroll',()=>{ if(!ticking){ requestAnimationFrame(parallax); ticking=true; } },{passive:true});
-    parallax();
-  }
-
-  document.getElementById('year').textContent=new Date().getFullYear();display:none}
-  }
-  /* 关闭动画时也要把内容显示出来，不能停在初始隐藏状态 */
+  /* 关闭动画时也要把内容显示出来 */
   @media (prefers-reduced-motion:reduce){
     .line span{transform:none!important;animation:none!important}
     .lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
@@ -624,7 +403,149 @@ $t=$t.Replace("  document.getElementById('year').textContent=new Date().getFullY
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
 
   /* 导航平滑滚动已由 CSS scroll-behavior 处理 */
-  document.getElementById('year').textContent=new Date().getFullYear();
+  /* ===== 加载动画 ===== */
+  const loader = document.getElementById('loader');
+  function hideLoader() { loader.classList.add('done'); }
+  addEventListener('load', () => setTimeout(hideLoader, 450));
+  setTimeout(hideLoader, 3800);
+
+  /* ===== Three.js 3D 物体 ===== */
+  const threeCv = document.getElementById('three');
+  if (!reduce && window.THREE && innerWidth > 760) {
+    try {
+      const scene = new THREE.Scene();
+      const r0 = threeCv.getBoundingClientRect();
+      const cam = new THREE.PerspectiveCamera(45, r0.width / Math.max(1, r0.height), .1, 100);
+      cam.position.set(0, 0, 7.2);
+      const renderer = new THREE.WebGLRenderer({ canvas: threeCv, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.6));
+      function size3() {
+        const r = threeCv.getBoundingClientRect();
+        renderer.setSize(r.width, r.height, false);
+        cam.aspect = r.width / Math.max(1, r.height);
+        cam.updateProjectionMatrix();
+      }
+      size3();
+      addEventListener('resize', size3);
+
+      const group = new THREE.Group();
+      const geo = new THREE.TorusKnotGeometry(1.15, .34, 180, 28);
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0xe8927c, roughness: .35, metalness: .15,
+        emissive: 0xd9738f, emissiveIntensity: .25
+      });
+      group.add(new THREE.Mesh(geo, mat));
+      const wire = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({
+        color: 0xb8573f, wireframe: true, transparent: true, opacity: .18
+      }));
+      wire.scale.setScalar(1.01);
+      group.add(wire);
+      group.position.set(2.35, .1, 0);
+      group.rotation.x = .4;
+      scene.add(group);
+      scene.add(new THREE.AmbientLight(0xffe9df, 1.1));
+      const l1 = new THREE.DirectionalLight(0xffffff, 1.2); l1.position.set(3, 4, 5); scene.add(l1);
+      const l2 = new THREE.PointLight(0xf3c3d8, 1.4, 14); l2.position.set(-3, -2, 4); scene.add(l2);
+
+      let mx = 0, my = 0;
+      addEventListener('mousemove', e => {
+        mx = e.clientX / innerWidth - .5;
+        my = e.clientY / innerHeight - .5;
+      });
+      const clock = new THREE.Clock();
+      (function loop3() {
+        const t = clock.getElapsedTime();
+        group.rotation.y = t * .35;
+        group.rotation.x = .4 + Math.sin(t * .6) * .12;
+        group.position.y = .1 + Math.sin(t * .9) * .12;
+        cam.position.x = mx * 1.1;
+        cam.position.y = -my * .8;
+        cam.lookAt(2.0, 0, 0);
+        renderer.render(scene, cam);
+        requestAnimationFrame(loop3);
+      })();
+    } catch (e) {
+      threeCv.style.display = 'none';
+    }
+  } else {
+    threeCv.style.display = 'none';
+  }
+
+  /* ===== 鼠标拖尾光带 ===== */
+  const trail = document.getElementById('trail');
+  if (!reduce && matchMedia('(pointer:fine)').matches) {
+    const tc = trail.getContext('2d');
+    let tw = 0, th = 0, td = Math.min(devicePixelRatio || 1, 2);
+    function sizeTrail() {
+      tw = innerWidth; th = innerHeight;
+      trail.width = tw * td; trail.height = th * td;
+      trail.style.width = tw + 'px'; trail.style.height = th + 'px';
+      tc.setTransform(td, 0, 0, td, 0, 0);
+    }
+    sizeTrail();
+    addEventListener('resize', sizeTrail);
+    const parts = [];
+    let lastT = 0;
+    addEventListener('mousemove', e => {
+      const now = performance.now();
+      if (now - lastT < 14) return;
+      lastT = now;
+      for (let i = 0; i < 2; i++) {
+        parts.push({
+          x: e.clientX + (Math.random() - .5) * 6,
+          y: e.clientY + (Math.random() - .5) * 6,
+          vx: (Math.random() - .5) * .8,
+          vy: (Math.random() - .5) * .8 - .25,
+          r: Math.random() * 7 + 4,
+          life: 1,
+          c: Math.random() > .5 ? '232,146,124' : '217,115,143'
+        });
+      }
+      if (parts.length > 260) parts.splice(0, parts.length - 260);
+    });
+    (function trailLoop() {
+      tc.globalCompositeOperation = 'source-over';
+      tc.fillStyle = 'rgba(247,244,240,0.16)';
+      tc.fillRect(0, 0, tw, th);
+      tc.globalCompositeOperation = 'lighter';
+      for (let i = parts.length - 1; i >= 0; i--) {
+        const p = parts[i];
+        p.x += p.vx; p.y += p.vy; p.vy += .005; p.life -= .018;
+        if (p.life <= 0) { parts.splice(i, 1); continue; }
+        const g = tc.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.6);
+        g.addColorStop(0, 'rgba(' + p.c + ',' + (p.life * .55) + ')');
+        g.addColorStop(1, 'rgba(' + p.c + ',0)');
+        tc.fillStyle = g;
+        tc.beginPath();
+        tc.arc(p.x, p.y, p.r * 2.6, 0, Math.PI * 2);
+        tc.fill();
+      }
+      requestAnimationFrame(trailLoop);
+    })();
+  } else {
+    trail.style.display = 'none';
+  }
+
+  /* ===== 滚动视差 ===== */
+  const pxEls = [].slice.call(document.querySelectorAll('[data-parallax]'));
+  if (!reduce && pxEls.length) {
+    let ticking = false;
+    function parallax() {
+      const vh = innerHeight;
+      pxEls.forEach(el => {
+        const r = el.getBoundingClientRect();
+        const off = (r.top + r.height / 2 - vh / 2) * parseFloat(el.dataset.parallax || '0');
+        el.style.transform = 'translate3d(0,' + (-off).toFixed(1) + 'px,0)';
+      });
+      ticking = false;
+    }
+    addEventListener('scroll', () => {
+      if (!ticking) { requestAnimationFrame(parallax); ticking = true; }
+    }, { passive: true });
+    parallax();
+  }
+
+  document.getElementById('year').textContent = new Date().getFullYear();
 })();
 </script>
 </body>
