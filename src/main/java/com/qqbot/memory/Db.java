@@ -30,6 +30,7 @@ public class Db {
               role TEXT NOT NULL,
               content TEXT NOT NULL,
               kind TEXT NOT NULL DEFAULT 'text',
+              emoji_id INTEGER,
               created_at TEXT NOT NULL
             )
             """,
@@ -300,6 +301,7 @@ public class Db {
     private static final String[] MIGRATIONS = {
             "ALTER TABLE facts ADD COLUMN review_note TEXT",
             "ALTER TABLE chat_review ADD COLUMN human_score INTEGER",
+            "ALTER TABLE messages ADD COLUMN emoji_id INTEGER",
             "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
             "UPDATE facts SET category='preference' WHERE category='偏好'",
             "UPDATE facts SET category='relationship' WHERE category='关系'",

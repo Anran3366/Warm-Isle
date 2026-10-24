@@ -765,3 +765,10 @@
 - 变更：提升表情包理解——视觉描述要求识别文字与谐音梗；聊天提示词新增「看懂表情包」，不按字面追问
 - 影响：后端（VisionClient/PromptBuilder）/ 文档
 - 提交：d3e05e8
+
+## 2026-10-24 19:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：机器人发出的表情包现在记录表情 id 和画面描述，聊天记录里直接显示表情原图；模型也能看到自己发过哪张表情
+- 影响：后端（Db/MessageStore/MessageItem/ChatEmojiReplier）/ 前端（ChatView/types）
+- 提交：待填

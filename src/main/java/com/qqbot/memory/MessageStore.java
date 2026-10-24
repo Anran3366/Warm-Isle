@@ -30,7 +30,12 @@ public class MessageStore {
     }
 
     public void add(long qqId, String role, String content, String kind) {
-        String sql = "INSERT INTO messages(qq_id, role, content, kind, created_at) VALUES(?,?,?,?,?)";
+        add(qqId, role, content, kind, null);
+    }
+
+    /** 带表情包 id 的消息（后台可显示原图） */
+    public void add(long qqId, String role, String content, String kind, Long emojiId) {
+        String sql = "INSERT INTO messages(qq_id, role, content, kind, emoji_id, created_at) VALUES(?,?,?,?,?,?)";
         String createdAt = LocalDateTime.now().format(TS);
         long id = 0;
         try (Connection c = db.open();
@@ -39,7 +44,12 @@ public class MessageStore {
             ps.setString(2, role);
             ps.setString(3, content);
             ps.setString(4, kind == null ? "text" : kind);
-            ps.setString(5, createdAt);
+            if (emojiId == null) {
+                ps.setNull(5, java.sql.Types.INTEGER);
+            } else {
+                ps.setLong(5, emojiId);
+            }
+            ps.setString(6, createdAt);
             ps.executeUpdate();
             try (ResultSet keys = ps.getGeneratedKeys()) {
                 if (keys.next()) {
@@ -58,6 +68,7 @@ public class MessageStore {
                 payload.put("role", role);
                 payload.put("content", content);
                 payload.put("kind", kind == null ? "text" : kind);
+                payload.put("emojiId", emojiId);
                 payload.put("createdAt", createdAt);
                 events.publish(botId == null ? 1L : botId, payload);
             }
@@ -107,7 +118,7 @@ public class MessageStore {
         String where = searchWhere(qqId, q, from, to, args);
         args.add(limit);
         args.add(offset);
-        String sql = "SELECT id, qq_id, role, content, kind, created_at FROM messages WHERE " + where
+        String sql = "SELECT id, qq_id, role, content, kind, emoji_id, created_at FROM messages WHERE " + where
                 + " ORDER BY id DESC LIMIT ? OFFSET ?";
         java.util.List<MessageItem> list = new java.util.ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -117,7 +128,8 @@ public class MessageStore {
             try (ResultSet rs = ps.executeQuery()) {
                 while (rs.next()) {
                     list.add(new MessageItem(rs.getLong("id"), rs.getLong("qq_id"), rs.getString("role"),
-                            rs.getString("content"), rs.getString("kind"), rs.getString("created_at")));
+                            rs.getString("content"), rs.getString("kind"),
+                            (Long) rs.getObject("emoji_id"), rs.getString("created_at")));
                 }
             }
         } catch (Exception e) {

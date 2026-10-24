@@ -31,6 +31,7 @@ export interface Fact {
 export interface Summary { date: string; text: string }
 
 export interface ChatMessage {
+  emojiId?: number | null
   id: string
   qqId?: string
   role: 'user' | 'assistant'

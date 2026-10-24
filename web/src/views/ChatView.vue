@@ -64,7 +64,14 @@
                 <div v-if="msg.role === 'user'" class="msg-sender">
                   QQ {{ msg.qqId ?? '未知' }}
                 </div>
-                <div class="msg-bubble" v-html="highlightText(msg.content)" />
+                <img
+                  v-if="msg.emojiId"
+                  class="bubble-sticker"
+                  :src="'/api/emoji/' + msg.emojiId + '/file'"
+                  :alt="msg.content"
+                  :title="msg.content"
+                />
+                <div v-else class="msg-bubble" v-html="highlightText(msg.content)" />
                 <span class="msg-time num">{{ formatMsgTime(msg.createdAt) }}</span>
               </div>
             </div>
@@ -318,6 +325,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.bubble-sticker {
+  max-width: 160px; max-height: 160px; border-radius: 10px;
+  border: 1px solid var(--c-border); background: var(--c-bg);
+  object-fit: contain;
+}
 .chat-page { display: flex; flex-direction: column; gap: 16px; }
 .toolbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 .user-select { width: 160px; flex: none; }
