@@ -946,4 +946,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增两个静态站点——个人主页 /home/（个人项目展示，无商业内容）与小满项目介绍 /xiaoman/；Caddy 增加静态路由，后台 / 与 /api 行为不变
 - 影响：部署（Caddyfile/compose/site）、页面
-- 提交：待填
+- 提交：33006c2
