@@ -849,3 +849,10 @@
 - 变更：语音回复后可以再补表情；熟悉度改为「消息数 + 活跃天数×30」加权，避免一天刷很多条直接跳级
 - 影响：后端（MessageDispatcher/FamiliarityService/MessageStore）
 - 提交：4a4775f
+
+## 2026-10-25 05:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：表情包增加感知哈希（aHash）去重，压缩/转格式后的同一张图也能识别，汉明距离 ≤6 视为重复
+- 影响：后端（SharedDb/EmojiStore/EmojiService）
+- 提交：待填

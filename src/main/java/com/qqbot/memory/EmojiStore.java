@@ -73,9 +73,9 @@ public class EmojiStore {
     }
 
     public long insert(String path, String emoTags, String sceneTags, String description,
-                       boolean enabled, String status, String hash) {
-        String sql = "INSERT INTO emoji(path, emo_tags, scene_tags, description, status, enabled, created_at, image_hash) "
-                + "VALUES(?,?,?,?,?,?,datetime('now','localtime'),?)";
+                       boolean enabled, String status, String hash, String ahash) {
+        String sql = "INSERT INTO emoji(path, emo_tags, scene_tags, description, status, enabled, created_at, image_hash, image_ahash) "
+                + "VALUES(?,?,?,?,?,?,datetime('now','localtime'),?,?)";
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setString(1, path);
@@ -85,6 +85,7 @@ public class EmojiStore {
             ps.setString(5, status == null ? "approved" : status);
             ps.setInt(6, enabled ? 1 : 0);
             ps.setString(7, hash);
+            ps.setString(8, ahash);
             ps.executeUpdate();
             try (PreparedStatement q = c.prepareStatement("SELECT last_insert_rowid()");
                  ResultSet rs = q.executeQuery()) {
@@ -118,6 +119,54 @@ public class EmojiStore {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement("UPDATE emoji SET image_hash=? WHERE id=?")) {
             ps.setString(1, hash);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 忽略
+        }
+    }
+
+    /** 感知哈希：汉明距离 <= 6 视为同一张 */
+    public long findByAhash(String ahash) {
+        if (ahash == null || ahash.isBlank()) {
+            return 0;
+        }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, image_ahash FROM emoji WHERE image_ahash IS NOT NULL");
+             ResultSet rs = ps.executeQuery()) {
+            long target = Long.parseUnsignedLong(ahash, 16);
+            while (rs.next()) {
+                try {
+                    long other = Long.parseUnsignedLong(rs.getString(2), 16);
+                    if (Long.bitCount(target ^ other) <= 6) {
+                        return rs.getLong(1);
+                    }
+                } catch (Exception ignored) {
+                    // 跳过脏数据
+                }
+            }
+        } catch (Exception ignored) {
+            // 忽略
+        }
+        return 0;
+    }
+
+    public void setAhash(long id, String ahash) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("UPDATE emoji SET image_ahash=? WHERE id=?")) {
+            ps.setString(1, ahash);
+            ps.setLong(2, id);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 忽略
+        }
+    }
+
+    public void updateDescription(long id, String description) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("UPDATE emoji SET description=? WHERE id=?")) {
+            ps.setString(1, description);
             ps.setLong(2, id);
             ps.executeUpdate();
         } catch (Exception ignored) {

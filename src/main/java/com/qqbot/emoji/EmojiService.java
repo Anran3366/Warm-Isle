@@ -48,7 +48,7 @@ public class EmojiService {
         String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         Path target = dir.resolve(name);
         file.transferTo(target);
-        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status);
+        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status, null, null);
         log.info("新增表情 id={} file={} size={}", id, name, file.getSize());
         return new Saved(id, target.toString());
     }
@@ -56,7 +56,11 @@ public class EmojiService {
     /** 直接保存字节（聊天中自动收集表情用）；重复图片返回已有 id */
     public long saveBytes(byte[] image, String ext, String emoTags, String sceneTags, String description, String status) throws IOException {
         String hash = sha256(image);
+        String ahash = aHash(image);
         long existing = store.findByHash(hash);
+        if (existing <= 0) {
+            existing = store.findByAhash(ahash);
+        }
         if (existing > 0) {
             log.info("表情重复，跳过收集 id={}", existing);
             return existing;
@@ -65,7 +69,7 @@ public class EmojiService {
         String name = UUID.randomUUID().toString().replace("-", "") + "." + ext;
         Path target = dir.resolve(name);
         Files.write(target, image);
-        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status, hash);
+        long id = store.insert(target.toString(), emoTags, sceneTags, description, true, status, hash, ahash);
         log.info("自动收集表情 id={} file={} size={}", id, name, image.length);
         return id;
     }
@@ -104,6 +108,7 @@ public class EmojiService {
                     } else {
                         seen.put(hash, e.id());
                         store.setHash(e.id(), hash);
+                        store.setAhash(e.id(), aHash(java.nio.file.Files.readAllBytes(p)));
                     }
                 } catch (Exception ignored) {
                     // 单张失败跳过
@@ -111,6 +116,40 @@ public class EmojiService {
             }
         } catch (Exception e) {
             log.warn("表情去重失败: {}", e.getMessage());
+        }
+    }
+
+    /** 平均哈希：8x8 灰度，返回 16 位十六进制字符串 */
+    private String aHash(byte[] bytes) {
+        try {
+            java.awt.image.BufferedImage src = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(bytes));
+            if (src == null) {
+                return null;
+            }
+            java.awt.image.BufferedImage small = new java.awt.image.BufferedImage(
+                    8, 8, java.awt.image.BufferedImage.TYPE_BYTE_GRAY);
+            java.awt.Graphics2D g = small.createGraphics();
+            g.drawImage(src, 0, 0, 8, 8, null);
+            g.dispose();
+            long bits = 0;
+            int sum = 0;
+            int[] px = new int[64];
+            for (int y = 0; y < 8; y++) {
+                for (int x = 0; x < 8; x++) {
+                    int v = small.getRGB(x, y) & 0xff;
+                    px[y * 8 + x] = v;
+                    sum += v;
+                }
+            }
+            int avg = sum / 64;
+            for (int i = 0; i < 64; i++) {
+                if (px[i] >= avg) {
+                    bits |= 1L << i;
+                }
+            }
+            return String.format("%016x", bits);
+        } catch (Exception e) {
+            return null;
         }
     }
 
