@@ -681,3 +681,10 @@
 - 变更：机器人账号页新增主人 QQ 设置；主人可在聊天里让机器人改昵称（set_qq_profile）/换头像（set_qq_avatar）；记录形象修改历史，昵称可一键恢复
 - 影响：后端（BotProfileService/MessageDispatcher/OneBotClient/AccountController/Db/ImageService）/ 前端（AccountView）
 - 提交：69a9a3f
+
+## 2026-10-24 14:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增「每日复盘」——每天 00:10 自动复盘前一天聊天，按用户给出评分/问题/建议，可在页面手动运行并把建议以【复盘补充】追加到当前人设
+- 影响：后端（DailyReviewService/ReviewController/Db）/ 前端（ReviewView/路由/菜单）
+- 提交：待填

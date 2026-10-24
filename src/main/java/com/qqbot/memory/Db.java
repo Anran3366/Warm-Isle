@@ -261,6 +261,20 @@ public class Db {
             "CREATE INDEX IF NOT EXISTS idx_friend_request_status ON friend_request(status)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_request_flag ON friend_request(flag)",
             """
+            CREATE TABLE IF NOT EXISTS chat_review (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              day TEXT NOT NULL,
+              qq_id INTEGER NOT NULL,
+              score INTEGER,
+              summary TEXT,
+              issues TEXT,
+              suggestions TEXT,
+              msg_count INTEGER,
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_chat_review_day ON chat_review(day)",
+            """
             CREATE TABLE IF NOT EXISTS bot_profile_log (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               field TEXT NOT NULL,
