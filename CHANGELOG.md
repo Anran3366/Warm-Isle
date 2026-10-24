@@ -764,4 +764,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：提升表情包理解——视觉描述要求识别文字与谐音梗；聊天提示词新增「看懂表情包」，不按字面追问
 - 影响：后端（VisionClient/PromptBuilder）/ 文档
-- 提交：待填
+- 提交：d3e05e8
