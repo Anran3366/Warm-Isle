@@ -129,13 +129,22 @@ public class MessageStore {
                 while (rs.next()) {
                     list.add(new MessageItem(rs.getLong("id"), rs.getLong("qq_id"), rs.getString("role"),
                             rs.getString("content"), rs.getString("kind"),
-                            (Long) rs.getObject("emoji_id"), rs.getString("created_at")));
+                            emojiIdOf(rs), rs.getString("created_at")));
                 }
             }
         } catch (Exception e) {
             return list;
         }
         return list;
+    }
+
+    private Long emojiIdOf(ResultSet rs) {
+        try {
+            Object raw = rs.getObject("emoji_id");
+            return raw == null ? null : ((Number) raw).longValue();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public long countSearch(long qqId, String q, String from, String to) {
