@@ -750,4 +750,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：拟人化四项——熟悉度分级注入提示词；每日生活小事库；回复防重复改写；每日复盘新增「像真人」评分
 - 影响：后端（FamiliarityService/LifeEventService/PromptBuilder/ChatService/DailyReviewService/Db）/ 前端（ReviewView）
-- 提交：待填
+- 提交：7f3357d
