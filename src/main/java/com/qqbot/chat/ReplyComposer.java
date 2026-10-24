@@ -7,10 +7,11 @@ import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 把一条回复拆成「像人发微信」的几条短消息，并带间隔。
- * 拆分规则：按句号/问号/感叹号/换行切，合并过短片段，最多 3 条。
+ * 拆分规则：按标点切分，再按「这条回复该发几条」的目标数量合并/拆分，最多 5 条。
  */
 @Service
 public class ReplyComposer {
@@ -92,7 +93,78 @@ public class ReplyComposer {
         if (commaSplit.size() > 1) {
             merged = commaSplit;
         }
-        return merged.size() > 3 ? merged.subList(0, 3) : merged;
+        return fitCount(merged, targetCount(text));
+    }
+
+    /** 这条回复应该拆成几条：短的 1 条，长的可以到 5 条，中间带随机 */
+    private int targetCount(String text) {
+        int len = text.length();
+        int maxByLen;
+        if (len < 12) {
+            maxByLen = 1;
+        } else if (len < 30) {
+            maxByLen = 2;
+        } else if (len < 60) {
+            maxByLen = 4;
+        } else {
+            maxByLen = 5;
+        }
+        int r = ThreadLocalRandom.current().nextInt(maxByLen) + 1;
+        // 三分之一概率多一条，让节奏不那么规律
+        if (r < maxByLen && ThreadLocalRandom.current().nextDouble() < 0.33) {
+            r++;
+        }
+        return Math.max(1, Math.min(5, r));
+    }
+
+    /** 把分好的片段调到目标条数：多了就合并最短的相邻两条，少了就拆最长的一条 */
+    private List<String> fitCount(List<String> parts, int target) {
+        List<String> list = new ArrayList<>(parts);
+        int want = Math.max(1, Math.min(5, target));
+
+        while (list.size() > want && list.size() > 1) {
+            int best = 0;
+            int bestLen = Integer.MAX_VALUE;
+            for (int i = 0; i + 1 < list.size(); i++) {
+                int n = list.get(i).length() + list.get(i + 1).length();
+                if (n < bestLen) {
+                    bestLen = n;
+                    best = i;
+                }
+            }
+            list.set(best, list.get(best) + "，" + list.get(best + 1));
+            list.remove(best + 1);
+        }
+
+        while (list.size() < want) {
+            int idx = -1;
+            int idxLen = 0;
+            for (int i = 0; i < list.size(); i++) {
+                if (list.get(i).length() > idxLen) {
+                    idxLen = list.get(i).length();
+                    idx = i;
+                }
+            }
+            if (idx < 0 || idxLen < 8) {
+                break;
+            }
+            String s = list.get(idx);
+            int cut = -1;
+            for (String mark : new String[]{"，", ",", "；", ";"}) {
+                int p = s.indexOf(mark, Math.max(4, s.length() / 3));
+                if (p > 0) {
+                    cut = p;
+                    break;
+                }
+            }
+            if (cut < 0) {
+                break;
+            }
+            list.set(idx, s.substring(0, cut).trim());
+            list.add(idx + 1, s.substring(cut + 1).trim());
+        }
+        list.removeIf(String::isBlank);
+        return list;
     }
 
     /** 每条之间的等待时间（模拟打字） */
@@ -119,7 +191,7 @@ public class ReplyComposer {
         if (n <= 30) {
             return "正常聊，一两句就行。";
         }
-        return "对方说了挺多，你可以多聊两句，但别超过三句。";
+        return "对方说了挺多，你可以分 2-4 句回，最多 5 句，但每句要短。";
     }
 
     public void sleep(long ms) {
