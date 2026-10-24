@@ -883,4 +883,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复语音连发——语音意图只看当前句和最近 2 条；上一条消息已是语音时不再发送
 - 影响：后端（ChatVoiceReplier/MessageStore）
-- 提交：待填
+- 提交：760fcb0
