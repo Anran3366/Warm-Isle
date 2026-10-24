@@ -855,4 +855,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：表情包增加感知哈希（aHash）去重，压缩/转格式后的同一张图也能识别，汉明距离 ≤6 视为重复
 - 影响：后端（SharedDb/EmojiStore/EmojiService）
-- 提交：待填
+- 提交：f2ada47
