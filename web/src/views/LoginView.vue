@@ -105,7 +105,7 @@ function initParticles() {
       }
       ctx.beginPath()
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2)
-      ctx.fillStyle = 'rgba(255,255,255,0.42)'
+      ctx.fillStyle = 'rgba(214,120,96,0.38)'
       ctx.fill()
     }
     for (let i = 0; i < points.length; i++) {
@@ -117,7 +117,7 @@ function initParticles() {
           ctx.beginPath()
           ctx.moveTo(points[i].x, points[i].y)
           ctx.lineTo(points[j].x, points[j].y)
-          ctx.strokeStyle = `rgba(160,190,255,${0.16 * (1 - d2 / 13000)})`
+          ctx.strokeStyle = `rgba(226,150,120,${0.18 * (1 - d2 / 13000)})`
           ctx.lineWidth = 0.7
           ctx.stroke()
         }
@@ -236,7 +236,10 @@ onBeforeUnmount(() => {
     radial-gradient(700px 420px at 90% 100%, #f6e7f0 0%, rgba(246, 231, 240, 0) 60%),
     #f7f4f0;
 }
-.particles, .glow { display: none; }
+.particles { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0.85; }
+.glow { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.55; pointer-events: none; }
+.glow-1 { width: 420px; height: 420px; background: #f7cbb8; top: -140px; left: -100px; }
+.glow-2 { width: 380px; height: 380px; background: #f3c3d8; bottom: -160px; right: -80px; }
 .login-card {
   position: relative;
   width: 380px;
@@ -247,6 +250,7 @@ onBeforeUnmount(() => {
   border: 1px solid #ecdcd3;
   box-shadow: 0 18px 48px rgba(180, 130, 110, 0.16);
   color: #3a2f2a;
+  z-index: 1;
 }
 .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 22px; }
 .brand-icon {
