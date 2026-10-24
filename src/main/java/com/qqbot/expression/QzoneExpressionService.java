@@ -171,6 +171,27 @@ public class QzoneExpressionService {
         }
     }
 
+    /** 定向说说显示成「QQ（昵称）」 */
+    private String nicknameOf(String qq) {
+        if (qq == null || qq.isBlank()) {
+            return null;
+        }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT nickname FROM friend_profile WHERE qq_id=?")) {
+            ps.setLong(1, Long.parseLong(qq.trim()));
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String n = rs.getString(1);
+                    return n == null || n.isBlank() ? null : n;
+                }
+            }
+        } catch (Exception ignored) {
+            // 没有资料就返回 null
+        }
+        return null;
+    }
+
     private int draftsToday() {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
@@ -196,7 +217,9 @@ public class QzoneExpressionService {
                 item.put("content", rs.getString("content"));
                 item.put("audience", rs.getString("audience"));
                 item.put("ugcRight", rs.getInt("ugc_right"));
-                item.put("targetUins", rs.getString("target_uins"));
+                String targetUins = rs.getString("target_uins");
+                item.put("targetUins", targetUins);
+                item.put("targetNickname", nicknameOf(targetUins));
                 item.put("reason", rs.getString("reason"));
                 item.put("createdAt", rs.getString("created_at"));
                 items.add(item);
@@ -292,7 +315,9 @@ public class QzoneExpressionService {
                     item.put("content", rs.getString("content"));
                     item.put("audience", rs.getString("audience"));
                     item.put("ugcRight", rs.getInt("ugc_right"));
-                    item.put("targetUins", rs.getString("target_uins"));
+                    String targetUins = rs.getString("target_uins");
+                    item.put("targetUins", targetUins);
+                    item.put("targetNickname", nicknameOf(targetUins));
                     item.put("tid", rs.getString("tid"));
                     item.put("status", rs.getString("status"));
                     item.put("reason", rs.getString("reason"));

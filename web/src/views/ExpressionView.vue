@@ -157,6 +157,12 @@
               <el-tag size="small" effect="plain">{{ audienceLabel(row.audience) }}</el-tag>
             </template>
           </el-table-column>
+          <el-table-column label="目标" width="150">
+            <template #default="{ row }">
+              <span v-if="row.targetUins">QQ {{ row.targetUins }}<span v-if="row.targetNickname">（{{ row.targetNickname }}）</span></span>
+              <span v-else class="muted">—</span>
+            </template>
+          </el-table-column>
           <el-table-column prop="status" label="状态" width="90" />
           <el-table-column label="时间" width="170">
             <template #default="{ row }">{{ formatRelativeTime(row.publishedAt || row.createdAt) }}</template>
@@ -260,7 +266,8 @@ interface Draft {
   content: string
   audience: string
   ugcRight: number
-  targetUins: number[]
+  targetUins?: number[] | string
+  targetNickname?: string
   reason: string
   moodText?: string
 }
@@ -304,7 +311,7 @@ const form = ref<ExpressionConfig>({
   },
   friends: { autoCategory: true, refreshHours: 6, nativeSync: false }
 })
-const drafts = ref<Array<{ id: number; content: string; audience: string; createdAt: string }>>([])
+const drafts = ref<Array<{ id: number; content: string; audience: string; createdAt: string; targetUins?: string; targetNickname?: string }>>([])
 const draft = ref<Draft | null>(null)
 const draftContent = ref('')
 const publishAudience = ref('auto')
@@ -488,6 +495,7 @@ onMounted(loadAll)
 </script>
 
 <style scoped>
+.target-hint { font-size: 11.5px; color: var(--c-text-2); margin-top: 4px; }
 .expression-page { display: flex; flex-direction: column; gap: 16px; }
 .section-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 14px; }
 .section-title { margin: 0; font-size: 15px; font-weight: 600; }

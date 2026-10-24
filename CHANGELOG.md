@@ -709,3 +709,10 @@
 - 变更：人格表达新增「每日自动生成说说」配置（0-5 条/天，每小时检查）；新增待审核说说表格，可改受众、发布、删除
 - 影响：后端（ExpressionConfig/QzoneExpressionService/ExpressionController）/ 前端（ExpressionView）
 - 提交：5bceab8
+
+## 2026-10-24 16:05
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：说说草稿与发布历史显示定向受众的 QQ 和昵称（仅TA可见时不再只有一个标签）
+- 影响：后端（QzoneExpressionService）/ 前端（ExpressionView）
+- 提交：待填
