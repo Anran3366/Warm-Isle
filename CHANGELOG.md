@@ -729,4 +729,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：语音每日上限与最小间隔改为按用户独立计算，避免别人的语音额度把我的用掉
 - 影响：后端（ChatVoiceReplier）
-- 提交：待填
+- 提交：0e78583
