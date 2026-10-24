@@ -103,10 +103,12 @@ public class DailyReviewService {
                 只输出 JSON：
                 {
                   "score": 1-5 的整数（5 最好）,
+                  "humanScore": 1-5 的整数（越像真人越高）,
                   "summary": "一句话总结这段对话",
                   "issues": ["具体问题，最多4条，每条不超过30字"],
                   "suggestions": ["可执行的改进建议，最多4条，每条不超过40字"]
                 }
+                另外找出「AI 味」的句子：总结式收尾、客服腔、排比、过度共情、每条都给落点。
                 重点看：时间/场景是否对（比如上午说晚安）、是否重复、是否敷衍、是否答非所问、
                 是否过度热情或说教、是否把话题踢回给对方。没有问题就给高分和空数组。
 
@@ -127,6 +129,7 @@ public class DailyReviewService {
             JsonNode node = mapper.readTree(out.substring(s, e + 1));
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("score", Math.max(1, Math.min(5, node.path("score").asInt(3))));
+            m.put("humanScore", Math.max(1, Math.min(5, node.path("humanScore").asInt(3))));
             m.put("summary", node.path("summary").asText(""));
             m.put("issues", mapper.convertValue(node.path("issues"), List.class));
             m.put("suggestions", mapper.convertValue(node.path("suggestions"), List.class));
@@ -140,15 +143,16 @@ public class DailyReviewService {
     private void save(String day, long qqId, int msgCount, Map<String, Object> review) {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO chat_review(day, qq_id, score, summary, issues, suggestions, msg_count, created_at) "
-                             + "VALUES(?,?,?,?,?,?,?,datetime('now','localtime'))")) {
+                     "INSERT INTO chat_review(day, qq_id, score, human_score, summary, issues, suggestions, msg_count, created_at) "
+                             + "VALUES(?,?,?,?,?,?,?,?,datetime('now','localtime'))")) {
             ps.setString(1, day);
             ps.setLong(2, qqId);
             ps.setInt(3, ((Number) review.get("score")).intValue());
-            ps.setString(4, String.valueOf(review.get("summary")));
-            ps.setString(5, mapper.writeValueAsString(review.get("issues")));
-            ps.setString(6, mapper.writeValueAsString(review.get("suggestions")));
-            ps.setInt(7, msgCount);
+            ps.setInt(4, ((Number) review.getOrDefault("humanScore", 3)).intValue());
+            ps.setString(5, String.valueOf(review.get("summary")));
+            ps.setString(6, mapper.writeValueAsString(review.get("issues")));
+            ps.setString(7, mapper.writeValueAsString(review.get("suggestions")));
+            ps.setInt(8, msgCount);
             ps.executeUpdate();
         } catch (Exception e) {
             log.warn("保存复盘失败: {}", e.getMessage());
@@ -159,7 +163,7 @@ public class DailyReviewService {
         List<Map<String, Object>> list = new ArrayList<>();
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
-                     "SELECT id, day, qq_id, score, summary, issues, suggestions, msg_count, created_at "
+                     "SELECT id, day, qq_id, score, human_score, summary, issues, suggestions, msg_count, created_at "
                              + "FROM chat_review WHERE day=? ORDER BY score ASC, id DESC LIMIT ?")) {
             ps.setString(1, day);
             ps.setInt(2, Math.max(1, Math.min(100, limit)));
@@ -170,6 +174,7 @@ public class DailyReviewService {
                     m.put("day", rs.getString("day"));
                     m.put("qqId", rs.getLong("qq_id"));
                     m.put("score", rs.getInt("score"));
+                    m.put("humanScore", rs.getInt("human_score"));
                     m.put("summary", rs.getString("summary"));
                     m.put("issues", mapper.readValue(rs.getString("issues"), List.class));
                     m.put("suggestions", mapper.readValue(rs.getString("suggestions"), List.class));

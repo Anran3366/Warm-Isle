@@ -41,8 +41,12 @@ public class PromptBuilder {
     private final com.qqbot.knowledge.KnowledgeStyleService styles;
     private final com.qqbot.knowledge.KnowledgeRetrievalService retrieval;
     private final com.qqbot.chat.MoodService moods;
+    private final com.qqbot.chat.FamiliarityService familiarity;
+    private final com.qqbot.chat.LifeEventService lifeEvents;
 
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
+                         com.qqbot.chat.FamiliarityService familiarity,
+                         com.qqbot.chat.LifeEventService lifeEvents,
                          com.qqbot.knowledge.KnowledgeStyleService styles,
                          com.qqbot.knowledge.KnowledgeRetrievalService retrieval,
                          com.qqbot.chat.MoodService moods) {
@@ -52,6 +56,8 @@ public class PromptBuilder {
         this.styles = styles;
         this.retrieval = retrieval;
         this.moods = moods;
+        this.familiarity = familiarity;
+        this.lifeEvents = lifeEvents;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
@@ -59,11 +65,30 @@ public class PromptBuilder {
         String factsBlock = profileBlock(userId);
         String styleBlock = styleBlock();
         String moodLine = moodLine(userId);
+        String familiarityLine = "";
+        try {
+            familiarityLine = familiarity.hint(userId);
+        } catch (Exception ignored) {
+            // 熟悉度失败忽略
+        }
+        String lifeLine = "";
+        try {
+            if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.35) {
+                String event = lifeEvents.peekToday();
+                if (event != null && !event.isBlank()) {
+                    lifeLine = "你今天的小事：" + event + "（合适就自然提一句，不硬塞）";
+                }
+            }
+        } catch (Exception ignored) {
+            // 生活小事失败忽略
+        }
         String adaptive = adaptiveHint(userText);
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n\n" + SPEAKING_RULES
                 + (moodLine.isEmpty() ? "" : "\n" + moodLine)
+                + (familiarityLine.isEmpty() ? "" : "\n" + familiarityLine)
+                + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)
                 + (adaptive.isEmpty() ? "" : "\n" + adaptive)
                 + (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
                 + "\n当前时间：" + LocalDateTime.now().format(TIME) + "，不要复述时间。";

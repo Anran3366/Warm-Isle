@@ -261,6 +261,16 @@ public class Db {
             "CREATE INDEX IF NOT EXISTS idx_friend_request_status ON friend_request(status)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_request_flag ON friend_request(flag)",
             """
+            CREATE TABLE IF NOT EXISTS life_event (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              day TEXT NOT NULL,
+              content TEXT NOT NULL,
+              used_at TEXT,
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_life_event_day ON life_event(day)",
+            """
             CREATE TABLE IF NOT EXISTS chat_review (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               day TEXT NOT NULL,
@@ -289,6 +299,7 @@ public class Db {
     /** 一次性数据迁移：把早期中文类目对齐到契约里的英文枚举 */
     private static final String[] MIGRATIONS = {
             "ALTER TABLE facts ADD COLUMN review_note TEXT",
+            "ALTER TABLE chat_review ADD COLUMN human_score INTEGER",
             "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
             "UPDATE facts SET category='preference' WHERE category='偏好'",
             "UPDATE facts SET category='relationship' WHERE category='关系'",

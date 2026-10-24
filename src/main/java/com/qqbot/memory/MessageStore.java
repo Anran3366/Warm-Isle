@@ -167,6 +167,40 @@ public class MessageStore {
         return scalar("SELECT COUNT(*) FROM messages");
     }
 
+    /** 该用户累计消息数 */
+    public int countUser(long qqId) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT COUNT(*) FROM messages WHERE qq_id=?")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    /** 第一次聊天到现在的天数（没有记录返回 0） */
+    public int daysSinceFirst(long qqId) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT MIN(created_at) FROM messages WHERE qq_id=?")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    String first = rs.getString(1);
+                    if (first != null) {
+                        java.time.LocalDate d = java.time.LocalDate.parse(first.substring(0, 10));
+                        return (int) java.time.temporal.ChronoUnit.DAYS.between(d, java.time.LocalDate.now());
+                    }
+                }
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+        return 0;
+    }
+
     /** 指定时间窗口内的消息（按时间正序），用于事实抽取与摘要 */
     public List<MessageRow> between(long qqId, String from, String to) {
         String sql = "SELECT created_at, role, content FROM messages "

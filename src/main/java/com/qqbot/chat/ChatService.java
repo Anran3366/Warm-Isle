@@ -43,6 +43,67 @@ public class ChatService {
         this.timeGuard = timeGuard;
     }
 
+    /** 和最近 8 条里说过的话太像时，让它换个说法再生成一次 */
+    private String avoidRepeat(long userId, String text, List<Map<String, String>> prompt) {
+        try {
+            List<com.qqbot.chat.ChatMessage> recent = messages.recent(userId, 8);
+            for (com.qqbot.chat.ChatMessage m : recent) {
+                if (!"assistant".equals(m.role()) || m.content() == null) {
+                    continue;
+                }
+                double sim = similarity(m.content(), text);
+                if (sim < 0.72) {
+                    continue;
+                }
+                List<Map<String, String>> again = new java.util.ArrayList<>(prompt);
+                again.add(Map.of("role", "user", "content",
+                        "你刚才那句话和之前说过的重复了。换一种说法，意思可以接近，但不要用同样的句子。"));
+                var r = llm.chat(again, 1.15, 200);
+                String out = r.content() == null ? "" : r.content().trim();
+                if (!out.isBlank() && similarity(out, text) < sim) {
+                    log.info("防重复改写: {} -> {}", abbreviate(text), abbreviate(out));
+                    return out;
+                }
+            }
+        } catch (Exception e) {
+            log.warn("防重复检查失败: {}", e.getMessage());
+        }
+        return text;
+    }
+
+    /** 中文按两个字一组算相似度，0-1 */
+    private double similarity(String a, String b) {
+        if (a == null || b == null || a.isBlank() || b.isBlank()) {
+            return 0;
+        }
+        java.util.Set<String> sa = bigrams(a);
+        java.util.Set<String> sb = bigrams(b);
+        if (sa.isEmpty() || sb.isEmpty()) {
+            return 0;
+        }
+        java.util.Set<String> inter = new java.util.HashSet<>(sa);
+        inter.retainAll(sb);
+        java.util.Set<String> union = new java.util.HashSet<>(sa);
+        union.addAll(sb);
+        return union.isEmpty() ? 0 : (double) inter.size() / union.size();
+    }
+
+    private java.util.Set<String> bigrams(String s) {
+        String clean = s.replaceAll("[\\p{Punct}\\s]", "");
+        java.util.Set<String> set = new java.util.HashSet<>();
+        for (int i = 0; i + 1 < clean.length(); i++) {
+            set.add(clean.substring(i, i + 2));
+        }
+        if (clean.length() == 1) {
+            set.add(clean);
+        }
+        return set;
+    }
+
+    private String abbreviate(String s) {
+        return s.length() <= 24 ? s : s.substring(0, 24) + "…";
+    }
+
     /**
      * 生成一条回复；失败返回 null（调用方决定是否发兜底话术）。
      */
@@ -111,6 +172,9 @@ public class ChatService {
         } catch (Exception e) {
             log.warn("时间感处理失败: {}", e.getMessage());
         }
+
+        // 防重复：和最近说过的话太像就重写一次
+        replyText = avoidRepeat(userId, replyText, prompt);
 
         try {
             // 历史里不保留 [[表情:…]] 标记，避免模型模仿这种格式

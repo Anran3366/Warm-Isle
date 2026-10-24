@@ -21,7 +21,10 @@
       <div class="review-head">
         <div class="head-left">
           <span class="qq">QQ {{ r.qqId }}</span>
-          <el-tag :type="scoreType(r.score)" size="small">{{ r.score }} 分</el-tag>
+          <el-tag :type="scoreType(r.score)" size="small">聊天 {{ r.score }} 分</el-tag>
+          <el-tag :type="scoreType(r.humanScore)" size="small" effect="plain">
+            像真人 {{ r.humanScore }} 分
+          </el-tag>
           <span class="muted">{{ r.msgCount }} 条消息</span>
         </div>
         <el-button size="small" type="primary" plain @click="apply(r)">追加建议到人设</el-button>
@@ -54,6 +57,7 @@ interface Review {
   day: string
   qqId: number
   score: number
+  humanScore: number
   summary: string
   issues: string[]
   suggestions: string[]
