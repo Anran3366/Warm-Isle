@@ -104,6 +104,10 @@ public class ChatEmojiReplier {
             chosen = choice.emoji();
             log.info("模型挑表情 id={} 理由={}", chosen.id(), choice.reason());
         }
+        if (chosen != null && !EmojiTimeFilter.allowed(chosen, java.time.LocalTime.now())) {
+            log.info("表情时段不合适，改选 id={}", chosen.id());
+            chosen = null;
+        }
         if (chosen == null) {
             chosen = picker.pick(userText);
         }

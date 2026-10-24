@@ -42,6 +42,8 @@ public class EmojiSelector {
 
     public Choice choose(long qqId, String intent) {
         List<Emoji> candidates = store.usable(15);
+        java.time.LocalTime now = java.time.LocalTime.now();
+        candidates.removeIf(e -> !EmojiTimeFilter.allowed(e, now));
         if (candidates.isEmpty()) {
             return null;
         }
@@ -56,6 +58,7 @@ public class EmojiSelector {
             }
             String recent = recentContext(qqId);
             String prompt = "候选表情：\n" + list
+                    + "\n" + EmojiTimeFilter.hint(now)
                     + "\n最近的对话：\n" + recent
                     + "\n现在想配一张表情，语境是：" + (intent == null ? "(未指定)" : intent)
                     + "\n只输出 JSON：{\"id\": 数字, \"reason\": \"为什么选它\"}；如果没有合适的，输出 {\"id\": 0}。";

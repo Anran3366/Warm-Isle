@@ -46,6 +46,8 @@ public class EmojiPicker {
     /** @return 选中的表情，或 null */
     public Emoji pick(String userText) {
         List<Emoji> all = store.usable(200);
+        java.time.LocalTime now = java.time.LocalTime.now();
+        all.removeIf(e -> !EmojiTimeFilter.allowed(e, now));
         if (all.isEmpty()) {
             return null;
         }
