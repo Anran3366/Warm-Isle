@@ -786,3 +786,10 @@
 - 变更：修复移动端数据不变——后端按 X-Bot-Id 校验账号，已删除账号的残留 id 自动回退默认账号；所有 /api 响应加 no-store，GET 加时间戳防缓存
 - 影响：后端（BotContextFilter）/ 前端（client.ts）
 - 提交：70a4938
+
+## 2026-10-25 01:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：时间分段调整——18:00-20:00 为傍晚，禁止“大晚上/这么晚/该睡了”，20:00 后才算晚上；主动消息同步调整并清洗
+- 影响：后端（PromptBuilder/TimeGuard/ProactiveComposer）/ 文档
+- 提交：待填

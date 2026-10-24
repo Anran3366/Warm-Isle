@@ -18,7 +18,7 @@ public class TimeGuard {
 
     private static final Logger log = LoggerFactory.getLogger(TimeGuard.class);
     private static final Pattern NIGHT_WORDS =
-            Pattern.compile("(晚安|今晚|早点睡|该睡了|睡吧|做个好梦|好梦)");
+            Pattern.compile("(晚安|今晚|大晚上|这么晚|早点睡|该睡了|睡吧|做个好梦|好梦)");
 
     private final DeepSeekClient llm;
 
@@ -37,7 +37,7 @@ public class TimeGuard {
         if (!NIGHT_WORDS.matcher(text).find()) {
             return text;
         }
-        String slot = hour < 11 ? "上午" : hour < 14 ? "中午" : "下午";
+        String slot = hour < 11 ? "上午" : hour < 14 ? "中午" : hour < 18 ? "下午" : "傍晚";
         try {
             String prompt = """
                     现在是 %02d:%02d，属于%s。
