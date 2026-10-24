@@ -187,6 +187,7 @@ export function normalizeMessage(raw: unknown): ChatMessage {
     content: String(value.content ?? ''),
     kind: String(value.kind ?? 'text'),
     emojiId: value.emojiId != null ? Number(value.emojiId) : null,
+    voiceFile: value.voiceFile ? String(value.voiceFile) : null,
     createdAt: createdAt.includes('T') ? createdAt : createdAt.replace(' ', 'T')
   }
 }

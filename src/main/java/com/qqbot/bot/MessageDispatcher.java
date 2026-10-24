@@ -39,6 +39,8 @@ public class MessageDispatcher {
     private final com.qqbot.memory.FriendRequestStore friendRequests;
     private final com.qqbot.profile.BotProfileService profileService;
     private final com.qqbot.voice.AsrService asr;
+    private final com.qqbot.voice.VoiceFileService voiceFiles;
+    private final com.qqbot.memory.MessageStore messages;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -69,6 +71,8 @@ public class MessageDispatcher {
                              com.qqbot.memory.FriendRequestStore friendRequests,
                              com.qqbot.profile.BotProfileService profileService,
                              com.qqbot.voice.AsrService asr,
+                             com.qqbot.voice.VoiceFileService voiceFiles,
+                             com.qqbot.memory.MessageStore messages,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
                              com.qqbot.settings.AccessService access) {
@@ -84,6 +88,8 @@ public class MessageDispatcher {
         this.friendRequests = friendRequests;
         this.profileService = profileService;
         this.asr = asr;
+        this.voiceFiles = voiceFiles;
+        this.messages = messages;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -146,7 +152,7 @@ public class MessageDispatcher {
         }
 
         Incoming incoming = extract(event);
-        if (incoming.text().isBlank() && incoming.images().isEmpty()) {
+        if (incoming.text().isBlank() && incoming.images().isEmpty() && incoming.records().isEmpty()) {
             return;
         }
 
@@ -156,6 +162,7 @@ public class MessageDispatcher {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
 
+                String voicePath = null;
                 if (incoming.records() != null && !incoming.records().isEmpty()) {
                     StringBuilder heard = new StringBuilder();
                     int n = 0;
@@ -164,6 +171,9 @@ public class MessageDispatcher {
                             break;
                         }
                         byte[] audio = registry.get(botId) == null ? null : registry.get(botId).getRecord(file);
+                        if (audio != null && voicePath == null) {
+                            voicePath = voiceFiles.save(audio, "mp3");
+                        }
                         String text = audio == null ? "" : asr.transcribe(audio);
                         if (text.isBlank()) {
                             heard.append("（对方发来一条语音，但没听清）");
@@ -227,6 +237,13 @@ public class MessageDispatcher {
                 moods.observe(userId, userText);
                 emotional.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
+                if (voicePath != null) {
+                    try {
+                        messages.setLastVoiceFile(userId, "user", voicePath);
+                    } catch (Exception ignored) {
+                        // 补路径失败不影响回复
+                    }
+                }
                 String emojiIntent = null;
                 if (reply != null) {
                     java.util.regex.Matcher m = java.util.regex.Pattern

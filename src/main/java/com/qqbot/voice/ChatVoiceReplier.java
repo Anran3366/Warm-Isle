@@ -31,12 +31,14 @@ public class ChatVoiceReplier {
     private final com.qqbot.chat.MoodService moods;
     private final VoiceStyleGenerator styleGenerator;
     private final com.qqbot.memory.SharedSettings sharedSettings;
+    private final VoiceFileService voiceFiles;
 
     public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
                             BotProperties props,
                             com.qqbot.chat.MoodService moods,
                             VoiceStyleGenerator styleGenerator,
-                            com.qqbot.memory.SharedSettings sharedSettings) {
+                            com.qqbot.memory.SharedSettings sharedSettings,
+                            VoiceFileService voiceFiles) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
@@ -44,6 +46,7 @@ public class ChatVoiceReplier {
         this.moods = moods;
         this.styleGenerator = styleGenerator;
         this.sharedSettings = sharedSettings;
+        this.voiceFiles = voiceFiles;
     }
 
     /**
@@ -80,6 +83,7 @@ public class ChatVoiceReplier {
             client.sendPrivateRecord(userId, wav);
             markUsed(userId);
             messages.markLastAsVoice(userId);
+            messages.setLastVoiceFile(userId, "assistant", voiceFiles.save(wav, "wav"));
             log.info("聊天中发送语音 userId={} 字数={}", userId, text.length());
             return true;
         } catch (Exception e) {

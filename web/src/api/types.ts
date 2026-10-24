@@ -32,6 +32,7 @@ export interface Summary { date: string; text: string }
 
 export interface ChatMessage {
   emojiId?: number | null
+  voiceFile?: string | null
   id: string
   qqId?: string
   role: 'user' | 'assistant'

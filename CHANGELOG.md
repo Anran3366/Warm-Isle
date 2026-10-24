@@ -814,3 +814,10 @@
 - 变更：新增「试运行·一键放通」开关：开启后自动通过好友申请，并允许所有好友直接聊天（绕过白名单）；关闭恢复原限制
 - 影响：后端（AccessService/AccessController/MessageDispatcher/FriendRequestStore）/ 前端（SettingsView）
 - 提交：aed2b12
+
+## 2026-10-25 03:05
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复只有语音的消息被丢弃（不回复）；收到的语音和发出的语音都落盘，聊天记录里显示可播放的音频
+- 影响：后端（MessageDispatcher/MessageStore/VoiceFileService/VoiceFileController/ChatVoiceReplier/Db）/ 前端（ChatView/types/adapters）
+- 提交：待填

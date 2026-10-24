@@ -118,7 +118,7 @@ public class MessageStore {
         String where = searchWhere(qqId, q, from, to, args);
         args.add(limit);
         args.add(offset);
-        String sql = "SELECT id, qq_id, role, content, kind, emoji_id, created_at FROM messages WHERE " + where
+        String sql = "SELECT id, qq_id, role, content, kind, emoji_id, voice_file, created_at FROM messages WHERE " + where
                 + " ORDER BY id DESC LIMIT ? OFFSET ?";
         java.util.List<MessageItem> list = new java.util.ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
@@ -129,7 +129,7 @@ public class MessageStore {
                 while (rs.next()) {
                     list.add(new MessageItem(rs.getLong("id"), rs.getLong("qq_id"), rs.getString("role"),
                             rs.getString("content"), rs.getString("kind"),
-                            emojiIdOf(rs), rs.getString("created_at")));
+                            emojiIdOf(rs), rs.getString("voice_file"), rs.getString("created_at")));
                 }
             }
         } catch (Exception e) {
@@ -186,6 +186,24 @@ public class MessageStore {
 
     public long countAll() {
         return scalar("SELECT COUNT(*) FROM messages");
+    }
+
+    /** 给最近一条指定角色的消息补上语音文件名 */
+    public void setLastVoiceFile(long qqId, String role, String fileName) {
+        if (fileName == null || fileName.isBlank()) {
+            return;
+        }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE messages SET voice_file=? WHERE id=("
+                             + "SELECT id FROM messages WHERE qq_id=? AND role=? ORDER BY id DESC LIMIT 1)")) {
+            ps.setString(1, fileName);
+            ps.setLong(2, qqId);
+            ps.setString(3, role);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            throw new IllegalStateException("写入语音路径失败: " + e.getMessage(), e);
+        }
     }
 
     /** 该用户累计消息数 */

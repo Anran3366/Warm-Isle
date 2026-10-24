@@ -64,6 +64,14 @@
                 <div v-if="msg.role === 'user'" class="msg-sender">
                   QQ {{ msg.qqId ?? '未知' }}
                 </div>
+                <audio
+                  v-if="msg.voiceFile"
+                  class="bubble-audio"
+                  :src="'/api/voices/' + msg.voiceFile"
+                  controls
+                  preload="none"
+                />
+                <div v-if="msg.voiceFile" class="bubble-transcript">{{ msg.content }}</div>
                 <img
                   v-if="msg.emojiId"
                   class="bubble-sticker"
@@ -71,7 +79,7 @@
                   :alt="msg.content"
                   :title="msg.content"
                 />
-                <div v-else class="msg-bubble" v-html="highlightText(msg.content)" />
+                <div v-else-if="!msg.voiceFile" class="msg-bubble" v-html="highlightText(msg.content)" />
                 <span class="msg-time num">{{ formatMsgTime(msg.createdAt) }}</span>
               </div>
             </div>
@@ -325,6 +333,8 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.bubble-audio { width: 220px; max-width: 100%; }
+.bubble-transcript { margin-top: 4px; font-size: 12px; color: var(--c-text-2); max-width: 260px; }
 .bubble-sticker {
   max-width: 160px; max-height: 160px; border-radius: 10px;
   border: 1px solid var(--c-border); background: var(--c-bg);
