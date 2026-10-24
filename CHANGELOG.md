@@ -771,4 +771,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：机器人发出的表情包现在记录表情 id 和画面描述，聊天记录里直接显示表情原图；模型也能看到自己发过哪张表情
 - 影响：后端（Db/MessageStore/MessageItem/ChatEmojiReplier）/ 前端（ChatView/types）
-- 提交：待填
+- 提交：d40cdc9
