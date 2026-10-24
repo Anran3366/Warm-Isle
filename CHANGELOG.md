@@ -926,3 +926,10 @@
 - 变更：补齐部署文档——新增 docs/deploy-guide.md（最低配置、.env 逐项说明、扫码加账号、使用说明、运维指令、FAQ）；新增 scripts/install-server.sh 与 scripts/setup-windows-all.ps1 一键脚本；补全 .env.example 的 SearXNG/ASR 配置
 - 影响：文档 / 脚本 / 配置示例
 - 提交：e942712
+
+## 2026-10-25 10:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：登录页改为与后台一致的暖色主题（去掉蓝黑粒子背景），并适配手机
+- 影响：前端（LoginView）
+- 提交：待填
