@@ -85,6 +85,57 @@
   .notice{margin-top:28px;padding:16px 18px;border-radius:14px;background:#fff8f4;border:1px solid #f3ddd2;
     color:#8b7268;font-size:13px;line-height:1.9}
 
+  /* 右下角小满形象 */
+  .mascot{position:fixed;right:26px;bottom:26px;z-index:60;display:flex;flex-direction:column;align-items:flex-end;gap:10px;
+    font-family:inherit;user-select:none}
+  .mascot-bubble{max-width:230px;background:#fffdfb;border:1px solid var(--line);border-radius:14px 14px 4px 14px;
+    padding:10px 13px;font-size:13px;line-height:1.7;color:#6b554a;box-shadow:0 10px 30px rgba(180,130,110,.18);
+    opacity:0;transform:translateY(8px);transition:.3s var(--ease);pointer-events:none}
+  .mascot.open .mascot-bubble{opacity:1;transform:none;pointer-events:auto}
+  .mascot-face{position:relative;width:86px;height:86px;border-radius:50%;cursor:pointer;
+    background:radial-gradient(circle at 32% 26%,#fff7f1,#fbe3d6 62%,#f6d3c4);
+    box-shadow:0 14px 34px rgba(180,130,110,.28),inset 0 -6px 14px rgba(214,140,110,.18);
+    border:1px solid #f0d3c4;transition:transform .3s var(--ease)}
+  .mascot-face:hover{transform:translateY(-3px) scale(1.03)}
+  .mascot-face:active{transform:scale(.97)}
+  /* 头发 */
+  .hair{position:absolute;z-index:1;left:50%;top:-6px;width:78px;height:44px;transform:translateX(-50%);
+    background:linear-gradient(160deg,#4a5b8f,#39466f);border-radius:44px 44px 18px 18px;
+    box-shadow:inset 0 -6px 0 rgba(255,255,255,.08)}
+  .hair::after{content:"";position:absolute;left:8px;top:30px;width:18px;height:34px;border-radius:12px;
+    background:linear-gradient(180deg,#4a5b8f,#39466f)}
+  .hair::before{content:"";position:absolute;right:8px;top:30px;width:18px;height:34px;border-radius:12px;
+    background:linear-gradient(180deg,#4a5b8f,#39466f)}
+  /* 眼睛 */
+  .eye-socket{position:absolute;z-index:2;top:38px;width:15px;height:17px;border-radius:50%;background:#3a2f2a;
+    overflow:hidden;display:grid;place-items:center}
+  .eye-socket.left{left:22px}
+  .eye-socket.right{right:22px}
+  .pupil{width:7px;height:9px;border-radius:50%;background:#fff;position:relative;
+    transition:transform .08s linear}
+  .pupil::after{content:"";position:absolute;right:1px;bottom:1px;width:3px;height:3px;border-radius:50%;background:#4a5b8f}
+  /* 腮红 + 嘴 */
+  .blush{position:absolute;top:56px;width:14px;height:8px;border-radius:50%;background:#f6b3a4;opacity:.55;filter:blur(1px)}
+  .blush.left{left:12px}.blush.right{right:12px}
+  .mouth{position:absolute;left:50%;top:57px;width:14px;height:8px;border-bottom:2px solid #8b5e4f;
+    border-radius:0 0 14px 14px;transform:translateX(-50%)}
+  .mascot-hint{position:absolute;right:96px;bottom:24px;white-space:nowrap;font-size:12px;color:#a98a7c;
+    background:rgba(255,253,251,.9);border:1px solid var(--line);border-radius:999px;padding:5px 10px;
+    opacity:0;transform:translateX(6px);transition:.3s var(--ease);pointer-events:none}
+  .mascot:hover .mascot-hint{opacity:1;transform:none}
+  .mascot-close{position:absolute;left:-6px;top:-6px;width:20px;height:20px;border-radius:50%;border:none;cursor:pointer;
+    background:#f0e2da;color:#8b7268;font-size:12px;line-height:1;display:none}
+  .mascot.open .mascot-close{display:block}
+  @media(max-width:640px){
+    .mascot{right:14px;bottom:14px}
+    .mascot-face{width:64px;height:64px}
+    .eye-socket{top:28px;width:12px;height:14px}
+    .eye-socket.left{left:16px}.eye-socket.right{right:16px}
+    .hair{width:58px;height:34px}
+    .blush{top:42px}.mouth{top:43px}
+    .mascot-hint{display:none}
+  }
+
   .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
   .reveal.in{opacity:1;transform:none}
   footer{padding:44px 0 60px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px;text-align:center}
@@ -220,8 +271,56 @@
 
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
+  /* ===== 右下角小满：眼睛跟随鼠标 ===== */
+  const mascot = document.getElementById('mascot');
+  if (mascot) {
+    const face = mascot.querySelector('.mascot-face');
+    const pupils = mascot.querySelectorAll('.pupil');
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduce) {
+      addEventListener('mousemove', e => {
+        const r = face.getBoundingClientRect();
+        const cx = r.left + r.width / 2;
+        const cy = r.top + r.height / 2;
+        const dx = e.clientX - cx;
+        const dy = e.clientY - cy;
+        const dist = Math.hypot(dx, dy) || 1;
+        const max = 4.2;
+        const x = (dx / dist) * Math.min(max, dist / 18);
+        const y = (dy / dist) * Math.min(max, dist / 18);
+        pupils.forEach(p => { p.style.transform = 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px)'; });
+      }, { passive: true });
+    }
+    face.addEventListener('click', () => {
+      mascot.classList.toggle('open');
+      if (mascot.classList.contains('open')) {
+        const b = mascot.querySelector('.mascot-bubble');
+        if (b && !b.dataset.greeted) {
+          b.textContent = '我是小满～ 想了解我什么？可以往下看看功能，或者直接问。';
+          b.dataset.greeted = '1';
+        }
+      }
+    });
+    mascot.querySelector('.mascot-close').addEventListener('click', ev => {
+      ev.stopPropagation();
+      mascot.classList.remove('open');
+    });
+  }
+
   document.getElementById('year').textContent=new Date().getFullYear();
 })();
 </script>
+<div class="mascot" id="mascot">
+  <div class="mascot-bubble">我是小满～ 想了解我什么？</div>
+  <div class="mascot-face" role="button" tabindex="0" aria-label="小满形象">
+    <button class="mascot-close" aria-label="收起">×</button>
+    <div class="hair"></div>
+    <div class="eye-socket left"><div class="pupil"></div></div>
+    <div class="eye-socket right"><div class="pupil"></div></div>
+    <div class="blush left"></div>
+    <div class="blush right"></div>
+    <div class="mouth"></div>
+  </div>
+</div>
 </body>
 </html>
