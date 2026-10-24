@@ -673,4 +673,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：提示词新增「时间感」规则并按白天/夜间分档，新增 TimeGuard 兜底改写夜间用语；聊天记录移动端排版适配；人设页新增只读「系统提示词」查看；新增 docs/prompt-changelog.md 与 AGENTS 规则（改提示词必须记日志）
 - 影响：后端（PromptBuilder/ChatService/TimeGuard/PersonaController）/ 前端（PersonaView/ChatView）/ 文档
-- 提交：待填
+- 提交：a89c2db
