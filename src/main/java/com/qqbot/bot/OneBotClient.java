@@ -205,7 +205,7 @@ public class OneBotClient {
             ObjectNode params = mapper.createObjectNode();
             params.put("file", file);
             params.put("out_format", "mp3");
-            JsonNode response = callAction("get_record", params, 30_000);
+            JsonNode response = callAction("get_record", params, 60_000);
             String b64 = response.path("data").path("base64").asText("");
             if (b64.isBlank()) {
                 return null;
@@ -374,6 +374,17 @@ public class OneBotClient {
     }
 
     private class Handler extends TextWebSocketHandler {
+        @Override
+        public void afterConnectionEstablished(WebSocketSession s) {
+            try {
+                // NapCat 可能推送很大的帧（例如语音/图片 base64），默认 8KB 会直接 1009 断开
+                s.setTextMessageSizeLimit(20 * 1024 * 1024);
+                s.setBinaryMessageSizeLimit(20 * 1024 * 1024);
+            } catch (Exception e) {
+                log.warn("设置 WebSocket 缓冲区失败: {}", e.getMessage());
+            }
+        }
+
         @Override
         public void afterConnectionClosed(WebSocketSession s, CloseStatus status) {
             log.warn("NapCat 连接关闭: {}", status);
