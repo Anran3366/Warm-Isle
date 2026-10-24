@@ -779,3 +779,10 @@
 - 变更：换头像意图识别扩展到「把头像设置成/用这张」等说法；支持两步——先答应、再发图自动替换，不再只是嘴上答应
 - 影响：后端（MessageDispatcher/BotProfileService）
 - 提交：c6b092f
+
+## 2026-10-25 00:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复移动端数据不变——后端按 X-Bot-Id 校验账号，已删除账号的残留 id 自动回退默认账号；所有 /api 响应加 no-store，GET 加时间戳防缓存
+- 影响：后端（BotContextFilter）/ 前端（client.ts）
+- 提交：待填

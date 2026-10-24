@@ -68,7 +68,7 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
     return mockFor<T>(path, method, body)
   }
 
-  const init: RequestInit = { method, credentials: 'include', headers: {} }
+  const init: RequestInit = { method, credentials: 'include', headers: {}, cache: 'no-store' }
   if (formData) {
     init.body = formData
   } else if (body !== undefined) {
@@ -87,7 +87,11 @@ export async function api<T>(path: string, options: ApiOptions = {}): Promise<T>
 
   let res: Response
   try {
-    res = await fetch(`/api${path}`, init)
+    // GET 加时间戳，避免手机浏览器/运营商缓存旧数据
+    const url = method === 'GET'
+      ? `/api${path}${path.includes('?') ? '&' : '?'}_t=${Date.now()}`
+      : `/api${path}`
+    res = await fetch(url, init)
   } catch {
     throw new ApiError('NETWORK_ERROR', '无法连接后端，请确认 8080 服务已启动')
   }
