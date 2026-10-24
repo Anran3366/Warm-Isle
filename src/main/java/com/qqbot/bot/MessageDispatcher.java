@@ -41,6 +41,7 @@ public class MessageDispatcher {
     private final com.qqbot.voice.AsrService asr;
     private final com.qqbot.voice.VoiceFileService voiceFiles;
     private final com.qqbot.memory.MessageStore messages;
+    private final com.qqbot.chat.OnboardingService onboarding;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -73,6 +74,7 @@ public class MessageDispatcher {
                              com.qqbot.voice.AsrService asr,
                              com.qqbot.voice.VoiceFileService voiceFiles,
                              com.qqbot.memory.MessageStore messages,
+                             com.qqbot.chat.OnboardingService onboarding,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
                              com.qqbot.settings.AccessService access) {
@@ -90,6 +92,7 @@ public class MessageDispatcher {
         this.asr = asr;
         this.voiceFiles = voiceFiles;
         this.messages = messages;
+        this.onboarding = onboarding;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -115,6 +118,7 @@ public class MessageDispatcher {
                             if (c != null) {
                                 c.setFriendAddRequest(flag, true, null);
                                 friendRequests.markByFlag(flag, "approved");
+                                onboarding.start(from);
                                 log.info("试运行放通：已自动通过 {} 的好友申请", from);
                             }
                         } catch (Exception e) {
@@ -145,6 +149,8 @@ public class MessageDispatcher {
         if (seen.size() > 1000) {
             seen.clear();
         }
+
+        onboarding.onUserMessage(userId);
 
         if (!allowed(userId)) {
             log.info("忽略非白名单用户: {}", userId);

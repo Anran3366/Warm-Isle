@@ -263,6 +263,16 @@ public class Db {
             "CREATE INDEX IF NOT EXISTS idx_friend_request_status ON friend_request(status)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_request_flag ON friend_request(flag)",
             """
+            CREATE TABLE IF NOT EXISTS onboarding (
+              qq_id INTEGER PRIMARY KEY,
+              stage TEXT NOT NULL,
+              intro_at TEXT,
+              topic_at TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS life_event (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               day TEXT NOT NULL,

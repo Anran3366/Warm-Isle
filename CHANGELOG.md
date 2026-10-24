@@ -828,3 +828,10 @@
 - 变更：回复拆分支持 1-5 条并按长度/随机决定条数；提示词放宽到最多 5 句，要求每句完整、不留半句
 - 影响：后端（ReplyComposer/PromptBuilder）/ 文档
 - 提交：e2302c0
+
+## 2026-10-25 04:00
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增新好友引导——通过申请后自动自我介绍；3 小时无回复补一个话题；再 6 小时仍无回复则停止主动，不再打扰
+- 影响：后端（OnboardingService/Db/MessageDispatcher/FriendRequestController）
+- 提交：待填

@@ -25,12 +25,15 @@ public class FriendRequestController {
     private final AccountService accounts;
     private final OneBotRegistry registry;
     private final FriendRequestStore store;
+    private final com.qqbot.chat.OnboardingService onboarding;
 
     public FriendRequestController(AccountService accounts, OneBotRegistry registry,
-                                   FriendRequestStore store) {
+                                   FriendRequestStore store,
+                                   com.qqbot.chat.OnboardingService onboarding) {
         this.accounts = accounts;
         this.registry = registry;
         this.store = store;
+        this.onboarding = onboarding;
     }
 
     @GetMapping
@@ -97,6 +100,9 @@ public class FriendRequestController {
                 return Map.of("ok", false, "message", "操作失败: " + e.getMessage());
             }
             store.mark(id, approve ? "approved" : "rejected");
+            if (approve && row.get("userId") instanceof Number n) {
+                onboarding.start(n.longValue());
+            }
             Map<String, Object> out = new LinkedHashMap<>();
             out.put("ok", true);
             out.put("status", approve ? "approved" : "rejected");
