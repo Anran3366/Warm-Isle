@@ -63,6 +63,15 @@
         <span class="sys-value num">{{ status?.memory.facts ?? 0 }} 条</span>
       </div>
 
+      <h4 class="sys-sub">容器内存（{{ containers.length }}）</h4>
+      <el-table :data="containers" size="small" max-height="240">
+        <el-table-column prop="name" label="容器" width="150" />
+        <el-table-column prop="state" label="状态" width="90" />
+        <el-table-column prop="memUsedMb" label="内存 MB" width="100" />
+        <el-table-column prop="memPercent" label="占用 %" width="90" />
+      </el-table>
+      <p class="sys-note">后端进程：{{ containerJvm.usedMb }} / {{ containerJvm.maxMb }} MB</p>
+
       <h4 class="sys-sub">已开启实例（{{ system.onlineCount }} / {{ system.instances.length }} 在线）</h4>
       <div class="inst-list">
         <div v-for="i in system.instances" :key="i.botId" class="inst-item">
@@ -96,6 +105,8 @@ const techStack = [
 const status = ref<StatusResp | null>(null)
 const system = ref<any>(null)
 const statusError = ref(false)
+const containers = ref<Array<{ name: string; state: string; memUsedMb?: number; memPercent?: number }>>([])
+const containerJvm = ref({ usedMb: 0, maxMb: 0 })
 
 function formatUptime(sec: number): string {
   const d = Math.floor(sec / 86400)
@@ -114,14 +125,26 @@ async function loadStatus() {
   }
 }
 
+async function loadContainers() {
+  try {
+    const r = await api<{ items: typeof containers.value; jvm: { usedMb: number; maxMb: number } }>('/system/containers')
+    containers.value = r.items ?? []
+    containerJvm.value = r.jvm ?? { usedMb: 0, maxMb: 0 }
+  } catch {
+    // 忽略：没有 docker socket 时不影响页面
+  }
+}
+
 let timer: number | undefined
 
 onMounted(() => {
   loadStatus()
+  loadContainers()
   loadSystem()
   // 每 5 秒刷新一次系统状态
   timer = window.setInterval(() => {
     loadStatus()
+    loadContainers()
     loadSystem()
   }, 5000)
 })
@@ -137,6 +160,7 @@ async function loadSystem() {
 </script>
 
 <style scoped>
+.sys-note { margin: 8px 0 0; font-size: 12px; color: var(--c-text-2); }
 .about-page { display: flex; flex-direction: column; gap: 16px; max-width: 600px; }
 .about-card { text-align: center; }
 .about-header {
