@@ -904,4 +904,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：关于页系统状态新增容器内存表（含 SearXNG/qqbot/napcat 等），并显示后端 JVM 实际占用
 - 影响：后端（SystemStatusController）/ 前端（AboutView）
-- 提交：待填
+- 提交：e8fb1fd
