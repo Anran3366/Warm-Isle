@@ -785,4 +785,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复移动端数据不变——后端按 X-Bot-Id 校验账号，已删除账号的残留 id 自动回退默认账号；所有 /api 响应加 no-store，GET 加时间戳防缓存
 - 影响：后端（BotContextFilter）/ 前端（client.ts）
-- 提交：待填
+- 提交：70a4938
