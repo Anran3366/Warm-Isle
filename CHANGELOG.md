@@ -806,4 +806,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：支持听懂语音——收到语音消息时用 NapCat get_record 取音频，走小米 MiMo-V2.5-ASR 转文字后再交给模型回复
 - 影响：后端（AsrService/OneBotClient/MessageDispatcher）
-- 提交：待填
+- 提交：93a3cfa
