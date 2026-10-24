@@ -869,4 +869,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增「成本」页面：今日花费/Token、近 7 天花费、按用户花费排行（含昵称）
 - 影响：前端（CostView/路由/菜单）
-- 提交：待填
+- 提交：8735d17
