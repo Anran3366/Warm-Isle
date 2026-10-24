@@ -848,4 +848,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：语音回复后可以再补表情；熟悉度改为「消息数 + 活跃天数×30」加权，避免一天刷很多条直接跳级
 - 影响：后端（MessageDispatcher/FamiliarityService/MessageStore）
-- 提交：待填
+- 提交：4a4775f
