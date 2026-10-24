@@ -140,10 +140,14 @@
       </div>
 
       <div v-if="pending.length > 0" class="card">
-        <h3 class="section-title">待确认 <el-tag type="warning" size="small" round>{{ pending.length }}</el-tag></h3>
+        <div class="pending-head">
+          <h3 class="section-title">待确认 <el-tag type="warning" size="small" round>{{ pending.length }}</el-tag></h3>
+          <el-button size="small" :loading="reviewing" @click="reviewPending">让机器人审核</el-button>
+        </div>
         <div class="pending-list">
           <div v-for="f in pending" :key="f.id" class="pending-item">
             <div class="pending-content">
+              <span class="pending-user">QQ {{ f.qqId || '—' }}<span v-if="f.nickname">（{{ f.nickname }}）</span></span>
               <el-tag size="small" effect="plain">{{ categoryLabel(f.category) }}</el-tag>
               <span class="pending-key">{{ f.key }}</span>
               <span class="pending-value">{{ f.value }}</span>
@@ -364,6 +368,28 @@ async function rejectFact(f: Fact) {
     ElMessage.success('已拒绝')
   } catch (e: any) {
     ElMessage.error(e?.message ?? '操作失败')
+  }
+}
+
+const reviewing = ref(false)
+
+async function reviewPending() {
+  reviewing.value = true
+  try {
+    const r = await api<{ ok: boolean; approved?: number; rejected?: number; kept?: number; message?: string }>(
+      '/facts/review-pending',
+      { method: 'POST' }
+    )
+    if (!r.ok) {
+      ElMessage.error(r.message ?? '审核失败')
+      return
+    }
+    ElMessage.success(`审核完成：通过 ${r.approved ?? 0} 条，拒绝 ${r.rejected ?? 0} 条，保留 ${r.kept ?? 0} 条`)
+    await loadData()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '审核失败')
+  } finally {
+    reviewing.value = false
   }
 }
 

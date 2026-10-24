@@ -730,3 +730,10 @@
 - 变更：语音每日上限与最小间隔改为按用户独立计算，避免别人的语音额度把我的用掉
 - 影响：后端（ChatVoiceReplier）
 - 提交：0e78583
+
+## 2026-10-24 16:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：待确认记忆显示用户 QQ 与昵称；新增记忆自动审核（每天 06:30 结合前一天聊天判断，通过/拒绝/保留），后台可手动触发
+- 影响：后端（FactReviewService/MemoryAdminController/FactStore/Db）/ 前端（MemoryView）
+- 提交：待填

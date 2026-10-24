@@ -288,6 +288,7 @@ public class Db {
 
     /** 一次性数据迁移：把早期中文类目对齐到契约里的英文枚举 */
     private static final String[] MIGRATIONS = {
+            "ALTER TABLE facts ADD COLUMN review_note TEXT",
             "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
             "UPDATE facts SET category='preference' WHERE category='偏好'",
             "UPDATE facts SET category='relationship' WHERE category='关系'",

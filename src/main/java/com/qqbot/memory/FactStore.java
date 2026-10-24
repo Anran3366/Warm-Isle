@@ -97,6 +97,39 @@ public class FactStore {
         }
     }
 
+    /** 自动审核：改状态并记录原因 */
+    public void setStatusWithNote(long id, String status, String note) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE facts SET status=?, review_note=? WHERE id=?")) {
+            ps.setString(1, status);
+            ps.setString(2, note);
+            ps.setLong(3, id);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 忽略
+        }
+    }
+
+    /** 所有用户的待确认事实 */
+    public java.util.List<Fact> pendingAll() {
+        java.util.List<Fact> list = new java.util.ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, qq_id, category, key, value, confidence, status, last_confirmed "
+                             + "FROM facts WHERE status='pending' ORDER BY id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                list.add(new Fact(rs.getLong("id"), rs.getLong("qq_id"), rs.getString("category"),
+                        rs.getString("key"), rs.getString("value"), rs.getDouble("confidence"),
+                        rs.getString("status"), rs.getString("last_confirmed")));
+            }
+        } catch (Exception ignored) {
+            // 返回空
+        }
+        return list;
+    }
+
     public void setStatus(long id, String status) {
         String now = LocalDateTime.now().format(TS);
         try (Connection c = db.open();

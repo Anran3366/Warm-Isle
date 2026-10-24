@@ -35,11 +35,13 @@ public class MemoryAdminController {
     private final UserResolver users;
     private final com.qqbot.memory.Db db;
     private final com.qqbot.memory.MessageEventBus messageEvents;
+    private final com.qqbot.review.FactReviewService factReviews;
 
     public MemoryAdminController(FactStore facts, SummaryStore summaries, MessageStore messages,
                                  MemoryExtractor extractor, UserResolver users,
                                  com.qqbot.memory.Db db,
-                                 com.qqbot.memory.MessageEventBus messageEvents) {
+                                 com.qqbot.memory.MessageEventBus messageEvents,
+                                 com.qqbot.review.FactReviewService factReviews) {
         this.facts = facts;
         this.summaries = summaries;
         this.messages = messages;
@@ -47,6 +49,7 @@ public class MemoryAdminController {
         this.users = users;
         this.db = db;
         this.messageEvents = messageEvents;
+        this.factReviews = factReviews;
     }
 
     @GetMapping("/facts")
@@ -105,12 +108,29 @@ public class MemoryAdminController {
 
     @GetMapping("/facts/pending")
     public Map<String, Object> pendingFacts(@RequestParam(required = false) Long qqId) {
-        long uid = users.resolve(qqId);
-        List<Fact> list = facts.pending(uid);
+        Map<Long, String> nicknames = nicknames();
+        List<Map<String, Object>> items = new ArrayList<>();
+        for (Fact f : facts.pendingAll()) {
+            items.add(toJson(f, nicknames.get(f.qqId())));
+        }
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("items", list.stream().map(this::toJson).toList());
-        body.put("total", list.size());
+        body.put("items", items);
+        body.put("total", items.size());
         return body;
+    }
+
+    /** 让机器人结合前一天的聊天记录审核待确认记忆 */
+    @PostMapping("/facts/review-pending")
+    public Map<String, Object> reviewPending(@RequestParam(required = false) String day) {
+        try {
+            return factReviews.run(day == null || day.isBlank()
+                    ? java.time.LocalDate.now().minusDays(1).toString() : day);
+        } catch (Exception e) {
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("ok", false);
+            body.put("message", e.getMessage());
+            return body;
+        }
     }
 
     @PostMapping("/facts")
