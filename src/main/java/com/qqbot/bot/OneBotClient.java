@@ -199,6 +199,32 @@ public class OneBotClient {
         return response.path("data");
     }
 
+    /** 取语音文件（转成 mp3 的 base64），失败返回 null */
+    public byte[] getRecord(String file) {
+        try {
+            ObjectNode params = mapper.createObjectNode();
+            params.put("file", file);
+            params.put("out_format", "mp3");
+            JsonNode response = callAction("get_record", params, 30_000);
+            String b64 = response.path("data").path("base64").asText("");
+            if (b64.isBlank()) {
+                return null;
+            }
+            if (b64.startsWith("base64://")) {
+                b64 = b64.substring("base64://".length());
+            } else {
+                int comma = b64.indexOf("base64,");
+                if (b64.startsWith("data:") && comma > 0) {
+                    b64 = b64.substring(comma + "base64,".length());
+                }
+            }
+            return java.util.Base64.getDecoder().decode(b64);
+        } catch (Exception e) {
+            log.warn("获取语音失败: {}", e.getMessage());
+            return null;
+        }
+    }
+
     /** 改机器人昵称 */
     public void setNickname(String nickname) {
         ObjectNode params = mapper.createObjectNode();

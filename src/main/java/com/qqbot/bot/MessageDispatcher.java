@@ -38,6 +38,7 @@ public class MessageDispatcher {
     private final com.qqbot.topic.TopicBlockService topicBlock;
     private final com.qqbot.memory.FriendRequestStore friendRequests;
     private final com.qqbot.profile.BotProfileService profileService;
+    private final com.qqbot.voice.AsrService asr;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -66,6 +67,7 @@ public class MessageDispatcher {
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
                              com.qqbot.memory.FriendRequestStore friendRequests,
                              com.qqbot.profile.BotProfileService profileService,
+                             com.qqbot.voice.AsrService asr,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist) {
         this.chatService = chatService;
@@ -79,6 +81,7 @@ public class MessageDispatcher {
         this.topicBlock = topicBlock;
         this.friendRequests = friendRequests;
         this.profileService = profileService;
+        this.asr = asr;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -138,6 +141,24 @@ public class MessageDispatcher {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
 
+                if (incoming.records() != null && !incoming.records().isEmpty()) {
+                    StringBuilder heard = new StringBuilder();
+                    int n = 0;
+                    for (String file : incoming.records()) {
+                        if (n++ >= 2) {
+                            break;
+                        }
+                        byte[] audio = registry.get(botId) == null ? null : registry.get(botId).getRecord(file);
+                        String text = audio == null ? "" : asr.transcribe(audio);
+                        if (text.isBlank()) {
+                            heard.append("（对方发来一条语音，但没听清）");
+                        } else {
+                            heard.append("（对方发来语音说：").append(text).append("）");
+                        }
+                    }
+                    userText = (userText + " " + heard).trim();
+                }
+
                 if (handleProfileCommand(botId, userId, userText, incoming.images())) {
                     return;
                 }
@@ -163,7 +184,8 @@ public class MessageDispatcher {
                     // 让历史记录里能看出「这里发过图」
                     userText = "【图片】" + userText;
                 }
-                String userKind = hasImage ? "image" : "text";
+                boolean hasVoice = incoming.records() != null && !incoming.records().isEmpty();
+                String userKind = hasVoice ? "voice" : (hasImage ? "image" : "text");
 
                 if (userText.isBlank()) {
                     return;
@@ -286,7 +308,7 @@ public class MessageDispatcher {
         return false;
     }
 
-    private record Incoming(String text, java.util.List<String> images) {
+    private record Incoming(String text, java.util.List<String> images, java.util.List<String> records) {
     }
 
     /** 拆出文本与图片地址；图片交给 ImageService 转成文字描述 */
@@ -294,6 +316,7 @@ public class MessageDispatcher {
         JsonNode message = event.path("message");
         StringBuilder sb = new StringBuilder();
         java.util.List<String> images = new java.util.ArrayList<>();
+        java.util.List<String> records = new java.util.ArrayList<>();
         if (message.isArray()) {
             for (JsonNode seg : message) {
                 String type = seg.path("type").asText();
@@ -307,6 +330,14 @@ public class MessageDispatcher {
                     if (!url.isBlank()) {
                         images.add(url);
                     }
+                } else if ("record".equals(type)) {
+                    String file = seg.path("data").path("file").asText("");
+                    if (file.isBlank()) {
+                        file = seg.path("data").path("url").asText("");
+                    }
+                    if (!file.isBlank()) {
+                        records.add(file);
+                    }
                 } else if ("face".equals(type)) {
                     sb.append("[表情]");
                 }
@@ -314,7 +345,7 @@ public class MessageDispatcher {
         } else if (message.isTextual()) {
             sb.append(message.asText());
         }
-        return new Incoming(sb.toString().trim(), images);
+        return new Incoming(sb.toString().trim(), images, records);
     }
 
     private void bumpCounter() {

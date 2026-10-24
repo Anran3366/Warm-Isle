@@ -800,3 +800,10 @@
 - 变更：表情包按 SHA-256 去重，自动收集时重复图片直接跳过；启动时补齐哈希并清理已存在的重复文件；审核「拒绝」改为直接删除表情
 - 影响：后端（SharedDb/EmojiStore/EmojiService/EmojiController）/ 前端（EmojiView）
 - 提交：0d364bc
+
+## 2026-10-25 02:05
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：支持听懂语音——收到语音消息时用 NapCat get_record 取音频，走小米 MiMo-V2.5-ASR 转文字后再交给模型回复
+- 影响：后端（AsrService/OneBotClient/MessageDispatcher）
+- 提交：待填
