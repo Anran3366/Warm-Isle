@@ -110,7 +110,7 @@ import { useRoute, useRouter } from 'vue-router'
 import {
   Odometer, User, Collection, PictureRounded, Microphone,
   ChatDotRound, ChatLineSquare, Setting, Document, Moon, Sunny, Expand, InfoFilled,
-  CircleClose, Files, Cellphone, MagicStick, TrendCharts
+  CircleClose, Files, Cellphone, MagicStick, TrendCharts, Connection
 } from '@element-plus/icons-vue'
 import { api } from '@/api/client'
 import { normalizeStatus } from '@/api/adapters'
@@ -138,6 +138,7 @@ const menuItems = [
   { path: '/account', icon: 'Cellphone', label: '机器人账号' },
   { path: '/persona', icon: 'User', label: '人设' },
   { path: '/memory', icon: 'Collection', label: '记忆' },
+  { path: '/relation', icon: 'Connection', label: '关系与心情' },
   { path: '/knowledge', icon: 'Files', label: '知识库' },
   { path: '/emoji', icon: 'PictureRounded', label: '表情包' },
   { path: '/voice', icon: 'Microphone', label: '语音' },
@@ -155,6 +156,7 @@ const routeLoaders: Record<string, () => Promise<any>> = {
   '/chat': () => import('@/views/ChatView.vue'),
   '/persona': () => import('@/views/PersonaView.vue'),
   '/memory': () => import('@/views/MemoryView.vue'),
+  '/relation': () => import('@/views/RelationView.vue'),
   '/emoji': () => import('@/views/EmojiView.vue'),
   '/voice': () => import('@/views/VoiceView.vue'),
   '/push': () => import('@/views/PushView.vue'),

@@ -21,6 +21,7 @@ const router = createRouter({
         { path: 'voice', name: 'voice', component: () => import('@/views/VoiceView.vue'), meta: { title: '语音' } },
         { path: 'push', name: 'push', component: () => import('@/views/PushView.vue'), meta: { title: '主动消息' } },
         { path: 'review', name: 'review', component: () => import('@/views/ReviewView.vue'), meta: { title: '每日复盘' } },
+        { path: 'relation', name: 'relation', component: () => import('@/views/RelationView.vue'), meta: { title: '关系与心情' } },
         { path: 'expression', name: 'expression', component: () => import('@/views/ExpressionView.vue'), meta: { title: '人格表达' } },
         { path: 'topic-block', name: 'topic-block', component: () => import('@/views/TopicBlockView.vue'), meta: { title: '话题屏蔽' } },
         { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },

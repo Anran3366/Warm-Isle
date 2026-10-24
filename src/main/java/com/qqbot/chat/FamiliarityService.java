@@ -15,6 +15,32 @@ public class FamiliarityService {
         this.messages = messages;
     }
 
+    /** 后台展示：等级、消息数、认识天数、进度 */
+    public java.util.Map<String, Object> levelInfo(long qqId) {
+        int count = messages.countUser(qqId);
+        int days = messages.daysSinceFirst(qqId);
+        int level;
+        String label;
+        if (count <= 10 || days == 0) {
+            level = 1; label = "刚认识";
+        } else if (count < 60 || days <= 3) {
+            level = 2; label = "聊过几次";
+        } else if (count < 300 || days <= 14) {
+            level = 3; label = "比较熟";
+        } else {
+            level = 4; label = "很熟";
+        }
+        int progress = Math.min(100, (int) Math.round(Math.min(1.0, count / 300.0) * 100));
+        java.util.Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("level", level);
+        m.put("label", label);
+        m.put("messageCount", count);
+        m.put("days", days);
+        m.put("progress", progress);
+        m.put("hint", hint(qqId));
+        return m;
+    }
+
     /** 给提示词用的一句话 */
     public String hint(long qqId) {
         int count = messages.countUser(qqId);

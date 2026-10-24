@@ -94,6 +94,27 @@ public class MoodService {
         log.debug("mood 更新 qqId={} {} -> {}", qqId, current, next);
     }
 
+    /** 后台展示用：-1..1 的值 + 标签 */
+    public java.util.Map<String, Object> info(long qqId) {
+        double m = mood(qqId);
+        String label;
+        if (m >= 0.45) {
+            label = "很好";
+        } else if (m >= 0.15) {
+            label = "不错";
+        } else if (m <= -0.45) {
+            label = "很低落";
+        } else if (m <= -0.15) {
+            label = "有点低落";
+        } else {
+            label = "一般";
+        }
+        java.util.Map<String, Object> r = new java.util.LinkedHashMap<>();
+        r.put("value", Math.round(m * 100) / 100.0);
+        r.put("label", label);
+        return r;
+    }
+
     /** 用一句话描述心情，供 prompt 使用 */
     public String describe(long qqId) {
         double m = mood(qqId);

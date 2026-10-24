@@ -751,3 +751,10 @@
 - 变更：拟人化四项——熟悉度分级注入提示词；每日生活小事库；回复防重复改写；每日复盘新增「像真人」评分
 - 影响：后端（FamiliarityService/LifeEventService/PromptBuilder/ChatService/DailyReviewService/Db）/ 前端（ReviewView）
 - 提交：7f3357d
+
+## 2026-10-24 18:05
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增「关系与心情」页面，按用户展示熟悉度等级/进度、聊天条数、认识天数、当前心情和语气说明
+- 影响：后端（RelationController/FamiliarityService/MoodService）/ 前端（RelationView/路由/菜单）
+- 提交：待填
