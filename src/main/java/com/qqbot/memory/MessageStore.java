@@ -219,6 +219,20 @@ public class MessageStore {
         }
     }
 
+    /** 有聊天的天数（按日期去重） */
+    public int activeDays(long qqId) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT COUNT(DISTINCT substr(created_at,1,10)) FROM messages WHERE qq_id=?")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getInt(1) : 0;
+            }
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
     /** 第一次聊天到现在的天数（没有记录返回 0） */
     public int daysSinceFirst(long qqId) {
         try (Connection c = db.open();

@@ -19,13 +19,15 @@ public class FamiliarityService {
     public java.util.Map<String, Object> levelInfo(long qqId) {
         int count = messages.countUser(qqId);
         int days = messages.daysSinceFirst(qqId);
+        int active = messages.activeDays(qqId);
+        int score = count + active * 30;
         int level;
         String label;
-        if (count <= 10) {
+        if (score <= 10) {
             level = 1; label = "刚认识";
-        } else if (count < 60) {
+        } else if (score < 60) {
             level = 2; label = "聊过几次";
-        } else if (count < 300) {
+        } else if (score < 300) {
             level = 3; label = "比较熟";
         } else {
             level = 4; label = "很熟";
@@ -45,13 +47,15 @@ public class FamiliarityService {
     public String hint(long qqId) {
         int count = messages.countUser(qqId);
         int days = messages.daysSinceFirst(qqId);
-        if (count <= 10) {
+        int active = messages.activeDays(qqId);
+        int score = count + active * 30;
+        if (score <= 10) {
             return "关系阶段：刚认识。语气客气一点，别太自来熟，不随便开玩笑。";
         }
-        if (count < 60) {
+        if (score < 60) {
             return "关系阶段：聊过几次。可以放松一点，开始有一点玩笑，但不要过分亲昵。";
         }
-        if (count < 300) {
+        if (score < 300) {
             return "关系阶段：比较熟。可以互怼、起外号、说话更短更直接，不用每句都客气。";
         }
         return "关系阶段：很熟。说话随意，会拆台、会怼人、也会直接关心；不用解释太多。";

@@ -273,13 +273,18 @@ public class MessageDispatcher {
                                     composer.sleep(composer.betweenDelay());
                                 }
                             }
-                            if (emojiIntent != null && !emojiIntent.isBlank()) {
-                                if (!emojiReplier.sendChosen(userId, emojiIntent, client)) {
-                                    emojiReplier.maybeSend(userId, userText, client);
-                                }
-                            } else {
+                        } else {
+                            composer.sleep(600);
+                        }
+                        // 语音之后也可以补一张表情
+                        if (emojiIntent != null && !emojiIntent.isBlank()) {
+                            if (!emojiReplier.sendChosen(userId, emojiIntent, client)) {
                                 emojiReplier.maybeSend(userId, userText, client);
                             }
+                        } else if (!voiceSent) {
+                            emojiReplier.maybeSend(userId, userText, client);
+                        } else if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.35) {
+                            emojiReplier.maybeSend(userId, userText, client);
                         }
                     }
                 }
