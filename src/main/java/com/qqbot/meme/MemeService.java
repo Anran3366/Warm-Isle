@@ -143,17 +143,26 @@ public class MemeService {
         if (cached != null) {
             return cached;
         }
-        List<SearxClient.Result> results = searx.search(entity + " 是什么梗 什么意思", false);
-        if (results.isEmpty()) {
-            return null;
-        }
         StringBuilder sb = new StringBuilder();
-        for (int i = 0; i < Math.min(5, results.size()); i++) {
-            sb.append(results.get(i).title()).append("：").append(results.get(i).content()).append('\n');
+        String plain = entity.replace("是", " ").replace("的", " ").trim();
+        for (String q : new String[]{entity + " 是什么梗", entity + " 出处", plain + " 梗 解释"}) {
+            for (SearxClient.Result r : searx.search(q, false)) {
+                sb.append(r.title()).append("：").append(r.content()).append('\n');
+                if (sb.length() > 3500) {
+                    break;
+                }
+            }
+            if (sb.length() > 800) {
+                break;
+            }
+        }
+        if (sb.length() < 50) {
+            return null;
         }
         try {
             var r = llm.chat(List.of(
-                    Map.of("role", "system", "content", "你用一句不超过40字的话解释这个梗，口语化，不要客套。"),
+                    Map.of("role", "system", "content",
+                            "先弄清这个人/事是谁，再解释这个梗为什么好笑。输出一句话，不超过60字，口语化。"),
                     Map.of("role", "user", "content", sb.toString())), 0.3, 120);
             String text = r.content() == null ? "" : r.content().trim();
             if (!text.isBlank()) {
@@ -167,7 +176,14 @@ public class MemeService {
     }
 
     private byte[] findImage(long userId, String entity) {
-        List<SearxClient.Result> results = searx.search(entity + " 表情包", true);
+        java.util.List<SearxClient.Result> results = new java.util.ArrayList<>();
+        String plain = entity.replace("是", " ").replace("的", " ").trim();
+        for (String q : new String[]{entity + " 表情包", plain + " 表情包"}) {
+            results.addAll(searx.search(q, true));
+            if (results.size() >= 8) {
+                break;
+            }
+        }
         int tried = 0;
         for (SearxClient.Result r : results) {
             if (tried++ >= 5) {
