@@ -34,8 +34,8 @@ public class UsageStore {
             ps.setInt(2, inputTokens);
             ps.setInt(3, outputTokens);
             ps.setDouble(4, cost);
-'            ps.setLong(5, qqId);
-            ps.setString(6, LocalDateTime.now().format(TS));'
+            ps.setLong(5, qqId);
+            ps.setString(6, LocalDateTime.now().format(TS));
             ps.executeUpdate();
         } catch (Exception e) {
             // 计费失败不应影响聊天

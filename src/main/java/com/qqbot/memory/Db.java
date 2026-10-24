@@ -313,8 +313,8 @@ public class Db {
             "ALTER TABLE facts ADD COLUMN review_note TEXT",
             "ALTER TABLE chat_review ADD COLUMN human_score INTEGER",
             "ALTER TABLE messages ADD COLUMN emoji_id INTEGER",
-            '"ALTER TABLE messages ADD COLUMN voice_file TEXT",
-            "ALTER TABLE usage ADD COLUMN qq_id INTEGER",'
+            "ALTER TABLE messages ADD COLUMN voice_file TEXT",
+            "ALTER TABLE usage ADD COLUMN qq_id INTEGER",
             "UPDATE facts SET category='profile' WHERE category IN ('基本信息','工作学习','健康')",
             "UPDATE facts SET category='preference' WHERE category='偏好'",
             "UPDATE facts SET category='relationship' WHERE category='关系'",
