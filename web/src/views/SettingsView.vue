@@ -5,6 +5,20 @@
     </div>
 
     <template v-else-if="!error">
+      <div class="card form-card access-card" :class="{ active: accessOpen }">
+        <div class="access-head">
+          <div>
+            <h3 class="section-title">试运行 · 一键放通</h3>
+            <p class="access-hint">
+              打开后：自动通过好友申请，任何好友都能直接聊天（不再看白名单）。
+              关闭后恢复白名单限制。
+            </p>
+          </div>
+          <el-switch v-model="accessOpen" size="large" @change="(v: any) => saveAccess(!!v)" />
+        </div>
+        <p v-if="accessOpen" class="access-warn">当前处于放通状态，所有好友都能和机器人聊天</p>
+      </div>
+
       <div class="card form-card">
         <h3 class="section-title">外观设置</h3>
         <el-form label-width="120px" class="settings-form">
@@ -158,6 +172,7 @@ const { themeMode, colorTheme, setThemeMode, setColorTheme } = useTheme()
 
 const form = ref<Settings>(normalizeSettings(DEFAULT_SETTINGS))
 const loading = ref(true)
+const accessOpen = ref(false)
 const saving = ref(false)
 const error = ref('')
 let suppressDirty = false
@@ -165,6 +180,25 @@ let suppressDirty = false
 watch(form, () => {
   if (!suppressDirty) markDirty()
 }, { deep: true })
+
+async function loadAccess() {
+  try {
+    const r = await api<{ open: boolean }>('/access')
+    accessOpen.value = !!r.open
+  } catch {
+    accessOpen.value = false
+  }
+}
+
+async function saveAccess(val: boolean) {
+  try {
+    await api('/access', { method: 'PUT', body: { open: val } })
+    ElMessage.success(val ? '已开启放通：自动加好友 + 不限白名单' : '已关闭放通，恢复白名单限制')
+  } catch (e: any) {
+    accessOpen.value = !val
+    ElMessage.error(e?.message ?? '保存失败')
+  }
+}
 
 async function loadData() {
   loading.value = true
@@ -244,10 +278,16 @@ async function changePassword() {
 
 onMounted(() => {
   loadData()
+  loadAccess()
 })
 </script>
 
 <style scoped>
+.access-card { border: 1px solid var(--c-border); transition: border-color .2s; }
+.access-card.active { border-color: #e6a23c; box-shadow: 0 0 0 3px rgba(230,162,60,.12); }
+.access-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; }
+.access-hint { margin: 6px 0 0; font-size: 12.5px; color: var(--c-text-2); line-height: 1.7; max-width: 620px; }
+.access-warn { margin: 12px 0 0; font-size: 12.5px; color: #e6a23c; }
 .settings-page { display: flex; flex-direction: column; gap: 16px; }
 '.form-card { max-width: 600px; }
 .wl-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; min-height: 24px; align-items: center; }

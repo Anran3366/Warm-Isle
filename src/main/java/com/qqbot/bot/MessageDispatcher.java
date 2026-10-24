@@ -42,6 +42,7 @@ public class MessageDispatcher {
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
+    private final com.qqbot.settings.AccessService access;
 
     private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
         Thread t = new Thread(r, "bot-reply");
@@ -69,7 +70,8 @@ public class MessageDispatcher {
                              com.qqbot.profile.BotProfileService profileService,
                              com.qqbot.voice.AsrService asr,
                              BotProperties props,
-                             com.qqbot.settings.WhitelistService whitelist) {
+                             com.qqbot.settings.WhitelistService whitelist,
+                             com.qqbot.settings.AccessService access) {
         this.chatService = chatService;
         this.registry = registry;
         this.proactive = proactive;
@@ -85,6 +87,7 @@ public class MessageDispatcher {
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
+        this.access = access;
     }
 
     public void onEvent(long botId, JsonNode event) {
@@ -100,6 +103,18 @@ public class MessageDispatcher {
                 if (from > 0) {
                     friendRequests.insert(flag, from, "", comment);
                     log.info("收到好友申请 botId={} from={} comment={}", botId, from, comment);
+                    if (access.open()) {
+                        try {
+                            com.qqbot.bot.OneBotClient c = registry.get(botId);
+                            if (c != null) {
+                                c.setFriendAddRequest(flag, true, null);
+                                friendRequests.markByFlag(flag, "approved");
+                                log.info("试运行放通：已自动通过 {} 的好友申请", from);
+                            }
+                        } catch (Exception e) {
+                            log.warn("自动通过好友申请失败: {}", e.getMessage());
+                        }
+                    }
                 }
             }
             return;
@@ -253,6 +268,9 @@ public class MessageDispatcher {
 
     private boolean allowed(long userId) {
         try {
+            if (access.open()) {
+                return true;
+            }
             return whitelist.allows(userId);
         } catch (Exception e) {
             log.warn("读取白名单失败，按放行处理: {}", e.getMessage());

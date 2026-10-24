@@ -98,6 +98,21 @@ public class FriendRequestStore {
         }
     }
 
+    public void markByFlag(String flag, String status) {
+        if (flag == null || flag.isBlank()) {
+            return;
+        }
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE friend_request SET status=? WHERE flag=?")) {
+            ps.setString(1, status);
+            ps.setString(2, flag);
+            ps.executeUpdate();
+        } catch (Exception ignored) {
+            // 忽略
+        }
+    }
+
     public void mark(long id, String status) {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(

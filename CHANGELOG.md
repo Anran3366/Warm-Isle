@@ -807,3 +807,10 @@
 - 变更：支持听懂语音——收到语音消息时用 NapCat get_record 取音频，走小米 MiMo-V2.5-ASR 转文字后再交给模型回复
 - 影响：后端（AsrService/OneBotClient/MessageDispatcher）
 - 提交：93a3cfa
+
+## 2026-10-25 02:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增「试运行·一键放通」开关：开启后自动通过好友申请，并允许所有好友直接聊天（绕过白名单）；关闭恢复原限制
+- 影响：后端（AccessService/AccessController/MessageDispatcher/FriendRequestStore）/ 前端（SettingsView）
+- 提交：待填
