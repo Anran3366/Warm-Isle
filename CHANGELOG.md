@@ -932,4 +932,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：登录页改为与后台一致的暖色主题（去掉蓝黑粒子背景），并适配手机
 - 影响：前端（LoginView）
-- 提交：待填
+- 提交：c651468
