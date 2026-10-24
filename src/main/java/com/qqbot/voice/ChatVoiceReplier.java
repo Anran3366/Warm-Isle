@@ -16,7 +16,7 @@ import java.util.concurrent.ThreadLocalRandom;
 
 /**
  * 聊天里偶尔用语音回：你明确要语音时一定发；夜间按可配置概率发；其余发文字。
- * 频控：两次语音至少 4 小时，每天最多 3 条。
+ * 频控：两次语音至少 90 分钟，每天最多 3 条；对方明确要语音时跳过间隔限制。
  */
 @Service
 public class ChatVoiceReplier {
@@ -57,10 +57,11 @@ public class ChatVoiceReplier {
             if (!Boolean.parseBoolean(sharedSettings.get("voice.chatEnabled", "true"))) {
                 return false;
             }
-            if (!rollChance(userId)) {
+            boolean wantsVoice = wantsVoice(userId, userText);
+            if (!wantsVoice && !rollChance(userId)) {
                 return false;
             }
-            if (!withinLimits()) {
+            if (!withinLimits(wantsVoice)) {
                 return false;
             }
 
@@ -148,10 +149,44 @@ public class ChatVoiceReplier {
         return ThreadLocalRandom.current().nextDouble() < probability;
     }
 
-    private boolean withinLimits() {
+    /** 对方明确要语音（含上一两句里提过） */
+    private boolean wantsVoice(long userId, String userText) {
+        if (hasVoiceIntent(userText)) {
+            return true;
+        }
+        try {
+            java.util.List<com.qqbot.chat.ChatMessage> recent = messages.recent(userId, 4);
+            for (com.qqbot.chat.ChatMessage m : recent) {
+                if ("user".equals(m.role()) && hasVoiceIntent(m.content())) {
+                    return true;
+                }
+            }
+        } catch (Exception ignored) {
+            // 读历史失败就只看当前这句
+        }
+        return false;
+    }
+
+    private boolean hasVoiceIntent(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        for (String kw : new String[]{"语音", "发段", "发条", "听你说话", "听你说", "说句话",
+                "说一句", "声音", "录一段", "唱两句", "念一段"}) {
+            if (text.contains(kw)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private boolean withinLimits(boolean ignoreGap) {
         int limit = props.getVoice().getDailyLimit();
         if (limit <= 0 || dailyCount() >= limit) {
             return false;
+        }
+        if (ignoreGap) {
+            return true;
         }
         String last = settings.get("voice.lastChatAt", null);
         if (last == null || last.isBlank()) {
@@ -159,7 +194,7 @@ public class ChatVoiceReplier {
         }
         try {
             LocalDateTime t = LocalDateTime.parse(last, TS);
-            return Duration.between(t, LocalDateTime.now()).toHours() >= 4;
+            return Duration.between(t, LocalDateTime.now()).toMinutes() >= 90;
         } catch (Exception e) {
             return true;
         }

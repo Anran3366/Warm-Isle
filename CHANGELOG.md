@@ -716,3 +716,10 @@
 - 变更：说说草稿与发布历史显示定向受众的 QQ 和昵称（仅TA可见时不再只有一个标签）
 - 影响：后端（QzoneExpressionService）/ 前端（ExpressionView）
 - 提交：bfd106a
+
+## 2026-10-24 16:25
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：语音回复新增「明确要语音」检测（当前句或最近 4 条内出现语音/发段/听你说话等词时强制发语音，跳过间隔限制）；两次语音最小间隔从 4 小时降到 90 分钟
+- 影响：后端（ChatVoiceReplier）
+- 提交：待填
