@@ -186,6 +186,7 @@ export function normalizeMessage(raw: unknown): ChatMessage {
     role: value.role === 'assistant' ? 'assistant' : 'user',
     content: String(value.content ?? ''),
     kind: String(value.kind ?? 'text'),
+    emojiId: value.emojiId != null ? Number(value.emojiId) : null,
     createdAt: createdAt.includes('T') ? createdAt : createdAt.replace(' ', 'T')
   }
 }
