@@ -827,4 +827,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：回复拆分支持 1-5 条并按长度/随机决定条数；提示词放宽到最多 5 句，要求每句完整、不留半句
 - 影响：后端（ReplyComposer/PromptBuilder）/ 文档
-- 提交：待填
+- 提交：e2302c0
