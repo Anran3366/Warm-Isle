@@ -953,4 +953,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：个人主页升级炫技版——WebGL 暖色流体背景、粒子网络、自定义光标、3D 倾斜卡片、滚动进度、文字入场与跑马灯
 - 影响：站点（site/home）
-- 提交：待填
+- 提交：e6746c9
