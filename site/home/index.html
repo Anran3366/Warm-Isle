@@ -51,7 +51,7 @@
 
   /* Hero */
   .hero{min-height:92vh;display:flex;flex-direction:column;justify-content:center;padding:90px 0 60px;position:relative}
-  .kicker{display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
+  .kicker{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;padding:7px 13px;border-radius:999px;
     background:rgba(255,246,241,.8);border:1px solid #f3d9cc;color:var(--deep);font-size:12.5px;backdrop-filter:blur(8px)}
   .dot{width:6px;height:6px;border-radius:50%;background:#4caf7d;box-shadow:0 0 0 3px rgba(76,175,125,.18);animation:blink 2.4s infinite}
   @keyframes blink{50%{opacity:.35}}
@@ -135,9 +135,12 @@
     section{padding:56px 0}
     .scroll-hint{display:none}
   }
+  /* 关闭动画时也要把内容显示出来，不能停在初始隐藏状态 */
   @media (prefers-reduced-motion:reduce){
-    *{animation:none!important;transition:none!important}
-    .reveal{opacity:1;transform:none}
+    .line span{transform:none!important;animation:none!important}
+    .lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
+    .reveal{opacity:1;transform:none;transition:none}
+    .mouse::after,.dot,.logo i,.grad,.track{animation:none!important}
   }
 </style>
 </head>
