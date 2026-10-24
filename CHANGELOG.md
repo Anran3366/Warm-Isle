@@ -708,4 +708,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：人格表达新增「每日自动生成说说」配置（0-5 条/天，每小时检查）；新增待审核说说表格，可改受众、发布、删除
 - 影响：后端（ExpressionConfig/QzoneExpressionService/ExpressionController）/ 前端（ExpressionView）
-- 提交：待填
+- 提交：5bceab8
