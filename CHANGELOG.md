@@ -792,4 +792,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：时间分段调整——18:00-20:00 为傍晚，禁止“大晚上/这么晚/该睡了”，20:00 后才算晚上；主动消息同步调整并清洗
 - 影响：后端（PromptBuilder/TimeGuard/ProactiveComposer）/ 文档
-- 提交：待填
+- 提交：0fd2857
