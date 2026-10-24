@@ -151,6 +151,16 @@
   .reveal{opacity:0;transform:translateY(22px);transition:opacity .7s,transform .7s}
   .reveal.in{opacity:1;transform:none}
   footer{padding:44px 0 60px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px;text-align:center}
+  .sticker-gender{margin-top:26px}
+  .sg-label{display:inline-block;font-size:12.5px;color:var(--accent);letter-spacing:2px;margin-bottom:12px}
+  .sticker-grid{display:grid;grid-template-columns:repeat(9,1fr);gap:10px}
+  .sticker-grid figure{margin:0;text-align:center}
+  .sticker-grid img{width:100%;border-radius:12px;display:block;background:#fdf6ec;
+    transition:transform .25s var(--ease),box-shadow .25s}
+  .sticker-grid img:hover{transform:translateY(-4px) scale(1.04);box-shadow:0 10px 22px rgba(180,130,110,.2)}
+  .sticker-grid figcaption{font-size:12px;color:var(--muted);margin-top:5px}
+  @media(max-width:900px){.sticker-grid{grid-template-columns:repeat(3,1fr)}}
+
   @media(max-width:640px){.hero{padding:76px 0 40px}.nav a{margin-left:14px;font-size:13px}}
 </style>
 </head>
@@ -222,6 +232,20 @@
       <div class="step"><b>3</b><p>拼上人设、记忆、最近上下文，交给模型生成。</p></div>
       <div class="step"><b>4</b><p>拆成几条短消息，按打字节奏发出去。</p></div>
       <div class="step"><b>5</b><p>聊完把新事实写进记忆，供以后使用。</p></div>
+    </div>
+  </section>
+
+  <section id="stickers" class="reveal">
+    <p class="sec-title">STICKERS</p>
+    <h2>它会这样回你</h2>
+    <p class="sec-desc">同一套表情，两种形象。点开聊天时，它会按时段和语境挑一张。</p>
+    <div class="sticker-gender">
+      <span class="sg-label">男生版</span>
+      <div class="sticker-grid" id="gridMale"></div>
+    </div>
+    <div class="sticker-gender">
+      <span class="sg-label">女生版</span>
+      <div class="sticker-grid" id="gridFemale"></div>
     </div>
   </section>
 
@@ -329,6 +353,20 @@
   const mascotImg = document.getElementById('mascotImg');
   if (heroImg) heroImg.src = '/xiaoman/assets/xiaoman-' + gender + '.webp';
   if (mascotImg) mascotImg.src = '/xiaoman/assets/mascot-' + gender + '.png';
+
+  /* 表情包展示 */
+  const stickerLabels = ['困', '无语', '偷笑', '疑惑', '委屈', '认真听', '害羞', '摆手', '在呢'];
+  function fillStickers(id, gender) {
+    const box = document.getElementById(id);
+    if (!box) return;
+    box.innerHTML = stickerLabels.map((label, i) => {
+      const no = String(i + 1).padStart(2, '0');
+      return '<figure><img src="/xiaoman/assets/stickers/' + gender + '-' + no
+        + '.png" alt="' + label + '" loading="lazy"><figcaption>' + label + '</figcaption></figure>';
+    }).join('');
+  }
+  fillStickers('gridMale', 'male');
+  fillStickers('gridFemale', 'female');
 
   document.getElementById('year').textContent=new Date().getFullYear();
 })();
