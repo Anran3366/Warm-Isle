@@ -61,7 +61,7 @@ public class ChatVoiceReplier {
             if (!wantsVoice && !rollChance(userId)) {
                 return false;
             }
-            if (!withinLimits(wantsVoice)) {
+            if (!withinLimits(wantsVoice, userId)) {
                 return false;
             }
 
@@ -78,7 +78,7 @@ public class ChatVoiceReplier {
             }
             byte[] wav = voice.synthesizeStyled(text, style);
             client.sendPrivateRecord(userId, wav);
-            markUsed();
+            markUsed(userId);
             messages.markLastAsVoice(userId);
             log.info("聊天中发送语音 userId={} 字数={}", userId, text.length());
             return true;
@@ -180,15 +180,15 @@ public class ChatVoiceReplier {
         return false;
     }
 
-    private boolean withinLimits(boolean ignoreGap) {
+    private boolean withinLimits(boolean ignoreGap, long userId) {
         int limit = props.getVoice().getDailyLimit();
-        if (limit <= 0 || dailyCount() >= limit) {
+        if (limit <= 0 || dailyCount(userId) >= limit) {
             return false;
         }
         if (ignoreGap) {
             return true;
         }
-        String last = settings.get("voice.lastChatAt", null);
+        String last = settings.get("voice.lastChatAt:" + userId, null);
         if (last == null || last.isBlank()) {
             return true;
         }
@@ -200,8 +200,8 @@ public class ChatVoiceReplier {
         }
     }
 
-    private int dailyCount() {
-        String date = settings.get("voice.countDate", "");
+    private int dailyCount(long userId) {
+        String date = settings.get("voice.countDate:" + userId, "");
         if (!LocalDate.now().toString().equals(date)) {
             return 0;
         }
@@ -212,11 +212,11 @@ public class ChatVoiceReplier {
         }
     }
 
-    private void markUsed() {
-        settings.set("voice.lastChatAt", LocalDateTime.now().format(TS));
+    private void markUsed(long userId) {
+        settings.set("voice.lastChatAt:" + userId, LocalDateTime.now().format(TS));
         String today = LocalDate.now().toString();
-        int count = settings.get("voice.countDate", "").equals(today) ? dailyCount() + 1 : 1;
-        settings.set("voice.countDate", today);
-        settings.set("voice.count", String.valueOf(count));
+        int count = settings.get("voice.countDate:" + userId, "").equals(today) ? dailyCount(userId) + 1 : 1;
+        settings.set("voice.countDate:" + userId, today);
+        settings.set("voice.count:" + userId, String.valueOf(count));
     }
 }
