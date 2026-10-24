@@ -78,8 +78,8 @@ public class StatusController {
         body.put("persona", persona);
 
         Map<String, Object> memory = new LinkedHashMap<>();
-        memory.put("facts", facts.countActive(uid));
-        memory.put("pending", facts.countPending(uid));
+        memory.put("facts", facts.countAllActive());
+        memory.put("pending", facts.pendingAll().size());
         memory.put("lastExtractedAt", lastExtractedAt(uid));
         body.put("memory", memory);
 
