@@ -737,3 +737,10 @@
 - 变更：待确认记忆显示用户 QQ 与昵称；新增记忆自动审核（每天 06:30 结合前一天聊天判断，通过/拒绝/保留），后台可手动触发
 - 影响：后端（FactReviewService/MemoryAdminController/FactStore/Db）/ 前端（MemoryView）
 - 提交：74a86f1
+
+## 2026-10-24 17:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：提示词新增「别赶人走」：禁止主动结束对话、禁止用「先歇会儿/明天再找你」收尾，只在对方明确要睡或忙时才收
+- 影响：后端（PromptBuilder）/ 文档（prompt-changelog）
+- 提交：待填
