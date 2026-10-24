@@ -674,3 +674,10 @@
 - 变更：提示词新增「时间感」规则并按白天/夜间分档，新增 TimeGuard 兜底改写夜间用语；聊天记录移动端排版适配；人设页新增只读「系统提示词」查看；新增 docs/prompt-changelog.md 与 AGENTS 规则（改提示词必须记日志）
 - 影响：后端（PromptBuilder/ChatService/TimeGuard/PersonaController）/ 前端（PersonaView/ChatView）/ 文档
 - 提交：a89c2db
+
+## 2026-10-24 14:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：机器人账号页新增主人 QQ 设置；主人可在聊天里让机器人改昵称（set_qq_profile）/换头像（set_qq_avatar）；记录形象修改历史，昵称可一键恢复
+- 影响：后端（BotProfileService/MessageDispatcher/OneBotClient/AccountController/Db/ImageService）/ 前端（AccountView）
+- 提交：待填

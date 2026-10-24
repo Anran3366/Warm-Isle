@@ -151,6 +151,11 @@ public class ImageService {
         return "jpg";
     }
 
+    /** 下载图片原始字节（换头像用） */
+    public byte[] fetchRaw(String url) {
+        return download(url);
+    }
+
     private byte[] download(String url) {
         try {
             if (url.startsWith("http://") || url.startsWith("https://")) {

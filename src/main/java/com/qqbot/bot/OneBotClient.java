@@ -199,6 +199,30 @@ public class OneBotClient {
         return response.path("data");
     }
 
+    /** 改机器人昵称 */
+    public void setNickname(String nickname) {
+        ObjectNode params = mapper.createObjectNode();
+        params.put("nickname", nickname);
+        callAction("set_qq_profile", params, 10_000);
+    }
+
+    /** 改机器人头像（base64 数据） */
+    public void setAvatar(byte[] image) {
+        ObjectNode params = mapper.createObjectNode();
+        params.put("file", "base64://" + java.util.Base64.getEncoder().encodeToString(image));
+        callAction("set_qq_avatar", params, 20_000);
+    }
+
+    /** 当前登录信息（昵称等） */
+    public String selfNickname() {
+        try {
+            JsonNode response = callAction("get_login_info", mapper.createObjectNode(), 8_000);
+            return response.path("data").path("nickname").asText("");
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** 好友列表（qq + 昵称 + 备注），用于后台白名单选择 */
     public java.util.List<java.util.Map<String, Object>> getFriendList() {
         JsonNode response = callAction("get_friend_list", mapper.createObjectNode(), 15_000);

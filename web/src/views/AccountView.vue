@@ -28,6 +28,16 @@
             <span v-if="!(whitelists[a.id] ?? []).length" class="wl-empty">未限制（任何人都能聊）</span>
             <el-button link type="primary" size="small" @click="openWl(a)">配置</el-button>
           </div>
+          <div class="wl owner-row">
+            <span class="wl-label">主人 QQ：</span>
+            <el-input
+              v-model="ownerDrafts[a.id]"
+              size="small"
+              placeholder="只有这个号能改头像/昵称"
+              style="width: 200px"
+            />
+            <el-button size="small" @click="saveOwner(a)">保存</el-button>
+          </div>
         </div>
         <div class="actions">
           <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
@@ -219,6 +229,7 @@ const qrRemain = ref(0)
 let qrTicker: number | undefined
 const current = ref<Account | null>(null)
 const whitelists = ref<Record<number, number[]>>({})
+const ownerDrafts = ref<Record<number, string>>({})
 const wlVisible = ref(false)
 const wlAccount = ref<Account | null>(null)
 const wlDraft = ref<number[]>([])
@@ -252,6 +263,10 @@ async function load() {
         const w = await api<{ ids: number[] }>(`/account/${a.id}/whitelist`)
         whitelists.value[a.id] = (w.ids ?? []).map(Number)
       } catch { whitelists.value[a.id] = [] }
+      try {
+        const o = await api<{ qqId: number }>(`/account/${a.id}/owner`)
+        ownerDrafts.value[a.id] = o.qqId ? String(o.qqId) : ''
+      } catch { ownerDrafts.value[a.id] = '' }
     }
     if (current.value) {
       const fresh = items.value.find(x => x.id === current.value!.id)
@@ -420,6 +435,22 @@ async function addDraft() {
   await saveWl(true)
 }
 
+async function saveOwner(a: Account) {
+  const raw = (ownerDrafts.value[a.id] ?? '').trim()
+  const qq = raw ? Number(raw) : 0
+  if (raw && (!qq || Number.isNaN(qq))) {
+    ElMessage.warning('请输入正确的 QQ 号')
+    return
+  }
+  try {
+    await api(`/account/${a.id}/owner`, { method: 'PUT', body: { qqId: qq } })
+    ElMessage.success(qq ? '已设置主人 QQ' : '已清空主人 QQ（谁都不能改形象）')
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e?.message ?? '保存失败')
+  }
+}
+
 async function saveWl(silent = false) {
   if (!wlAccount.value) return
   // 用户可能只输入没点「添加」，保存时把输入框里的号一并收进来
@@ -550,6 +581,7 @@ onBeforeUnmount(stopPoll)
 .wl-tags { display: flex; gap: 6px; flex-wrap: wrap; min-height: 28px; }
 .wl-add { display: flex; gap: 8px; }
 '.wl-tip { margin: 0; font-size: 12px; color: var(--c-text-2); }
+.owner-row { margin-top: 6px; }
 .form-hint { font-size: 12px; color: var(--c-text-2); margin-left: 8px; }
 .danger-title { margin: 0 0 14px; font-size: 14px; font-weight: 600; }
 .delete-hint { margin: 10px 0 0; font-size: 12.5px; line-height: 1.6; color: var(--c-text-2); }

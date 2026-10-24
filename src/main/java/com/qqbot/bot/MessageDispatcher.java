@@ -37,6 +37,7 @@ public class MessageDispatcher {
     private final com.qqbot.emoji.ChatEmojiReplier emojiReplier;
     private final com.qqbot.topic.TopicBlockService topicBlock;
     private final com.qqbot.memory.FriendRequestStore friendRequests;
+    private final com.qqbot.profile.BotProfileService profileService;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -64,6 +65,7 @@ public class MessageDispatcher {
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
                              com.qqbot.memory.FriendRequestStore friendRequests,
+                             com.qqbot.profile.BotProfileService profileService,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist) {
         this.chatService = chatService;
@@ -76,6 +78,7 @@ public class MessageDispatcher {
         this.emojiReplier = emojiReplier;
         this.topicBlock = topicBlock;
         this.friendRequests = friendRequests;
+        this.profileService = profileService;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -134,6 +137,10 @@ public class MessageDispatcher {
             try {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
+
+                if (handleProfileCommand(botId, userId, userText, incoming.images())) {
+                    return;
+                }
 
                 if (hasImage) {
                     ImageService.Result img = imageService.describe(userId, incoming.images(), incoming.text().isBlank());
@@ -229,6 +236,35 @@ public class MessageDispatcher {
             log.warn("读取白名单失败，按放行处理: {}", e.getMessage());
             return true;
         }
+    }
+
+    /** 主人让机器人换昵称/换头像；处理了返回 true */
+    private boolean handleProfileCommand(long botId, long userId, String text, java.util.List<String> images) {
+        OneBotClient client = registry.get(botId);
+        if (client == null || !profileService.isOwner(userId)) {
+            return false;
+        }
+        String t = text == null ? "" : text.trim();
+        try {
+            java.util.regex.Matcher nick = java.util.regex.Pattern
+                    .compile("(?:把|帮我)?(?:名字|昵称)(?:改|换)(?:成|为|叫)?\\s*(.{1,20})$").matcher(t);
+            if (nick.find() && !t.contains("头像")) {
+                String name = nick.group(1).trim();
+                String applied = profileService.changeNickname(userId, name);
+                client.sendPrivate(userId, "改好啦，现在叫「" + applied + "」");
+                return true;
+            }
+            if ((t.contains("换头像") || t.contains("改头像")) && images != null && !images.isEmpty()) {
+                byte[] raw = imageService.fetchRaw(images.get(0));
+                profileService.changeAvatar(userId, raw);
+                client.sendPrivate(userId, "头像换好啦，看看喜不喜欢");
+                return true;
+            }
+        } catch (Exception e) {
+            client.sendPrivate(userId, "没改成：" + e.getMessage());
+            return true;
+        }
+        return false;
     }
 
     private record Incoming(String text, java.util.List<String> images) {

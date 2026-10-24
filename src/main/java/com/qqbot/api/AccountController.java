@@ -15,11 +15,14 @@ public class AccountController {
 
     private final AccountService account;
     private final com.qqbot.settings.WhitelistService whitelistService;
+    private final com.qqbot.profile.BotProfileService profileService;
 
     public AccountController(AccountService account,
-                             com.qqbot.settings.WhitelistService whitelistService) {
+                             com.qqbot.settings.WhitelistService whitelistService,
+                             com.qqbot.profile.BotProfileService profileService) {
         this.account = account;
         this.whitelistService = whitelistService;
+        this.profileService = profileService;
     }
 
     @GetMapping("/list")
@@ -48,6 +51,50 @@ public class AccountController {
         }
         return ResponseEntity.ok().contentType(MediaType.IMAGE_PNG)
                 .header("Cache-Control", "no-store").body(png);
+    }
+
+    /** 主人 QQ：只有这个号能让机器人改头像/昵称 */
+    @GetMapping("/{id}/owner")
+    public Map<String, Object> owner(@PathVariable long id) {
+        return com.qqbot.bot.BotContext.call(id, () -> Map.of("qqId", profileService.ownerQq()));
+    }
+
+    @PutMapping("/{id}/owner")
+    public Map<String, Object> updateOwner(@PathVariable long id,
+                                           @RequestBody(required = false) Map<String, Object> body) {
+        long qq = 0;
+        if (body != null && body.get("qqId") instanceof Number n) {
+            qq = n.longValue();
+        }
+        long finalQq = qq;
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            profileService.setOwner(finalQq);
+            return Map.of("ok", true, "qqId", profileService.ownerQq());
+        });
+    }
+
+    /** 机器人形象：当前昵称 + 修改历史 */
+    @GetMapping("/{id}/profile")
+    public Map<String, Object> profile(@PathVariable long id) {
+        return com.qqbot.bot.BotContext.call(id, () -> {
+            Map<String, Object> body = new java.util.LinkedHashMap<>();
+            body.put("ownerQq", profileService.ownerQq());
+            body.put("history", profileService.history(20));
+            com.qqbot.bot.OneBotClient client = account.client(id);
+            body.put("nickname", client == null ? "" : client.selfNickname());
+            return body;
+        });
+    }
+
+    @PostMapping("/{id}/profile/restore")
+    public Map<String, Object> restoreProfile(@PathVariable long id,
+                                              @RequestBody(required = false) Map<String, Object> body) {
+        long logId = 0;
+        if (body != null && body.get("logId") instanceof Number n) {
+            logId = n.longValue();
+        }
+        long finalLogId = logId;
+        return com.qqbot.bot.BotContext.call(id, () -> profileService.restore(finalLogId));
     }
 
     /** 该机器人账号的好友列表（用于可聊天 QQ 选择） */
