@@ -54,6 +54,15 @@ public class BotProfileService {
         settings.set(OWNER_KEY, qq > 0 ? String.valueOf(qq) : "");
     }
 
+    /** 主人说要换头像但还没发图 */
+    public boolean pendingAvatar() {
+        return "1".equals(settings.get("profile.avatarPending", "0"));
+    }
+
+    public void setPendingAvatar(boolean pending) {
+        settings.set("profile.avatarPending", pending ? "1" : "0");
+    }
+
     public boolean isOwner(long qq) {
         long owner = ownerQq();
         return owner > 0 && owner == qq;

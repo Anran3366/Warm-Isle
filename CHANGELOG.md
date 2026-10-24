@@ -772,3 +772,10 @@
 - 变更：机器人发出的表情包现在记录表情 id 和画面描述，聊天记录里直接显示表情原图；模型也能看到自己发过哪张表情
 - 影响：后端（Db/MessageStore/MessageItem/ChatEmojiReplier）/ 前端（ChatView/types）
 - 提交：d40cdc9
+
+## 2026-10-24 19:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：换头像意图识别扩展到「把头像设置成/用这张」等说法；支持两步——先答应、再发图自动替换，不再只是嘴上答应
+- 影响：后端（MessageDispatcher/BotProfileService）
+- 提交：待填

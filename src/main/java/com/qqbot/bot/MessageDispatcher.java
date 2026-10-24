@@ -254,11 +254,30 @@ public class MessageDispatcher {
                 client.sendPrivate(userId, "改好啦，现在叫「" + applied + "」");
                 return true;
             }
-            if ((t.contains("换头像") || t.contains("改头像")) && images != null && !images.isEmpty()) {
+            boolean avatarIntent = (t.contains("头像") && (t.contains("换") || t.contains("改")
+                    || t.contains("设") || t.contains("用这张") || t.contains("这张图")));
+            if (avatarIntent && images != null && !images.isEmpty()) {
                 byte[] raw = imageService.fetchRaw(images.get(0));
                 profileService.changeAvatar(userId, raw);
+                profileService.setPendingAvatar(false);
                 client.sendPrivate(userId, "头像换好啦，看看喜不喜欢");
                 return true;
+            }
+            if (avatarIntent && (images == null || images.isEmpty())) {
+                profileService.setPendingAvatar(true);
+                client.sendPrivate(userId, "好呀，把图发我，我换上");
+                return true;
+            }
+            // 上一条让我换头像，这一条直接发图（或者只回「是/好」）
+            if (profileService.pendingAvatar() && images != null && !images.isEmpty()) {
+                byte[] raw = imageService.fetchRaw(images.get(0));
+                profileService.changeAvatar(userId, raw);
+                profileService.setPendingAvatar(false);
+                client.sendPrivate(userId, "换好啦，你看看");
+                return true;
+            }
+            if (images != null && !images.isEmpty()) {
+                profileService.setPendingAvatar(false);
             }
         } catch (Exception e) {
             client.sendPrivate(userId, "没改成：" + e.getMessage());
