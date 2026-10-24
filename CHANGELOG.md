@@ -701,4 +701,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：主动消息区分 reach/silence——用户回过后不再用「沉默/你没回我」话术，改为分享自己的小事；时间规则禁止引用旧时间点
 - 影响：后端（ProactiveService/ProactiveComposer）/ 文档
-- 提交：待填
+- 提交：e527d00
