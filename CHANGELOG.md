@@ -694,4 +694,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复主动消息时间错乱——提示词禁止写具体时间点、按时段判断状态；新增 sanitize 去掉「都9.55了」并把白天的「没睡醒」改为「在忙」
 - 影响：后端（ProactiveComposer）/ 文档（prompt-changelog）
-- 提交：待填
+- 提交：e7f5ef4
