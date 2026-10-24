@@ -813,4 +813,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增「试运行·一键放通」开关：开启后自动通过好友申请，并允许所有好友直接聊天（绕过白名单）；关闭恢复原限制
 - 影响：后端（AccessService/AccessController/MessageDispatcher/FriendRequestStore）/ 前端（SettingsView）
-- 提交：待填
+- 提交：aed2b12
