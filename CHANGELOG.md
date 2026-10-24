@@ -680,4 +680,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：机器人账号页新增主人 QQ 设置；主人可在聊天里让机器人改昵称（set_qq_profile）/换头像（set_qq_avatar）；记录形象修改历史，昵称可一键恢复
 - 影响：后端（BotProfileService/MessageDispatcher/OneBotClient/AccountController/Db/ImageService）/ 前端（AccountView）
-- 提交：待填
+- 提交：69a9a3f
