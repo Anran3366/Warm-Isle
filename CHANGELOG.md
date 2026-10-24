@@ -695,3 +695,10 @@
 - 变更：修复主动消息时间错乱——提示词禁止写具体时间点、按时段判断状态；新增 sanitize 去掉「都9.55了」并把白天的「没睡醒」改为「在忙」
 - 影响：后端（ProactiveComposer）/ 文档（prompt-changelog）
 - 提交：e7f5ef4
+
+## 2026-10-24 15:05
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：主动消息区分 reach/silence——用户回过后不再用「沉默/你没回我」话术，改为分享自己的小事；时间规则禁止引用旧时间点
+- 影响：后端（ProactiveService/ProactiveComposer）/ 文档
+- 提交：待填

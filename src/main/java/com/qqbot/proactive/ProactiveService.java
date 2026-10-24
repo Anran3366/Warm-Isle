@@ -216,12 +216,33 @@ public class ProactiveService {
         }
 
         String hook = lastTopic(qqId);
-        String situation = hook == null
-                ? "你们有一阵没说话了，你想主动找个话头，可以说点自己的小事，不要索取回复"
-                : "你想接着「" + hook + "」这事随口聊一句，别像回访";
-        sendBubbles(qqId, split(composeSafe(qqId, situation, hook)), "silence", hook, "text");
+        // 用户在那条主动消息之后回过话 → 这不是「沉默」，只是你想找他聊天
+        boolean userReplied = repliedAfterProactive(st);
+        String situation;
+        String type;
+        if (userReplied) {
+            situation = "你们刚聊完一段时间，你想主动找他说点自己的小事，别说他没回你、也别说他睡了没";
+            type = "reach";
+        } else if (hook == null) {
+            situation = "你们有一阵没说话了，你想主动找个话头，可以说点自己的小事，不要索取回复";
+            type = "silence";
+        } else {
+            situation = "你想接着「" + hook + "」这事随口聊一句，别像回访";
+            type = "silence";
+        }
+        sendBubbles(qqId, split(composeSafe(qqId, situation, hook)), type, hook, "text");
         store.setMode(qqId, ProactiveMode.PING);
         store.setNextEligible(qqId, null);
+    }
+
+    /** 用户是否在上一条主动消息之后说过话 */
+    private boolean repliedAfterProactive(ProactiveState st) {
+        LocalDateTime user = parse(st.lastUserAt());
+        LocalDateTime proactive = parse(st.lastProactiveAt());
+        if (user == null) {
+            return false;
+        }
+        return proactive == null || user.isAfter(proactive);
     }
 
     private LocalDateTime planFirst(long qqId, ProactiveState st, LocalDateTime now) {
