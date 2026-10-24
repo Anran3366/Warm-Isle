@@ -311,26 +311,11 @@
 
   const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)e.target.classList.add('in')}),{threshold:.12});
   document.querySelectorAll('.reveal').forEach(el=>io.observe(el));
-  /* ===== 右下角小满：眼睛跟随鼠标 ===== */
-  const mascot = document.getElementById('mascot');
-  if (mascot) {
+  /* ===== 右下角小满（等 DOM 就绪再初始化） ===== */
+  function initMascot() {
+    const mascot = document.getElementById('mascot');
+    if (!mascot) return;
     const face = mascot.querySelector('.mascot-face');
-    const pupils = mascot.querySelectorAll('.pupil');
-    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (!reduce) {
-      addEventListener('mousemove', e => {
-        const r = face.getBoundingClientRect();
-        const cx = r.left + r.width / 2;
-        const cy = r.top + r.height / 2;
-        const dx = e.clientX - cx;
-        const dy = e.clientY - cy;
-        const dist = Math.hypot(dx, dy) || 1;
-        const max = 4.2;
-        const x = (dx / dist) * Math.min(max, dist / 18);
-        const y = (dy / dist) * Math.min(max, dist / 18);
-        pupils.forEach(p => { p.style.transform = 'translate(' + x.toFixed(2) + 'px,' + y.toFixed(2) + 'px)'; });
-      }, { passive: true });
-    }
     face.addEventListener('click', () => {
       mascot.classList.toggle('open');
       if (mascot.classList.contains('open')) {
@@ -347,12 +332,22 @@
     });
   }
 
-  /* 每次打开随机切换男/女形象 */
-  const gender = Math.random() < 0.5 ? 'male' : 'female';
-  const heroImg = document.getElementById('heroImg');
-  const mascotImg = document.getElementById('mascotImg');
-  if (heroImg) heroImg.src = '/xiaoman/assets/xiaoman-' + gender + '.webp';
-  if (mascotImg) mascotImg.src = '/xiaoman/assets/mascot-' + gender + '.png';
+  /* 每次打开随机切换男/女形象，主形象与挂件保持一致 */
+  function applyGender() {
+    const gender = Math.random() < 0.5 ? 'male' : 'female';
+    const heroImg = document.getElementById('heroImg');
+    const mascotImg = document.getElementById('mascotImg');
+    if (heroImg) heroImg.src = '/xiaoman/assets/xiaoman-' + gender + '.webp';
+    if (mascotImg) mascotImg.src = '/xiaoman/assets/mascot-' + gender + '.png';
+  }
+
+  if (document.readyState === 'loading') {
+    addEventListener('DOMContentLoaded', () => { initMascot(); applyGender(); fillStickersInit(); });
+  } else {
+    initMascot();
+    applyGender();
+    fillStickersInit();
+  }
 
   /* 表情包展示 */
   const stickerLabels = ['困', '无语', '偷笑', '疑惑', '委屈', '认真听', '害羞', '摆手', '在呢'];
@@ -365,8 +360,10 @@
         + '.png" alt="' + label + '" loading="lazy"><figcaption>' + label + '</figcaption></figure>';
     }).join('');
   }
-  fillStickers('gridMale', 'male');
-  fillStickers('gridFemale', 'female');
+  function fillStickersInit() {
+    fillStickers('gridMale', 'male');
+    fillStickers('gridFemale', 'female');
+  }
 
   document.getElementById('year').textContent=new Date().getFullYear();
 })();
