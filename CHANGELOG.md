@@ -939,4 +939,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：登录页保留粒子特效，改为暖色粒子与暖色光晕，与后台配色统一
 - 影响：前端（LoginView）
-- 提交：待填
+- 提交：5d6884a
