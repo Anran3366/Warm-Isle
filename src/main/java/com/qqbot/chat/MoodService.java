@@ -94,6 +94,18 @@ public class MoodService {
         log.debug("mood 更新 qqId={} {} -> {}", qqId, current, next);
     }
 
+    /** 模型判断出的情绪倾向（-1..1），按 0.4 权重并入当前心情 */
+    public void applyModel(long qqId, double score) {
+        if (Double.isNaN(score)) {
+            return;
+        }
+        double normalized = Math.max(-1, Math.min(1, score));
+        double current = mood(qqId);
+        double next = Math.max(-1, Math.min(1, current + normalized * 0.4));
+        save(qqId, next);
+        log.debug("mood 模型更新 qqId={} {} -> {}", qqId, current, next);
+    }
+
     /** 后台展示用：-1..1 的值 + 标签 */
     public java.util.Map<String, Object> info(long qqId) {
         double m = mood(qqId);

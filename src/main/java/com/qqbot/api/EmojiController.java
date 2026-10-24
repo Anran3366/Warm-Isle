@@ -36,13 +36,15 @@ public class EmojiController {
     private final com.qqbot.memory.SettingStore settingsRef;
     private final com.qqbot.emoji.EmojiTagger tagger;
     private final com.qqbot.emoji.EmojiAnalyzer analyzer;
+    private final com.qqbot.image.VisionClient vision;
 
     public EmojiController(EmojiStore store, EmojiService service, com.qqbot.bot.OneBotRegistry registry,
                            UserResolver users, MessageStore messages,
                            com.qqbot.emoji.ChatEmojiReplier chatReplier,
                            com.qqbot.memory.SettingStore settingsRef,
                            com.qqbot.emoji.EmojiTagger tagger,
-                           com.qqbot.emoji.EmojiAnalyzer analyzer) {
+                           com.qqbot.emoji.EmojiAnalyzer analyzer,
+                           com.qqbot.image.VisionClient vision) {
         this.store = store;
         this.service = service;
         this.registry = registry;
@@ -52,6 +54,7 @@ public class EmojiController {
         this.settingsRef = settingsRef;
         this.tagger = tagger;
         this.analyzer = analyzer;
+        this.vision = vision;
     }
 
     @GetMapping
@@ -204,6 +207,44 @@ public class EmojiController {
     }
 
     /** 审核拒绝 = 直接删掉，不再保留「已拒绝」记录 */
+    /** 批量重识别旧表情，补全「文字」描述，每次最多 6 张 */
+    @PostMapping("/redescribe")
+    public Map<String, Object> redescribe() {
+        int done = 0;
+        int failed = 0;
+        for (Emoji e : store.all()) {
+            if (done + failed >= 6) {
+                break;
+            }
+            String desc = e.description() == null ? "" : e.description();
+            if (desc.contains("文字")) {
+                continue;
+            }
+            try {
+                byte[] bytes = service.read(e);
+                String mime = e.path().endsWith(".png") ? "image/png"
+                        : e.path().endsWith(".gif") ? "image/gif" : "image/jpeg";
+                String base64 = java.util.Base64.getEncoder().encodeToString(bytes);
+                String newDesc = vision.describe(base64, mime);
+                if (newDesc == null || newDesc.isBlank() || "[SENSITIVE]".equals(newDesc.trim())) {
+                    failed++;
+                    continue;
+                }
+                String tags = tagger.tag(newDesc).emo();
+                String full = "画面：" + newDesc.trim() + "；情绪：" + tags;
+                store.updateDescription(e.id(), full.length() > 300 ? full.substring(0, 300) : full);
+                done++;
+            } catch (Exception ex) {
+                failed++;
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("ok", true);
+        out.put("updated", done);
+        out.put("failed", failed);
+        return out;
+    }
+
     @PostMapping("/{id}/reject")
     public Map<String, Object> reject(@PathVariable long id) {
         Emoji existing = store.byId(id);

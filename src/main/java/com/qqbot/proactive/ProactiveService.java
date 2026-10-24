@@ -305,6 +305,29 @@ public class ProactiveService {
 
     // ---------------- 发送 ----------------
 
+    /** 中文两字一组算相似度 */
+    private double similarity(String a, String b) {
+        java.util.Set<String> sa = bigrams(a);
+        java.util.Set<String> sb = bigrams(b);
+        if (sa.isEmpty() || sb.isEmpty()) {
+            return 0;
+        }
+        java.util.Set<String> inter = new java.util.HashSet<>(sa);
+        inter.retainAll(sb);
+        java.util.Set<String> union = new java.util.HashSet<>(sa);
+        union.addAll(sb);
+        return union.isEmpty() ? 0 : (double) inter.size() / union.size();
+    }
+
+    private java.util.Set<String> bigrams(String s) {
+        String clean = s.replaceAll("[\\p{Punct}\\s]", "");
+        java.util.Set<String> set = new java.util.HashSet<>();
+        for (int i = 0; i + 1 < clean.length(); i++) {
+            set.add(clean.substring(i, i + 2));
+        }
+        return set;
+    }
+
     private void sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
         Long ctx = com.qqbot.bot.BotContext.get();
         OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
@@ -313,6 +336,14 @@ public class ProactiveService {
             return;
         }
         if (bubbles == null || bubbles.isEmpty()) {
+            return;
+        }
+        // 和上一条主动消息太像就不发了，避免重复
+        String candidate = String.join("", bubbles).trim();
+        String lastProactive = store.lastContent(qqId);
+        if (lastProactive != null && !lastProactive.isBlank()
+                && similarity(lastProactive, candidate) >= 0.72) {
+            log.info("主动消息与上次重复，跳过 qqId={}", qqId);
             return;
         }
         StringBuilder all = new StringBuilder();

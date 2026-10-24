@@ -870,3 +870,10 @@
 - 变更：新增「成本」页面：今日花费/Token、近 7 天花费、按用户花费排行（含昵称）
 - 影响：前端（CostView/路由/菜单）
 - 提交：8735d17
+
+## 2026-10-25 06:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：主动消息增加重复检测；新增旧表情批量重识别接口（补“文字”描述）；心情改为模型异步判断（-1~1，按 0.4 权重并入）
+- 影响：后端（ProactiveService/EmojiController/MoodService/MoodJudge/MessageDispatcher）
+- 提交：待填

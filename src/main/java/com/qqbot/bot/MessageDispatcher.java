@@ -42,6 +42,7 @@ public class MessageDispatcher {
     private final com.qqbot.voice.VoiceFileService voiceFiles;
     private final com.qqbot.memory.MessageStore messages;
     private final com.qqbot.chat.OnboardingService onboarding;
+    private final com.qqbot.chat.MoodJudge moodJudge;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -75,6 +76,7 @@ public class MessageDispatcher {
                              com.qqbot.voice.VoiceFileService voiceFiles,
                              com.qqbot.memory.MessageStore messages,
                              com.qqbot.chat.OnboardingService onboarding,
+                             com.qqbot.chat.MoodJudge moodJudge,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
                              com.qqbot.settings.AccessService access) {
@@ -93,6 +95,7 @@ public class MessageDispatcher {
         this.voiceFiles = voiceFiles;
         this.messages = messages;
         this.onboarding = onboarding;
+        this.moodJudge = moodJudge;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -241,6 +244,7 @@ public class MessageDispatcher {
                 String suffix = proactive.onUserMessage(userId, userText);
                 proactive.maybeCreateFollowup(userId, userText);
                 moods.observe(userId, userText);
+                moodJudge.judge(userId, userText);
                 emotional.observe(userId, userText);
                 String reply = chatService.reply(userId, userText, suffix, userKind);
                 if (voicePath != null) {
