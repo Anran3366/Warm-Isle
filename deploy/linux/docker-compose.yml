@@ -47,6 +47,18 @@ services:
       start_period: 120s
       retries: 3
 
+  # ── 元搜索（百度/必应/搜狗）──────────────────────────────────
+  searxng:
+    image: searxng/searxng:latest
+    container_name: searxng
+    restart: unless-stopped
+    environment:
+      - TZ=Asia/Shanghai
+    volumes:
+      - ./searxng/settings.yml:/etc/searxng/settings.yml:ro
+    expose:
+      - "8080"
+    mem_limit: 320m
   # ── 机器人本体（Spring Boot + 内置前端）──────────────────────
   qqbot:
     build:
