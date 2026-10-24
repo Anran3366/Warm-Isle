@@ -862,4 +862,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：usage 记录增加 qq_id，新增按用户汇总花费查询（成本表后端第一步）
 - 影响：后端（Db/UsageStore/ChatService）
-- 提交：待填
+- 提交：51448da
