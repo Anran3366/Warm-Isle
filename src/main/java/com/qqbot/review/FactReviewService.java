@@ -48,20 +48,33 @@ public class FactReviewService {
 
     /** @return 统计：approved / rejected / kept */
     public Map<String, Object> run(String day) {
-        LocalDate date;
-        try {
-            date = LocalDate.parse(day);
-        } catch (Exception e) {
-            throw new IllegalArgumentException("日期格式应为 yyyy-MM-dd");
+        boolean anyDay = day == null || day.isBlank();
+        LocalDate date = null;
+        if (!anyDay) {
+            try {
+                date = LocalDate.parse(day);
+            } catch (Exception e) {
+                throw new IllegalArgumentException("日期格式应为 yyyy-MM-dd");
+            }
         }
-        String from = date.format(DAY) + " 00:00:00";
-        String to = date.plusDays(1).format(DAY) + " 00:00:00";
         int approved = 0;
         int rejected = 0;
         int kept = 0;
 
         for (Fact fact : facts.pendingAll()) {
             try {
+                // 不指定日期时，按这条记忆自己记录的日期取当天聊天
+                LocalDate factDay = date;
+                if (factDay == null) {
+                    String base = fact.lastConfirmed();
+                    try {
+                        factDay = base == null ? LocalDate.now() : LocalDate.parse(base.substring(0, 10));
+                    } catch (Exception e) {
+                        factDay = LocalDate.now();
+                    }
+                }
+                String from = factDay.format(DAY) + " 00:00:00";
+                String to = factDay.plusDays(1).format(DAY) + " 00:00:00";
                 List<MessageRow> rows = messages.between(fact.qqId(), from, to);
                 if (rows.size() < 2) {
                     kept++;
@@ -86,10 +99,10 @@ public class FactReviewService {
                 log.warn("审核记忆失败 id={}: {}", fact.id(), e.getMessage());
             }
         }
-        log.info("记忆自动审核 day={} approved={} rejected={} kept={}", day, approved, rejected, kept);
+        log.info("记忆自动审核 day={} approved={} rejected={} kept={}", anyDay ? "按记录日期" : day, approved, rejected, kept);
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("ok", true);
-        result.put("day", day);
+        result.put("day", anyDay ? "auto" : day);
         result.put("approved", approved);
         result.put("rejected", rejected);
         result.put("kept", kept);

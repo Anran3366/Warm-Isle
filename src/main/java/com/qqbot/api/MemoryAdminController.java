@@ -123,8 +123,7 @@ public class MemoryAdminController {
     @PostMapping("/facts/review-pending")
     public Map<String, Object> reviewPending(@RequestParam(required = false) String day) {
         try {
-            return factReviews.run(day == null || day.isBlank()
-                    ? java.time.LocalDate.now().minusDays(1).toString() : day);
+            return factReviews.run(day == null || day.isBlank() ? null : day);
         } catch (Exception e) {
             Map<String, Object> body = new LinkedHashMap<>();
             body.put("ok", false);
