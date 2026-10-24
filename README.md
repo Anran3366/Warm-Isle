@@ -130,3 +130,9 @@ docs/                      # STATUS / api-contract / runbook / 多账号设计
 ## 技术栈
 
 Java 21 / Spring Boot 3 · SQLite（WAL） · Vue 3 + Element Plus + Vite · NapCat（OneBot v11）· DeepSeek · MiMo TTS · ONNX Runtime（DirectML / CPU）· Docker Compose + Caddy
+
+## 文档
+
+- [部署与使用指南](docs/deploy-guide.md)
+- [提示词变更记录](docs/prompt-changelog.md)
+- [变更日志](CHANGELOG.md)
