@@ -43,6 +43,7 @@ public class MessageDispatcher {
     private final com.qqbot.memory.MessageStore messages;
     private final com.qqbot.chat.OnboardingService onboarding;
     private final com.qqbot.chat.MoodJudge moodJudge;
+    private final com.qqbot.meme.MemeService memeService;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
@@ -77,6 +78,7 @@ public class MessageDispatcher {
                              com.qqbot.memory.MessageStore messages,
                              com.qqbot.chat.OnboardingService onboarding,
                              com.qqbot.chat.MoodJudge moodJudge,
+                             com.qqbot.meme.MemeService memeService,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
                              com.qqbot.settings.AccessService access) {
@@ -96,6 +98,7 @@ public class MessageDispatcher {
         this.messages = messages;
         this.onboarding = onboarding;
         this.moodJudge = moodJudge;
+        this.memeService = memeService;
         this.chatVoice = chatVoice;
         this.props = props;
         this.whitelist = whitelist;
@@ -194,6 +197,9 @@ public class MessageDispatcher {
                 }
 
                 if (handleProfileCommand(botId, userId, userText, incoming.images())) {
+                    return;
+                }
+                if (memeService.tryHandle(userId, userText, registry.get(botId))) {
                     return;
                 }
 

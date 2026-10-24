@@ -263,6 +263,19 @@ public class Db {
             "CREATE INDEX IF NOT EXISTS idx_friend_request_status ON friend_request(status)",
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_friend_request_flag ON friend_request(flag)",
             """
+            CREATE TABLE IF NOT EXISTS meme_card (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              name TEXT NOT NULL UNIQUE,
+              aliases TEXT,
+              summary TEXT,
+              usage TEXT,
+              heat INTEGER DEFAULT 0,
+              source TEXT,
+              created_at TEXT NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+            """,
+            """
             CREATE TABLE IF NOT EXISTS onboarding (
               qq_id INTEGER PRIMARY KEY,
               stage TEXT NOT NULL,

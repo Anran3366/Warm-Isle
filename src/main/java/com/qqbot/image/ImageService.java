@@ -152,6 +152,15 @@ public class ImageService {
     }
 
     /** 下载图片原始字节（换头像用） */
+    /** 直接描述 base64 图片（外部搜图审核用） */
+    public String describeBase64(String base64Jpeg) {
+        try {
+            return vision.describe(base64Jpeg, "image/jpeg");
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public byte[] fetchRaw(String url) {
         return download(url);
     }

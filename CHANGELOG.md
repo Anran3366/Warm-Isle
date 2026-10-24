@@ -891,3 +891,10 @@
 - 变更：新增 SearXNG 元搜索容器（启用百度/必应/搜狗，JSON 输出），供机器人自助搜梗与找表情
 - 影响：部署（docker-compose/searxng 配置）
 - 提交：4067668
+
+## 2026-10-25 07:40
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增梗学习与自助搜表情——每天抓热梗入库；用户要「X 的表情包」时先联网理解梗，再搜图、审核、入库、发送
+- 影响：后端（SearxClient/MemeService/Db/ImageService/MessageDispatcher）
+- 提交：待填
