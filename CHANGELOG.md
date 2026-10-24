@@ -877,3 +877,10 @@
 - 变更：主动消息增加重复检测；新增旧表情批量重识别接口（补“文字”描述）；心情改为模型异步判断（-1~1，按 0.4 权重并入）
 - 影响：后端（ProactiveService/EmojiController/MoodService/MoodJudge/MessageDispatcher）
 - 提交：2de4b0e
+
+## 2026-10-25 06:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复语音连发——语音意图只看当前句和最近 2 条；上一条消息已是语音时不再发送
+- 影响：后端（ChatVoiceReplier/MessageStore）
+- 提交：待填

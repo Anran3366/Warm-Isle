@@ -60,6 +60,14 @@ public class ChatVoiceReplier {
             if (!Boolean.parseBoolean(sharedSettings.get("voice.chatEnabled", "true"))) {
                 return false;
             }
+            // 上一条已经是语音就不要再发了，避免连续轰炸
+            try {
+                if ("voice".equals(messages.lastKind(userId))) {
+                    return false;
+                }
+            } catch (Exception ignored) {
+                // 读失败就继续
+            }
             boolean wantsVoice = wantsVoice(userId, userText);
             if (!wantsVoice && !rollChance(userId)) {
                 return false;
@@ -159,7 +167,7 @@ public class ChatVoiceReplier {
             return true;
         }
         try {
-            java.util.List<com.qqbot.chat.ChatMessage> recent = messages.recent(userId, 4);
+            java.util.List<com.qqbot.chat.ChatMessage> recent = messages.recent(userId, 2);
             for (com.qqbot.chat.ChatMessage m : recent) {
                 if ("user".equals(m.role()) && hasVoiceIntent(m.content())) {
                     return true;

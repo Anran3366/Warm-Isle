@@ -206,6 +206,20 @@ public class MessageStore {
         }
     }
 
+    /** 最近一条消息的 kind */
+    public String lastKind(long qqId) {
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT kind FROM messages WHERE qq_id=? ORDER BY id DESC LIMIT 1")) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : "";
+            }
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     /** 该用户累计消息数 */
     public int countUser(long qqId) {
         try (Connection c = db.open();
