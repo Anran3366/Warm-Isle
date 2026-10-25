@@ -72,12 +72,13 @@ public class QzoneExpressionService {
     }
 
     public Map<String, Object> draft(long qqId, String hint) {
-        String content = generate(qqId, hint);
-        ProactiveState state = proactive.get(qqId);
-        double mood = moods.mood(qqId);
+        long inspiration = qqId > 0 ? qqId : pickWeightedUser();
+        String content = generate(inspiration, hint);
+        ProactiveState state = proactive.get(inspiration);
+        double mood = moods.mood(inspiration);
         String moodText = describeMood(mood, state);
-        boolean hasTarget = qqId > 0;
-        QzoneAudienceDecider.QzoneDecision decision = audienceDecider.decide(content, qqId, hasTarget, moodText);
+        boolean hasTarget = inspiration > 0;
+        QzoneAudienceDecider.QzoneDecision decision = audienceDecider.decide(content, inspiration, hasTarget, moodText);
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("content", content);
@@ -87,7 +88,35 @@ public class QzoneExpressionService {
         result.put("ugcRight", decision.ugcRight());
         result.put("targetUins", decision.targetUins());
         result.put("reason", decision.reason());
+        result.put("inspirationQq", inspiration);
         return result;
+    }
+
+    /** 目标为空时：按聊天量加权随机挑一个用户作为灵感来源 */
+    private long pickWeightedUser() {
+        try {
+            java.util.List<Long> users = messages.users();
+            if (users.isEmpty()) {
+                return 0;
+            }
+            Map<Long, Double> weights = new LinkedHashMap<>();
+            double total = 0;
+            for (Long u : users) {
+                double w = Math.max(1, messages.countUser(u));
+                weights.put(u, w);
+                total += w;
+            }
+            double r = java.util.concurrent.ThreadLocalRandom.current().nextDouble() * total;
+            for (Map.Entry<Long, Double> e : weights.entrySet()) {
+                r -= e.getValue();
+                if (r <= 0) {
+                    return e.getKey();
+                }
+            }
+            return users.get(0);
+        } catch (Exception e) {
+            return 0;
+        }
     }
 
     public Map<String, Object> publish(String content, long qqId, String requestedAudience,
@@ -336,6 +365,9 @@ public class QzoneExpressionService {
     }
 
     private String generate(long qqId, String hint) {
+        if (qqId <= 0) {
+            qqId = pickWeightedUser();
+        }
         List<ChatMessage> recent = messages.recent(qqId, 6);
         List<Fact> active = facts.active(qqId);
         StringBuilder context = new StringBuilder();

@@ -113,6 +113,7 @@
               <el-radio-button value="private">仅自己</el-radio-button>
             </el-radio-group>
             <el-tag size="small" effect="plain">模型判断：{{ audienceLabel(draft.audience) }}</el-tag>
+            <span v-if="draft.inspirationQq" class="draft-target">素材来自 QQ {{ draft.inspirationQq }}</span>
           </div>
           <div class="draft-reason">{{ draft.reason }}</div>
           <div class="draft-actions">
@@ -444,6 +445,7 @@ async function generateDraft() {
     draft.value = data
     draftContent.value = data.content
     publishAudience.value = data.audience
+    if (data.inspirationQq) targetQq.value = String(data.inspirationQq)
   } catch (e: any) {
     ElMessage.error(e?.message ?? '生成失败')
   } finally {
@@ -458,7 +460,9 @@ async function publishDraft() {
   }
   publishing.value = true
   try {
-    const qqId = targetQq.value.trim() ? Number(targetQq.value.trim()) : undefined
+    const qqId = targetQq.value.trim()
+      ? Number(targetQq.value.trim())
+      : (draft.value?.inspirationQq || undefined)
     const result = await api<{ ok: boolean; tid?: string; audience?: string; reason?: string }>(
       '/expression/qzone/publish',
       {
