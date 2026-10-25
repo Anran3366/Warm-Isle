@@ -1002,4 +1002,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增 wsproxy 缓冲代理——qqbot 与 NapCat 之间加一层 WebSocket 代理，部署重启时事件先缓存，新实例连上后补发，NapCat 侧不断开
 - 影响：部署（docker-compose/wsproxy）/ 配置
-- 提交：待填
+- 提交：0666820
