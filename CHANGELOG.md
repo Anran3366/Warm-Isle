@@ -1100,4 +1100,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：定时任务改为遍历 bot_accounts，逐账号在 BotContext 中执行——每日复盘、记忆审核、生活小事、一键放通、新好友引导、说说草稿、记忆抽取、每日学梗；单账号异常不影响其他账号
 - 影响：后端（新增 BotAccountRunner，8 个调度器）
-- 提交：待填
+- 提交：e24f27d
