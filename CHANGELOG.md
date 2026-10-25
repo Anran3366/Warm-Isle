@@ -1045,3 +1045,10 @@
 - 变更：wsproxy 缓存落盘并在 qqbot 断开超过 5 分钟时给主人 QQ 发告警；补充表情时段单元测试，测试总数 16 全部通过
 - 影响：部署（wsproxy）/ 测试
 - 提交：45e9cac + 本次
+
+## 2026-10-25 20:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增用户消息 15 分钟无回复告警（每用户 2 小时最多一次）；数据库迁移增加 schema_migrations 版本表，不再靠吞异常判断
+- 影响：后端（AlertService/Db）
+- 提交：待填

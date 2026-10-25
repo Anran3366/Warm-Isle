@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
+import java.sql.ResultSet;
 import java.sql.Statement;
 
 /**
@@ -405,6 +406,19 @@ public class Db {
         }
     }
 
+    private boolean migrationApplied(Statement s, int version) {
+        try (ResultSet rs = s.executeQuery("SELECT 1 FROM schema_migrations WHERE version=" + version)) {
+            return rs.next();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void markMigration(Statement s, int version) throws Exception {
+        s.execute("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES("
+                + version + ", datetime('now','localtime'))");
+    }
+
     private void initSchema(Path dbPath) {
         try {
             if (dbPath.getParent() != null) {
@@ -417,11 +431,24 @@ public class Db {
                 for (String ddl : SCHEMA) {
                     s.execute(ddl);
                 }
-                for (String sql : MIGRATIONS) {
+                s.execute("CREATE TABLE IF NOT EXISTS schema_migrations("
+                        + "version INTEGER PRIMARY KEY, applied_at TEXT)");
+                for (int i = 0; i < MIGRATIONS.length; i++) {
+                    int version = i + 1;
+                    if (migrationApplied(s, version)) {
+                        continue;
+                    }
                     try {
-                        s.execute(sql);
-                    } catch (Exception ignored) {
-                        // 迁移失败不阻断启动
+                        s.execute(MIGRATIONS[i]);
+                        markMigration(s, version);
+                    } catch (Exception e) {
+                        String msg = String.valueOf(e.getMessage()).toLowerCase();
+                        if (msg.contains("duplicate column") || msg.contains("already exists")) {
+                            // 老库已经有这个字段，记为已执行
+                            markMigration(s, version);
+                        } else {
+                            log.warn("迁移 {} 失败（下次启动重试）: {}", version, e.getMessage());
+                        }
                     }
                 }
             }
