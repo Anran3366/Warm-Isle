@@ -1093,4 +1093,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：在线状态改为端到端探测——每 20 秒通过 WS 调 get_login_info，60 秒无成功响应标记离线，避免「页面在线但 QQ 掉线」
 - 影响：后端（OneBotClient）
-- 提交：待填
+- 提交：e4883f0
