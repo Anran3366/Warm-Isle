@@ -120,7 +120,7 @@ public class VoiceController {
             String file = voice.saveAudio(wav);
             boolean sent = false;
             long uid = users.resolve(null);
-            var c = registry.defaultClient();
+            var c = registry.requireCurrent();
             if (c != null && c.isConnected()) {
                 c.sendPrivateRecord(uid, wav);
                 sent = true;
@@ -152,7 +152,7 @@ public class VoiceController {
         try {
             byte[] wav = voice.synthesizeStyled(text, "用真人发语音的自然口语语气说这句话，带一点情绪，不要播音腔。");
             long uid = users.resolve(null);
-            var c2 = registry.defaultClient();
+            var c2 = registry.requireCurrent();
             if (c2 != null) { c2.sendPrivateRecord(uid, wav); }
             messages.add(uid, "assistant", "（语音测试）" + text, "voice-test");
             Map<String, Object> out = new LinkedHashMap<>();

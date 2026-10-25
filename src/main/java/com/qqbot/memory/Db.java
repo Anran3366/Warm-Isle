@@ -352,13 +352,13 @@ public class Db {
 
     private final Path path;
     private final Path botsDir;
-    private final long defaultBotId;
+    private final GlobalDb globalDb;
     private final java.util.Set<Long> ready = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
-    public Db(BotProperties props) {
+    public Db(BotProperties props, GlobalDb globalDb) {
         this.path = Path.of(props.getDb().getPath()).toAbsolutePath();
         this.botsDir = path.getParent().resolve("bots");
-        this.defaultBotId = props.getBot().getDefaultId();
+        this.globalDb = globalDb;
     }
 
     @PostConstruct
@@ -375,7 +375,7 @@ public class Db {
     private void migrateLegacy() {
         try {
             // 账号主键改为 id 后，旧库名从 QQ 号改为 1
-            Path legacyById = botsDir.resolve(defaultBotId + ".db");
+            Path legacyById = botsDir.resolve("1526792601.db");
             Path firstAccount = botsDir.resolve("1.db");
             if (Files.exists(legacyById) && !Files.exists(firstAccount)) {
                 Files.move(legacyById, firstAccount);
@@ -385,7 +385,7 @@ public class Db {
                 }
                 log.info("账号库已重命名: {} -> {}", legacyById, firstAccount);
             }
-            Path target = botsDir.resolve(defaultBotId + ".db");
+            Path target = botsDir.resolve("1.db");
             if (Files.exists(target) || !Files.exists(path)) {
                 return;
             }
@@ -433,7 +433,14 @@ public class Db {
 
     public Connection open() throws SQLException {
         Long ctx = com.qqbot.bot.BotContext.get();
-        return open(ctx == null ? defaultBotId : ctx);
+        if (ctx == null) {
+            Long first = globalDb.firstAccountId();
+            if (first == null) {
+                throw new IllegalStateException("还没有任何机器人账号");
+            }
+            return open(first);
+        }
+        return open(ctx);
     }
 
     public Connection open(long botId) throws SQLException {

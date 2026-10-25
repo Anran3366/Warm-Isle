@@ -961,3 +961,10 @@
 - 变更：修复刷新二维码用错容器名的问题（默认账号容器是 napcat，不是 napcat-1），改为从账号记录读取实际容器
 - 影响：后端（AccountService）
 - 提交：1c9f7da
+
+## 2026-10-25 21:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：移除“默认账号”概念——删除 default-id 配置与 1L 兜底；无上下文时按实际账号（唯一账号或第一个真实账号）处理；SSE 必须显式传 botId；二维码路径按账号实际容器判断；前端不再默认账号 1
+- 影响：后端（Db/GlobalDb/OneBotRegistry/BotContextFilter/MessageStore/BotProfileService/AccountService/SSE）/ 前端（MainLayout/PersonaView/ChatView）
+- 提交：待填

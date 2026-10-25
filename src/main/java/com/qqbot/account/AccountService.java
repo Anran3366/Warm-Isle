@@ -368,9 +368,20 @@ public class AccountService {
 
     public Path qrFile(long id) {
         Path p = Path.of("/app/napcat-accounts", String.valueOf(id), "cache", "qrcode.png");
-        if (id == 1 && !Files.exists(p)) {
-            // 兼容旧的单实例挂载
-            p = Path.of("/app/napcat-cache", "qrcode.png");
+        if (!Files.exists(p)) {
+            String container = "";
+            try {
+                Map<String, Object> row = get(id);
+                if (row != null) {
+                    container = String.valueOf(row.get("container"));
+                }
+            } catch (Exception ignored) {
+                // 读账号失败按普通路径处理
+            }
+            if ("napcat".equals(container)) {
+                // 首个账号沿用旧的单实例挂载
+                p = Path.of("/app/napcat-cache", "qrcode.png");
+            }
         }
         try {
             if (Files.exists(p) && Files.getLastModifiedTime(p).toInstant()

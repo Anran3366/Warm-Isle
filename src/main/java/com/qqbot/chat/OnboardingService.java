@@ -132,7 +132,7 @@ public class OnboardingService {
         }
         try {
             Long botId = com.qqbot.bot.BotContext.get();
-            OneBotClient client = botId != null ? registry.get(botId) : registry.defaultClient();
+            OneBotClient client = botId == null ? null : registry.get(botId);
             if (client == null || !client.isConnected()) {
                 return false;
             }

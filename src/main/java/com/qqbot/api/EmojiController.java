@@ -155,7 +155,7 @@ public class EmojiController {
         if (emoji == null) {
             return notFound();
         }
-        var c = registry.defaultClient();
+        var c = registry.requireCurrent();
         if (c == null || !c.isConnected()) {
             return Map.of("code", "NAPCAT_OFFLINE", "message", "NapCat 未连接");
         }
@@ -261,7 +261,7 @@ public class EmojiController {
         String text = body != null && body.get("text") != null ? String.valueOf(body.get("text")) : "好开心呀";
         long uid = users.resolve(null);
         settingsRef.set("emoji.sinceLast", "7");
-        chatReplier.maybeSend(uid, text, registry.defaultClient());
+        chatReplier.maybeSend(uid, text, registry.requireCurrent());
         return Map.of("ok", true, "sentTo", uid, "text", text);
     }
 

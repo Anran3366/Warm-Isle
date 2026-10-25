@@ -280,7 +280,7 @@ public class ProactiveService {
     /** 低成本 ping：优先表情，其次拍一拍，最后一句短句 */
     private void lowCostPing(long qqId, ProactiveState st) {
         Long ctx = com.qqbot.bot.BotContext.get();
-        OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
+        OneBotClient client = ctx != null ? registry.get(ctx) : null;
         if (client == null || !client.isConnected()) {
             return;
         }
@@ -330,7 +330,7 @@ public class ProactiveService {
 
     private void sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
         Long ctx = com.qqbot.bot.BotContext.get();
-        OneBotClient client = ctx != null ? registry.get(ctx) : registry.defaultClient();
+        OneBotClient client = ctx != null ? registry.get(ctx) : null;
         if (client == null || !client.isConnected()) {
             log.warn("NapCat 未连接，跳过主动消息 qqId={}", qqId);
             return;

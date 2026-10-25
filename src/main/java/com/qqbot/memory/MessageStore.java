@@ -70,7 +70,7 @@ public class MessageStore {
                 payload.put("kind", kind == null ? "text" : kind);
                 payload.put("emojiId", emojiId);
                 payload.put("createdAt", createdAt);
-                events.publish(botId == null ? 1L : botId, payload);
+                if (botId != null) { events.publish(botId, payload); }
             }
         } catch (Exception ignored) {
             // 推送失败不影响落库

@@ -272,9 +272,19 @@ function appendLive(m: ChatMessage) {
   messages.value = [...messages.value, m].sort((a, b) => Number(a.id) - Number(b.id))
 }
 
-function startStream() {
+async function startStream() {
   stopStream()
-  const botId = localStorage.getItem('activeBotId') || '1'
+  let botId = localStorage.getItem('activeBotId')
+  if (!botId) {
+    try {
+      const r = await api<{ items: Array<{ id: number }> }>('/account/list')
+      if (r.items && r.items.length) {
+        botId = String(r.items[0].id)
+        localStorage.setItem('activeBotId', botId)
+      }
+    } catch { /* 忽略 */ }
+  }
+  if (!botId) return
   try {
     stream = new EventSource(`/api/messages/stream?botId=${botId}`)
     stream.addEventListener('message', (ev: MessageEvent) => {

@@ -137,7 +137,7 @@ public class GlobalDb {
         log.info("bot_accounts 已升级为自增 id");
     }
 
-    /** 表为空时登记默认账号（沿用现有单账号配置） */
+    /** 表为空时登记第一个账号（单账号首次启动） */
     private void seedDefaultAccount(Connection c) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM bot_accounts")) {
             if (rs.next() && rs.getInt(1) > 0) {
@@ -147,14 +147,25 @@ public class GlobalDb {
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO bot_accounts(id, qq_id, name, container, ws_url, ws_port, ui_port, created_at, enabled)"
                         + " VALUES(1, ?, ?, ?, ?, 3001, 6099, ?, 1)")) {
-            ps.setLong(1, defaultBotId);
-            ps.setString(2, "默认账号");
+            ps.setObject(1, null);
+            ps.setString(2, "小满");
             ps.setString(3, "napcat");
             ps.setString(4, "ws://napcat:3001");
             ps.setString(5, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
             ps.executeUpdate();
         }
-        log.info("已登记默认机器人账号");
+        log.info("已登记首个机器人账号");
+    }
+
+    /** 系统里实际存在的第一个账号（仅在缺少上下文时用于后台任务兜底） */
+    public Long firstAccountId() {
+        try (Connection c = open();
+             PreparedStatement ps = c.prepareStatement("SELECT id FROM bot_accounts ORDER BY id LIMIT 1");
+             ResultSet rs = ps.executeQuery()) {
+            return rs.next() ? rs.getLong(1) : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     public Connection open() throws SQLException {

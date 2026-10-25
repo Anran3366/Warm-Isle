@@ -182,7 +182,7 @@ const { isDirty, markDirty, markClean } = useUnsavedGuard()
 
 const personas = ref<Persona[]>([])
 const bots = ref<Array<{ id: number; name?: string; qqId?: number }>>([])
-const selectedBot = ref<number>(Number(localStorage.getItem('activeBotId')) || 1)
+const selectedBot = ref<number>(Number(localStorage.getItem('activeBotId')) || 0)
 
 const systemVisible = ref(false)
 const systemText = ref('')

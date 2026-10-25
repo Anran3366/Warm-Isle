@@ -22,7 +22,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * 管理多个机器人账号的 OneBot 连接。
- * 启动时读取 bot_accounts；表为空则用 NAPCAT_WS_URL 播种默认账号，保持单账号行为不变。
+ * 启动时读取 bot_accounts；表为空则用 NAPCAT_WS_URL 播种第一个账号。
  */
 @Component
 public class OneBotRegistry {
@@ -94,13 +94,23 @@ public class OneBotRegistry {
         return clients.get(botId);
     }
 
-    /** 未指定账号时用默认账号（兼容旧的单账号调用） */
-    public OneBotClient defaultClient() {
-        OneBotClient c = clients.get(1L);
-        if (c != null) {
-            return c;
+    /** 当前上下文的账号；没有上下文直接报错，不再猜默认账号 */
+    public OneBotClient requireCurrent() {
+        Long id = BotContext.get();
+        if (id == null) {
+            throw new IllegalStateException("缺少机器人账号上下文（X-Bot-Id）");
         }
-        return clients.values().stream().findFirst().orElse(null);
+        OneBotClient c = clients.get(id);
+        if (c == null || !c.isConnected()) {
+            throw new IllegalStateException("机器人账号未连接: " + id);
+        }
+        return c;
+    }
+
+    /** 指定的在线客户端；未连接返回 null */
+    public OneBotClient connected(long botId) {
+        OneBotClient c = clients.get(botId);
+        return c != null && c.isConnected() ? c : null;
     }
 
     public Collection<OneBotClient> all() {

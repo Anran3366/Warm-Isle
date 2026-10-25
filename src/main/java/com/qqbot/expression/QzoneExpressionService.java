@@ -476,6 +476,6 @@ public class QzoneExpressionService {
 
     private OneBotClient currentClient() {
         Long botId = BotContext.get();
-        return botId == null ? registry.defaultClient() : registry.get(botId);
+        return botId == null ? null : registry.get(botId);
     }
 }

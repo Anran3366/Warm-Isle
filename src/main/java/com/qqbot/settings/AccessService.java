@@ -58,7 +58,7 @@ public class AccessService {
         int done = 0;
         try {
             Long botId = com.qqbot.bot.BotContext.get();
-            OneBotClient client = botId != null ? registry.get(botId) : registry.defaultClient();
+            OneBotClient client = botId == null ? null : registry.get(botId);
             if (client == null || !client.isConnected()) {
                 return 0;
             }

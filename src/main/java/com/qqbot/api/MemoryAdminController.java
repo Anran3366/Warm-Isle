@@ -195,7 +195,7 @@ public class MemoryAdminController {
     /** 新消息实时推送（SSE） */
     @GetMapping("/messages/stream")
     public org.springframework.web.servlet.mvc.method.annotation.SseEmitter messageStream(
-            @RequestParam(defaultValue = "1") long botId) {
+            @RequestParam long botId) {
         return messageEvents.subscribe(botId);
     }
 

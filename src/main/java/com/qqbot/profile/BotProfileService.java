@@ -153,7 +153,7 @@ public class BotProfileService {
 
     private OneBotClient client() {
         Long botId = BotContext.get();
-        OneBotClient client = registry.get(botId == null ? 1L : botId);
+        OneBotClient client = botId == null ? null : registry.get(botId);
         if (client == null || !client.isConnected()) {
             throw new IllegalStateException("机器人未连接");
         }

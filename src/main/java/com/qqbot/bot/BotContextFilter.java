@@ -12,7 +12,7 @@ import java.io.IOException;
 
 /**
  * 前端通过 X-Bot-Id 指定当前查看的机器人账号；
- * 缺省时用默认账号（id=1），保持旧客户端可用。
+ * 缺省时仅当系统里只有一个账号才自动使用它；多账号必须显式传 X-Bot-Id。
  */
 @Component
 public class BotContextFilter extends OncePerRequestFilter {
