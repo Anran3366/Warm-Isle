@@ -1065,4 +1065,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：项目命名为「暖屿 / Warm Isle」，更新 README 标题与命名说明
 - 影响：文档
-- 提交：待填
+- 提交：bf4cb43
