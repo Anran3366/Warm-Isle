@@ -13,7 +13,10 @@
 | 每个客户机器人数量 | **先限制 1 个** |
 | 客户账号 | 后台登录账号，由管理员手动创建；和 QQ 机器人账号是两回事 |
 | 计费方式 | **按月套餐：30 天有效期 + 固定模型额度** |
-| 默认套餐 | 30 天，模型额度 10 元，不自动续费 |
+| 默认套餐 | 天数由管理员填写，模型额度可配置，不自动续费 |
+| 到期处理 | 停容器，账号只读，可登录查看 |
+| 未用额度 | 到期后按剩余金额人工退款 |
+| 到期提醒 | 配置 QQ 邮箱，到期前发邮件 |
 | 聊天导出 | 客户可导出自己的聊天记录（JSON/CSV） |
 | 客户删除机器人后数据保留 | **立即删除，不保留、不恢复**（备份按备份周期自然过期） |
 | 服务器扩容 | **暂不扩容**，先按现有 3.6G 跑 |
@@ -769,7 +772,8 @@ GET /api/export/messages?format=json|csv
 ```
 用户名：customer_a
 密码：******
-套餐时长：30 天
+QQ 邮箱：customer@qq.com
+套餐天数：30
 模型额度：10 元
 ```
 
@@ -777,7 +781,7 @@ GET /api/export/messages?format=json|csv
 
 ```
 生效时间：创建时刻
-到期时间：创建时刻 + 30 天
+到期时间：创建时刻 + 填写天数
 本期额度：10 元
 ```
 
@@ -885,3 +889,195 @@ CREATE TABLE subscriptions(
 2. 到期后是**停容器**，还是仅停止模型回复？（建议停容器）
 3. 续费时长是否固定 30 天，还是可选 30/90/365？
 4. 到期前是否自动给客户发 QQ 提醒？
+---
+
+## 20. 套餐、到期、退款与邮件提醒（最终口径，2026-10-25）
+
+> 本节与第 19 节冲突时，以本节为准。
+
+### 20.1 账号字段
+
+```sql
+ALTER TABLE app_users ADD COLUMN email TEXT;              -- QQ 邮箱
+ALTER TABLE app_users ADD COLUMN period_start TEXT;
+ALTER TABLE app_users ADD COLUMN period_end TEXT;
+ALTER TABLE app_users ADD COLUMN period_budget REAL DEFAULT 10.0;
+ALTER TABLE app_users ADD COLUMN period_used REAL DEFAULT 0;
+ALTER TABLE app_users ADD COLUMN status TEXT DEFAULT 'active';
+-- active / expired / disabled
+```
+
+套餐历史：
+
+```sql
+CREATE TABLE subscriptions(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER NOT NULL,
+  start_at TEXT NOT NULL,
+  end_at TEXT NOT NULL,
+  budget REAL NOT NULL,
+  used REAL DEFAULT 0,
+  duration_days INTEGER NOT NULL,
+  status TEXT DEFAULT 'active',   -- active / expired / refunded
+  created_at TEXT
+);
+```
+
+退款记录：
+
+```sql
+CREATE TABLE refunds(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  subscription_id INTEGER,
+  amount REAL NOT NULL,          -- 退款金额
+  remaining REAL NOT NULL,       -- 到期时剩余额度
+  note TEXT,
+  created_by INTEGER,
+  created_at TEXT
+);
+```
+
+### 20.2 新增客户
+
+管理员填写：
+
+```
+用户名
+密码
+QQ 邮箱
+套餐天数（任意正整数）
+模型额度（元）
+```
+
+系统：
+
+```
+period_start = now
+period_end   = now + 天数
+period_budget = 填写额度
+period_used = 0
+```
+
+### 20.3 续费
+
+管理员直接填天数：
+
+```
+续费天数：15 / 30 / 90 ...
+```
+
+计算：
+
+```
+新到期 = max(现在, 原到期) + 天数
+新周期额度 = 新填写的额度
+已用 = 0
+```
+
+续费后：
+
+- 账号状态恢复 active
+- 容器自动重启
+- 客户可以继续聊
+
+### 20.4 到期后的行为（重要）
+
+**不做只停模型，也不做直接停用账号。**
+
+到期后：
+
+| 能力 | 是否可用 |
+|---|---|
+| 登录后台 | ✅ |
+| 查看聊天记录 | ✅ |
+| 导出聊天记录 | ✅ |
+| 查看成本/额度 | ✅ |
+| 修改人设 | ❌ |
+| 修改表情 | ❌ |
+| 绑定/重登机器人 | ❌ |
+| 机器人收发消息 | ❌ |
+
+同时：
+
+- 停止该客户所有机器人容器
+- 接口层统一返回 403 `SUBSCRIPTION_EXPIRED`
+- 前端进入只读模式，顶部提示「套餐已到期，续费后恢复」
+
+### 20.5 未用额度退款
+
+到期时：
+
+```
+剩余额度 = period_budget - period_used
+```
+
+处理：
+
+1. 系统在到期时生成一条「待退款」记录
+2. 管理员线下退款（微信/支付宝）
+3. 后台点「标记已退款」，填写金额和备注
+4. 不自动打款（本阶段无支付系统）
+
+规则：
+
+- 只退**未使用**的模型额度
+- 已用部分不退
+- 退款记录永久保留
+- 客户可在成本页看到「本期剩余额度」和「退款状态」
+
+### 20.6 邮件提醒
+
+配置：
+
+```
+SMTP_HOST=smtp.qq.com
+SMTP_PORT=465
+SMTP_USER=你的QQ邮箱
+SMTP_PASS=QQ邮箱授权码
+```
+
+提醒时间：
+
+| 时间 | 内容 |
+|---|---|
+| 到期前 7 天 | 第一次提醒 |
+| 到期前 3 天 | 第二次提醒 |
+| 到期前 1 天 | 最后一次提醒 |
+| 到期当天 | 已到期通知 |
+
+邮件内容：
+
+```
+标题：暖屿套餐即将到期（还剩 3 天）
+
+你好，你的暖屿套餐将于 2026-11-24 到期。
+本期额度 10 元，已用 3.2 元，剩余 6.8 元。
+到期后机器人会暂停，后台仍可登录查看。
+如需续费，请联系管理员。
+```
+
+实现：
+
+- `@Scheduled` 每天 10:00 扫描
+- 记录 `reminder_log(user_id, type, sent_at)` 防重复
+- 发送失败重试 1 次，仍失败则记录
+
+### 20.7 管理员客户管理页
+
+| 列 | 内容 |
+|---|---|
+| 客户 | 用户名 |
+| 邮箱 | QQ 邮箱 |
+| 状态 | 正常 / 即将到期 / 已到期 / 已停用 |
+| 到期 | 2026-11-24 |
+| 剩余天数 | 12 |
+| 额度 | 已用 3.2 / 10 元 |
+| 退款 | 待退款 6.8 元 / 已退款 |
+| 操作 | 续费 / 调额度 / 停用 / 删除 / 标记退款 |
+
+### 20.8 待确认
+
+1. 退款是退「剩余额度」，还是按剩余天数比例退？
+2. 到期后是否需要保留 7 天再删数据？（当前：不删，只读）
+3. 邮件发件人用什么名称？「暖屿」还是「小满」？
