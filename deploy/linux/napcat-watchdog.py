@@ -63,6 +63,16 @@ def write_state(state):
         json.dump(state, f)
 
 
+def wait_online(password, seconds=120):
+    """重启后等快速登录生效，避免明明已经登录还去抓二维码发邮件"""
+    start = time.time()
+    while time.time() - start < seconds:
+        if bot_online(password):
+            return True
+        time.sleep(5)
+    return False
+
+
 def bot_online(password):
     """登录后台并查 /api/status；任何异常都视为离线"""
     try:
@@ -164,17 +174,32 @@ def main():
         return 0
 
     if state.get("count", 0) >= MAX_ALERTS:
-        print(f"已达 {MAX_ALERTS} 次告警上限，停止发送")
-        return 0
+        print(f"已达 {MAX_ALERTS} 次告警上限，只重启不再发信")
+        send_mail_enabled = False
+    else:
+        send_mail_enabled = True
 
     attempt = state.get("count", 0) + 1
     print(f"bot offline, attempt {attempt}/{MAX_ALERTS}")
 
-    restart_napcat()
-    has_qr = fetch_qrcode()
-    ok = send_mail(cfg, attempt, has_qr)
+    last_restart = state.get("last_restart", 0)
+    if time.time() - last_restart < 600 and os.path.exists(QR_ON_HOST):
+        print("10 分钟内已重启过且已有二维码，保留当前二维码，避免扫码时失效")
+        return 0
 
-    write_state({"count": attempt, "last": int(time.time()), "mail_ok": ok})
+    restart_napcat()
+    if wait_online(cfg.get("ADMIN_PASSWORD", ""), 120):
+        print("重启后快速登录成功，无需扫码")
+        write_state({"count": 0, "last": 0, "last_restart": int(time.time())})
+        return 0
+
+    has_qr = fetch_qrcode()
+    ok = False
+    if send_mail_enabled:
+        ok = send_mail(cfg, attempt, has_qr)
+    write_state({"count": attempt if send_mail_enabled else state.get("count", 0),
+                 "last": int(time.time()), "mail_ok": ok,
+                 "last_restart": int(time.time())})
     return 0
 
 
