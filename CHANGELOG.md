@@ -1087,3 +1087,10 @@
 - 变更：修复「QQ 已登录但页面显示离线」——下线会真正禁用账号，避免自动重连；新增每 30 秒连接自愈；刷新二维码会重新启用并启动连接；账号页每 5 秒自动刷新状态
 - 影响：后端（AccountService/OneBotRegistry）/ 前端（AccountView）
 - 提交：a1d84ef
+
+## 2026-10-25 21:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：在线状态改为端到端探测——每 20 秒通过 WS 调 get_login_info，60 秒无成功响应标记离线，避免「页面在线但 QQ 掉线」
+- 影响：后端（OneBotClient）
+- 提交：待填

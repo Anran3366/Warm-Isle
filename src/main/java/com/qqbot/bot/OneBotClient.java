@@ -42,6 +42,13 @@ public class OneBotClient {
 
     private volatile WebSocketSession session;
     private volatile long lastEventAt = System.currentTimeMillis();
+    private volatile long lastProbeOkAt = System.currentTimeMillis();
+    private volatile boolean probeOk = true;
+    private final ScheduledExecutorService healthScheduler = Executors.newSingleThreadScheduledExecutor(r -> {
+        Thread t = new Thread(r, "onebot-health");
+        t.setDaemon(true);
+        return t;
+    });
     private volatile long selfId;
     private volatile long connectedAt;
     /** echo -> 等待中的 action 响应；只用于需要读取返回值的扩展接口 */
@@ -63,6 +70,36 @@ public class OneBotClient {
 
     public void start() {
         scheduler.scheduleWithFixedDelay(this::ensureConnected, 0, 5, TimeUnit.SECONDS);
+        healthScheduler.scheduleWithFixedDelay(this::probe, 15, 20, TimeUnit.SECONDS);
+    }
+
+    /** 端到端探测：通过 WS 问一次 NapCat 是否真的登录，而不是只看连接是否打开 */
+    private void probe() {
+        WebSocketSession s = session;
+        if (s == null || !s.isOpen()) {
+            probeOk = false;
+            return;
+        }
+        try {
+            JsonNode r = callAction("get_login_info", mapper.createObjectNode(), 5000);
+            if (r != null) {
+                probeOk = true;
+                lastProbeOkAt = System.currentTimeMillis();
+            } else {
+                markProbeFailed();
+            }
+        } catch (Exception e) {
+            markProbeFailed();
+        }
+    }
+
+    private void markProbeFailed() {
+        if (System.currentTimeMillis() - lastProbeOkAt > 45_000L) {
+            if (probeOk) {
+                log.warn("NapCat 探测失败，标记为离线 bot={}", botId);
+            }
+            probeOk = false;
+        }
     }
 
     private void ensureConnected() {
@@ -81,6 +118,8 @@ public class OneBotClient {
                     .get(10, TimeUnit.SECONDS);
             session = s;
             connectedAt = System.currentTimeMillis();
+            probeOk = true;
+            lastProbeOkAt = System.currentTimeMillis();
             log.info("已连接 NapCat: {}", url);
             requestLoginInfo();
         } catch (Exception e) {
@@ -363,7 +402,8 @@ public class OneBotClient {
 
     public boolean isConnected() {
         WebSocketSession s = session;
-        return s != null && s.isOpen();
+        return s != null && s.isOpen() && probeOk
+                && System.currentTimeMillis() - lastProbeOkAt < 60_000L;
     }
 
     public long getSelfId() {
@@ -433,6 +473,7 @@ public class OneBotClient {
     @PreDestroy
     public void shutdown() {
         scheduler.shutdownNow();
+        healthScheduler.shutdownNow();
         WebSocketSession s = session;
         if (s != null) {
             try {
