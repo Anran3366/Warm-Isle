@@ -70,8 +70,12 @@ services:
       - UPSTREAM=ws://napcat:3001
       - MAX_BUFFER=500
       - MAX_AGE_MS=300000
+      - DATA_DIR=/data
+      - ALERT_QQ=${ALERT_QQ:-0}
     expose:
       - "3002"
+    volumes:
+      - ./data/wsproxy:/data
     depends_on:
       - napcat
     mem_limit: 128m
