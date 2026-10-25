@@ -1072,4 +1072,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：官网、个人主页、后台品牌统一为「暖屿」；机器人名字保持「小满」不变
 - 影响：前端（site/home、site/xiaoman、web）/ 文档
-- 提交：待填
+- 提交：8809696
