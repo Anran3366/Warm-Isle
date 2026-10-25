@@ -59,6 +59,22 @@ services:
     expose:
       - "8080"
     mem_limit: 512m
+  # ── qqbot 与 NapCat 之间的 WebSocket 缓冲代理 ──────────────
+  wsproxy:
+    build: ./wsproxy
+    container_name: wsproxy
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      - PORT=3002
+      - UPSTREAM=ws://napcat:3001
+      - MAX_BUFFER=500
+      - MAX_AGE_MS=300000
+    expose:
+      - "3002"
+    depends_on:
+      - napcat
+    mem_limit: 128m
   # ── 机器人本体（Spring Boot + 内置前端）──────────────────────
   qqbot:
     build:
@@ -71,7 +87,7 @@ services:
     environment:
       - TZ=Asia/Shanghai
       - JAVA_OPTS=-Xms256m -Xmx768m -Dfile.encoding=UTF-8
-      - NAPCAT_WS_URL=ws://napcat:3001
+      - NAPCAT_WS_URL=ws://wsproxy:3002
       - IMAGE_GUARD_URL=http://guard:8081
       - ACCOUNT_HOST_DIR=/opt/qqbot-src/deploy/linux/data/napcat-accounts
       - ACCOUNT_COMPOSE_NETWORK=ai-companion_default
