@@ -1030,4 +1030,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增一次性私聊群发接口 /api/admin/broadcast（默认发给全部好友，逐条限速），用于故障道歉通知
 - 影响：后端（BroadcastController）
-- 提交：待填
+- 提交：a6470c9
