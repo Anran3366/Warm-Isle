@@ -137,7 +137,7 @@ public class ChatService {
             result = llm.chat(prompt);
         } catch (com.qqbot.llm.BudgetExceededException e) {
             log.warn("今日预算用尽，跳过模型调用");
-            String fallback = "今天聊得有点多啦，先歇会儿，明天再找你～";
+            String fallback = "我这会儿有点卡，等下再回你哈";
             try {
                 messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
                 messages.add(userId, "assistant", fallback, "budget");

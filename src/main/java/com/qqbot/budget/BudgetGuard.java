@@ -45,6 +45,6 @@ public class BudgetGuard {
 
     /** 给用户的兜底话术 */
     public String fallbackMessage() {
-        return "今天聊得有点多啦，先歇会儿，明天再找你～";
+        return "我这会儿有点卡，等下再回你哈";
     }
 }

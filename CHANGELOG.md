@@ -968,3 +968,10 @@
 - 变更：移除“默认账号”概念——删除 default-id 配置与 1L 兜底；无上下文时按实际账号（唯一账号或第一个真实账号）处理；SSE 必须显式传 botId；二维码路径按账号实际容器判断；前端不再默认账号 1
 - 影响：后端（Db/GlobalDb/OneBotRegistry/BotContextFilter/MessageStore/BotProfileService/AccountService/SSE）/ 前端（MainLayout/PersonaView/ChatView）
 - 提交：d12d1cb
+
+## 2026-10-25 20:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：预算兜底话术改为「我这会儿有点卡，等下再回你哈」，不再说“聊得有点多/先歇会儿”；线上预算从 0.1 元临时调到 3 元
+- 影响：后端（BudgetGuard/ChatService）/ 配置
+- 提交：待填
