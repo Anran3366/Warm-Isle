@@ -1073,3 +1073,10 @@
 - 变更：官网、个人主页、后台品牌统一为「暖屿」；机器人名字保持「小满」不变
 - 影响：前端（site/home、site/xiaoman、web）/ 文档
 - 提交：8809696
+
+## 2026-10-25 20:35
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：开源准备——补 MIT LICENSE、隐私说明（docs + 站点页面）；新增用户数据删除：聊天发送「删除我的数据」两步确认，或管理接口 DELETE /api/privacy/users/{qqId}
+- 影响：后端（UserDataService/PrivacyController/MessageDispatcher）/ 站点 / 文档
+- 提交：待填

@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>隐私说明 · 暖屿</title>
+<style>
+:root{--bg:#fdf8f2;--ink:#3a3230;--muted:#8c7b72;--accent:#c96a55;--line:#eadfd3}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.8}
+.wrap{max-width:760px;margin:0 auto;padding:56px 22px 80px}
+a{color:var(--accent);text-decoration:none}
+.back{font-size:13px;letter-spacing:1px}
+h1{font-size:32px;margin:18px 0 6px;letter-spacing:1px}
+.sub{color:var(--muted);font-size:13px;margin-bottom:30px}
+h2{font-size:18px;margin:32px 0 10px;padding-left:10px;border-left:3px solid var(--accent)}
+p,li{font-size:14.5px;color:#4a403c}
+table{width:100%;border-collapse:collapse;margin:12px 0;font-size:14px}
+th,td{border:1px solid var(--line);padding:8px 10px;text-align:left}
+th{background:#fbf1e8}
+code{background:#f6ece2;padding:2px 6px;border-radius:5px;font-size:13px}
+.box{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin:16px 0}
+footer{margin-top:46px;padding-top:18px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/home/">← 返回个人主页</a>
+  <h1>隐私说明</h1>
+  <div class="sub">暖屿 / Warm Isle · 最后更新 2026-10-25</div>
+
+  <p>「暖屿」是一个个人开源的 QQ 陪伴机器人项目，机器人名字叫「小满」。这份说明解释它收集什么、为什么收集、存多久、怎么删。</p>
+
+  <h2>一、收集哪些数据</h2>
+  <table>
+    <tr><th>数据</th><th>用途</th></tr>
+    <tr><td>QQ 号</td><td>区分用户，找到聊天记录</td></tr>
+    <tr><td>聊天文字</td><td>生成回复、维持上下文</td></tr>
+    <tr><td>图片</td><td>理解你发的内容</td></tr>
+    <tr><td>语音</td><td>转写成文字；语音文件用于回放</td></tr>
+    <tr><td>记忆 / 事实</td><td>记住你提过的事</td></tr>
+    <tr><td>关系与心情</td><td>调整称呼、语气、主动消息</td></tr>
+  </table>
+  <p>不收集：通讯录、位置、设备信息、其他好友列表。</p>
+
+  <h2>二、数据存在哪</h2>
+  <ul>
+    <li>存在项目自己的服务器（SQLite）</li>
+    <li>不卖给第三方，不做广告画像</li>
+    <li>生成回复时会把当前对话片段发给模型服务商（DeepSeek / 小米 MiMo）</li>
+    <li>搜图时通过自建 SearXNG 搜索公开网络图片</li>
+  </ul>
+
+  <h2>三、存多久</h2>
+  <p>聊天记录与语音默认随账号保留，用于上下文和复盘；删除后立即移除，无法恢复。</p>
+
+  <h2>四、怎么删除自己的数据</h2>
+  <div class="box">
+    <p>在 QQ 里私聊机器人，发送：</p>
+    <p><code>删除我的数据</code></p>
+    <p>机器人确认后，再发送：</p>
+    <p><code>确认删除我的数据</code></p>
+    <p>会删除：聊天记录、记忆与事实、心情与关系、主动消息状态、好友画像。删除后机器人会重新认识你。</p>
+  </div>
+  <p>管理员也可以通过接口删除：<code>DELETE /api/privacy/users/{qqId}</code></p>
+
+  <h2>五、未成年人</h2>
+  <p>本项目为个人项目，不面向未成年人提供服务。如果你是未成年人，请在监护人同意下使用。</p>
+
+  <h2>六、联系方式</h2>
+  <p>项目仓库：Gitee <code>menran/ai_companion</code>，问题可通过仓库 Issue 反馈。</p>
+
+  <footer>© <span id="y"></span> 暖屿 · 个人项目，非商业用途　|　<a href="/home/">个人主页</a>　|　<a href="/xiaoman/">项目介绍</a></footer>
+</div>
+<script>document.getElementById('y').textContent=new Date().getFullYear()</script>
+</body>
+</html>

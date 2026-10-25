@@ -49,6 +49,9 @@ public class MessageDispatcher {
     private final com.qqbot.settings.WhitelistService whitelist;
     private final com.qqbot.settings.AccessService access;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.privacy.UserDataService userData;
+
     // 每个用户一个单线程队列：同一用户消息保序，不同用户互不阻塞
     private final Map<Long, ExecutorService> userWorkers = new ConcurrentHashMap<>();
 
@@ -170,6 +173,23 @@ public class MessageDispatcher {
 
         Incoming incoming = extract(event);
         if (incoming.text().isBlank() && incoming.images().isEmpty() && incoming.records().isEmpty()) {
+            return;
+        }
+
+        // 隐私：用户可要求删除自己的全部数据
+        String privacyText = incoming.text().trim();
+        if (privacyText.contains("删除我的数据") || privacyText.contains("删除我的信息")) {
+            OneBotClient client = registry.current();
+            if (client == null) {
+                return;
+            }
+            if (!privacyText.contains("确认")) {
+                client.sendPrivate(userId,
+                        "如果确定要删除，我会清空你的聊天记录、记忆和关系数据，且无法恢复。\n回复：确认删除我的数据");
+            } else {
+                int rows = userData.deleteAll(userId);
+                client.sendPrivate(userId, "已经删除了，共清理 " + rows + " 条记录。以后重新聊，我会重新认识你。");
+            }
             return;
         }
 
