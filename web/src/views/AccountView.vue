@@ -552,11 +552,16 @@ async function handleRequest(row: FriendRequestRow, approve: boolean) {
   }
 }
 
+let statusTimer: number | undefined
 onMounted(() => {
   load()
   loadRequests()
+  statusTimer = window.setInterval(load, 5000)
 })
-onBeforeUnmount(stopPoll)
+onBeforeUnmount(() => {
+  stopPoll()
+  if (statusTimer) window.clearInterval(statusTimer)
+})
 </script>
 
 '<style scoped>

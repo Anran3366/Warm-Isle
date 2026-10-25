@@ -107,6 +107,26 @@ public class OneBotRegistry {
         return c;
     }
 
+    /** 自愈：启用中的账号如果没有客户端，自动补上（每 30 秒） */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 30_000, initialDelay = 30_000)
+    public void ensureEnabledClients() {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id, ws_url FROM bot_accounts WHERE enabled=1");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                long id = rs.getLong("id");
+                if (!clients.containsKey(id)) {
+                    String ws = rs.getString("ws_url");
+                    log.info("发现未连接的账号，自动重连 qq={} ws={}", id, ws);
+                    start(id, ws);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("账号连接自愈失败: {}", e.getMessage());
+        }
+    }
+
     /** 当前上下文的在线客户端；没有上下文或未连接返回 null */
     public OneBotClient current() {
         Long id = BotContext.get();

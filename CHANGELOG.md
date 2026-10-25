@@ -1080,3 +1080,10 @@
 - 变更：开源准备——补 MIT LICENSE、隐私说明（docs + 站点页面）；新增用户数据删除：聊天发送「删除我的数据」两步确认，或管理接口 DELETE /api/privacy/users/{qqId}
 - 影响：后端（UserDataService/PrivacyController/MessageDispatcher）/ 站点 / 文档
 - 提交：7e87f31
+
+## 2026-10-25 21:45
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复「QQ 已登录但页面显示离线」——下线会真正禁用账号，避免自动重连；新增每 30 秒连接自愈；刷新二维码会重新启用并启动连接；账号页每 5 秒自动刷新状态
+- 影响：后端（AccountService/OneBotRegistry）/ 前端（AccountView）
+- 提交：待填

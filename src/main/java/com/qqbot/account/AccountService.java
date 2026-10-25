@@ -415,6 +415,13 @@ public class AccountService {
             return Map.of("ok", true, "online", true, "message", "该账号已在线");
         }
         String container = String.valueOf(row.get("container"));
+        // 刷新二维码视为重新启用该账号
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("UPDATE bot_accounts SET enabled=1 WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        }
+        registry.start(id, String.valueOf(row.get("ws_url")));
         exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                 "http://localhost/containers/" + container + "/restart");
         long start = System.currentTimeMillis();
@@ -511,6 +518,12 @@ public class AccountService {
             return Map.of("ok", false, "message", "账号不存在");
         }
         registry.stop(id);
+        // 真正下线：标记禁用，避免自动重连又把它拉起来
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("UPDATE bot_accounts SET enabled=0 WHERE id=?")) {
+            ps.setLong(1, id);
+            ps.executeUpdate();
+        }
         String container = String.valueOf(row.get("container"));
         try {
             exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
