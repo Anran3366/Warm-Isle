@@ -370,16 +370,18 @@ public class AccountService {
         Path p = Path.of("/app/napcat-accounts", String.valueOf(id), "cache", "qrcode.png");
         if (!Files.exists(p)) {
             String container = "";
-            try {
-                Map<String, Object> row = get(id);
-                if (row != null) {
-                    container = String.valueOf(row.get("container"));
+            try (java.sql.Connection c = globalDb.open();
+                 java.sql.PreparedStatement ps = c.prepareStatement("SELECT container FROM bot_accounts WHERE id=?")) {
+                ps.setLong(1, id);
+                try (java.sql.ResultSet rs = ps.executeQuery()) {
+                    if (rs.next()) {
+                        container = rs.getString(1);
+                    }
                 }
             } catch (Exception ignored) {
                 // 读账号失败按普通路径处理
             }
             if ("napcat".equals(container)) {
-                // 首个账号沿用旧的单实例挂载
                 p = Path.of("/app/napcat-cache", "qrcode.png");
             }
         }
@@ -393,7 +395,6 @@ public class AccountService {
         }
         return null;
     }
-
     public byte[] qrcode(long id) throws IOException {
         Path p = qrFile(id);
         return p == null ? null : Files.readAllBytes(p);
