@@ -1051,4 +1051,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：新增用户消息 15 分钟无回复告警（每用户 2 小时最多一次）；数据库迁移增加 schema_migrations 版本表，不再靠吞异常判断
 - 影响：后端（AlertService/Db）
-- 提交：待填
+- 提交：328f089
