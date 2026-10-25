@@ -8,7 +8,7 @@
       <div class="brand">
         <div class="brand-icon">伴</div>
         <div>
-          <h1>AI Companion</h1>
+          <h1>暖屿</h1>
           <p>私人陪聊控制台</p>
         </div>
       </div>

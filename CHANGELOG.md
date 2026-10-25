@@ -1066,3 +1066,10 @@
 - 变更：项目命名为「暖屿 / Warm Isle」，更新 README 标题与命名说明
 - 影响：文档
 - 提交：bf4cb43
+
+## 2026-10-25 20:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：官网、个人主页、后台品牌统一为「暖屿」；机器人名字保持「小满」不变
+- 影响：前端（site/home、site/xiaoman、web）/ 文档
+- 提交：待填

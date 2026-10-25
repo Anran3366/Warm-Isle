@@ -5,7 +5,7 @@
     <el-aside v-if="!isMobile" width="220px" class="aside">
       <div class="brand">
         <span class="brand-dot" />
-        <span class="brand-name">AI Companion</span>
+        <span class="brand-name">暖屿</span>
       </div>
       <el-menu :default-active="route.path" router class="menu">
         <el-menu-item
@@ -35,7 +35,7 @@
       <template #header>
         <div class="brand">
           <span class="brand-dot" />
-          <span class="brand-name">AI Companion</span>
+          <span class="brand-name">暖屿</span>
         </div>
       </template>
       <el-menu :default-active="route.path" router class="menu" @select="drawerVisible = false">
