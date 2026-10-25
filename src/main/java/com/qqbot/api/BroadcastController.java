@@ -44,7 +44,7 @@ public class BroadcastController {
         }
         if (targets.isEmpty()) {
             for (Map<String, Object> f : client.getFriendList()) {
-                Object id = f.get("user_id");
+                Object id = f.get("qqId");
                 if (id instanceof Number n && n.longValue() > 0) {
                     targets.add(n.longValue());
                 }
