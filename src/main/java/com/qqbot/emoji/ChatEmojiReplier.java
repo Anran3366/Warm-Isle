@@ -114,6 +114,15 @@ public class ChatEmojiReplier {
         if (chosen == null) {
             return null;
         }
+        // 回应型的“在呢/收到/你好”只在打招呼语境里发
+        String desc = chosen.description() == null ? "" : chosen.description();
+        boolean genericReply = desc.contains("在呢") || desc.contains("收到") || desc.contains("你好");
+        String ctx = (userText == null ? "" : userText);
+        boolean greeting = ctx.contains("你好") || ctx.contains("在吗") || ctx.contains("哈喽") || ctx.contains("嗨");
+        if (genericReply && !greeting) {
+            log.info("表情与语境不贴切，跳过 id={}", chosen.id());
+            return null;
+        }
         if (store.sentToday(chosen.id()) >= PER_EMOJI_DAILY_LIMIT) {
             return null;
         }

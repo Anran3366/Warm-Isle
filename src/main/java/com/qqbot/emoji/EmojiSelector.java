@@ -61,7 +61,9 @@ public class EmojiSelector {
                     + "\n" + EmojiTimeFilter.hint(now)
                     + "\n最近的对话：\n" + recent
                     + "\n现在想配一张表情，语境是：" + (intent == null ? "(未指定)" : intent)
-                    + "\n只输出 JSON：{\"id\": 数字, \"reason\": \"为什么选它\"}；如果没有合适的，输出 {\"id\": 0}。";
+                    + "\n只输出 JSON：{\"id\": 数字, \"reason\": \"为什么选它\"}；如果没有合适的，输出 {\"id\": 0}。"
+                            + "\n要求：必须和“语气/语境”贴切才选；只是情绪标签像、含义对不上就不要选。"
+                            + "严禁在语境不是在打招呼时选“在呢/收到/你好/摆手”这类回应型表情。";
             LlmResult r = llm.chat(List.of(
                     Map.of("role", "system", "content", "你是表情包挑选器。只输出 JSON，不要解释，不要代码块。"),
                     Map.of("role", "user", "content", prompt)), 0.2, 120);
