@@ -1079,4 +1079,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：开源准备——补 MIT LICENSE、隐私说明（docs + 站点页面）；新增用户数据删除：聊天发送「删除我的数据」两步确认，或管理接口 DELETE /api/privacy/users/{qqId}
 - 影响：后端（UserDataService/PrivacyController/MessageDispatcher）/ 站点 / 文档
-- 提交：待填
+- 提交：7e87f31
