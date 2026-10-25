@@ -960,4 +960,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复刷新二维码用错容器名的问题（默认账号容器是 napcat，不是 napcat-1），改为从账号记录读取实际容器
 - 影响：后端（AccountService）
-- 提交：待填
+- 提交：1c9f7da
