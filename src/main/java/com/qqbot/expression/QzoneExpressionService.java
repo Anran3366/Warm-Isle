@@ -304,7 +304,7 @@ public class QzoneExpressionService {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
                      "SELECT id, qq_id, content, audience, ugc_right, target_uins, tid, status, reason, "
-                             + "created_at, published_at FROM qzone_post ORDER BY id DESC LIMIT ? OFFSET ?")) {
+                             + "created_at, published_at FROM qzone_post WHERE status <> 'draft' ORDER BY id DESC LIMIT ? OFFSET ?")) {
             ps.setInt(1, s);
             ps.setInt(2, (p - 1) * s);
             try (ResultSet rs = ps.executeQuery()) {

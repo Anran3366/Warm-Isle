@@ -411,7 +411,7 @@ async function loadAll() {
   loading.value = true
   error.value = ''
   try {
-    await Promise.all([loadConfig(), loadHistory(), loadFriends()])
+    await Promise.all([loadConfig(), loadHistory(), loadDrafts(), loadFriends()])
   } catch (e: any) {
     error.value = e?.message ?? '加载失败'
   } finally {
