@@ -1009,4 +1009,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：P0 修复——过滤器不再静默回落到第一个账号（单账号自动、多账号必须传 X-Bot-Id、无账号 503）；离线接口不再 500；外部搜图接入 imageguard。P1 部分——消息按用户分队列处理，语音/搜图不再阻塞其他人；表情包意图排除「别发/少发」
 - 影响：后端（BotContextFilter/OneBotRegistry/ImageService/MemeService/MessageDispatcher/EmojiController/VoiceController/StatusController）
-- 提交：待填
+- 提交：bf84387
