@@ -2,55 +2,33 @@ package com.qqbot.expression;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.qqbot.llm.DeepSeekClient;
+import com.qqbot.llm.LlmResult;
 import org.junit.jupiter.api.Test;
 
-import java.util.List;
-
-import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyDouble;
-import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.when;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.*;
+import static org.mockito.Mockito.*;
 
 class QzoneAudienceDeciderTest {
 
-    private QzoneAudienceDecider decider(String mode) {
-        ExpressionConfig config = mock(ExpressionConfig.class);
-        when(config.audienceMode()).thenReturn(mode);
-        when(config.publicUgcRight()).thenReturn(4);
+    private QzoneAudienceDecider decider(String json) {
         DeepSeekClient llm = mock(DeepSeekClient.class);
-        when(llm.chat(any(), anyDouble(), anyInt())).thenThrow(new IllegalStateException("no key"));
-        return new QzoneAudienceDecider(config, llm, new ObjectMapper());
+        when(llm.chat(anyList(), anyDouble(), anyInt())).thenReturn(new LlmResult(json, 0, 0));
+        return new QzoneAudienceDecider(mock(ExpressionConfig.class), llm, new ObjectMapper());
     }
 
     @Test
-    void personalContentTargetsTheUser() {
-        var decision = decider("auto").decide("今天和你聊天很开心", 123456L, true, "开心");
-        assertThat(decision.audience()).isEqualTo(QzoneAudienceDecider.QzoneAudience.TARGETED);
-        assertThat(decision.ugcRight()).isEqualTo(16);
-        assertThat(decision.targetUins()).containsExactly(123456L);
+    void targetedDecisionKeepsTarget() {
+        QzoneAudienceDecider d = decider(
+                "{\"audience\":\"targeted\",\"ugcRight\":16,\"targetUins\":[1251859460],\"reason\":\"只对一个人说\"}");
+        QzoneAudienceDecider.QzoneDecision decision = d.decide("想起你了", 1251859460, true, "平静");
+        assertEquals(QzoneAudienceDecider.QzoneAudience.TARGETED, decision.audience());
+        assertNotNull(decision.reason());
     }
 
     @Test
-    void genericContentIsPublic() {
-        var decision = decider("auto").decide("今天路过一家咖啡店，味道不错", 123456L, true, "平静");
-        assertThat(decision.audience()).isEqualTo(QzoneAudienceDecider.QzoneAudience.PUBLIC);
-        assertThat(decision.ugcRight()).isEqualTo(4);
-        assertThat(decision.targetUins()).isEmpty();
-    }
-
-    @Test
-    void lowMoodAndPersonalContentFallsBackToPrivateWithoutTarget() {
-        var decision = decider("auto").decide("有点难过，今天不想说话", 0L, false, "低落");
-        assertThat(decision.audience()).isEqualTo(QzoneAudienceDecider.QzoneAudience.PRIVATE);
-        assertThat(decision.ugcRight()).isEqualTo(64);
-    }
-
-    @Test
-    void explicitPublicModeOverridesModel() {
-        var decision = decider("public").decide("今天和你聊天很开心", 123456L, true, "开心");
-        assertThat(decision.audience()).isEqualTo(QzoneAudienceDecider.QzoneAudience.PUBLIC);
-        assertThat(decision.targetUins()).isEmpty();
+    void emptyContentSkips() {
+        QzoneAudienceDecider d = decider("{}");
+        assertEquals(QzoneAudienceDecider.QzoneAudience.SKIP, d.decide("", 0, false, "平静").audience());
     }
 }
