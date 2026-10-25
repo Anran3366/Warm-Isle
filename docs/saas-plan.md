@@ -1,0 +1,651 @@
+# 暖屿 SaaS 化完整方案（评审稿）
+
+> 版本：v1.0（2026-10-25）
+> 状态：待评审，未开工
+> 范围：多客户托管版（不含支付、不含发票）
+
+---
+
+## 0. 决策摘要
+
+| 项 | 决策 |
+|---|---|
+| 每个客户机器人数量 | **先限制 1 个** |
+| 客户删除机器人后数据保留 | **7 天**，之后物理删除 |
+| 服务器扩容 | **暂不扩容**，先按现有 3.6G 跑 |
+| NapCat 镜像 | **固定版本/摘要**，不用 latest |
+| 平台表情 | 默认全部启用；新增平台表情自动启用 |
+| 客户上传表情 | 客户自负版权；平台可下架 |
+| 客户人设 | 每个客户独立副本，平台模板只读 |
+| 客户成本 | 只看自己的；管理员看全部 |
+
+### 容量结论（重要）
+
+当前服务器：
+
+```
+总内存 3.6G
+已用   2.2G
+可用   1.45G
+```
+
+单个 NapCat 约 230MB，多一个机器人还会增加 qqbot 约 50–80MB。
+
+**不扩容的前提下，最多再加 3 个客户机器人**，建议：
+
+```
+首批客户上限：3 个
+预留 300MB 余量给峰值
+超过 3 个 → 提示排队/扩容
+```
+
+---
+
+## 1. 目标与非目标
+
+### 目标
+
+1. 客户用自己的账号密码登录后台
+2. 客户扫码绑定自己的 QQ 机器人
+3. 客户只能看到自己的数据
+4. 客户可以设置自己机器人的人设
+5. 客户可以启用/禁用平台表情、上传自己的表情
+6. 客户可以查看自己机器人的成本和用量
+
+### 非目标（本阶段不做）
+
+- 在线支付、发票
+- 客户自定义域名
+- 客户上传知识库
+- 一个客户多个机器人
+- 客户端 SDK
+- 自动化客服/工单
+
+---
+
+## 2. 现状与差距
+
+| 现状 | 问题 | 改造 |
+|---|---|---|
+| 单个管理员密码 | 无法区分客户 | 多用户 + 角色 |
+| 无机器人归属 | 客户可看/操作别人的 | `owner_user_id` + 403 |
+| 人设全局共享 | 改一个影响全部 | 模板 + 私有副本 |
+| 表情全局共享 | 同上 | 平台/私有双库 + 启用开关 |
+| qqbot 挂 docker.sock | 客户可间接操作容器 | 拆 provisioner |
+| 单机 SQLite | 可接受，先不动 | 维持，加备份 |
+| 成本按机器人 | 客户看不到汇总 | 按客户聚合 |
+| 无额度 | 模型费用不可控 | 每客户每日预算 |
+| 无审计 | 不知道谁改了什么 | audit_log |
+
+---
+
+## 3. 总体架构
+
+```
+公网
+ │
+Caddy（域名 / HTTPS）
+ ├── /                → qqbot:8080（多用户后台）
+ ├── /home /xiaoman   → 静态页
+ │
+内网 ai-companion_default
+ ├── qqbot              （无 docker.sock）
+ ├── provisioner:8090   （只被 qqbot 调用）
+ ├── docker-proxy:2375  （白名单 Docker API）
+ ├── wsproxy:3002
+ └── napcat-<botId>     （每个客户一个）
+```
+
+### 运行时选择
+
+- **1 个 qqbot 进程服务所有客户**（多机器人，按库隔离）
+- 每个客户一个 NapCat 容器（协议端无法共用）
+- 理由：qqbot 再按客户拆容器会翻倍占用内存
+
+### 为什么拆 provisioner
+
+现在 qqbot 挂载 `/var/run/docker.sock`，等于宿主机 root。
+
+客户只要能调用后台接口，就可能：
+
+- 停掉别人的机器人
+- 停掉 caddy/qqbot，导致全平台不可用
+- 最坏情况挂载宿主机目录，读走所有数据
+
+拆开后：
+
+- qqbot 只能调 provisioner 的有限接口
+- provisioner 只允许操作 `napcat-*` 且带 label 的容器
+- provisioner 只连 docker-proxy，不直接碰 socket
+
+---
+
+## 4. 角色与权限
+
+### 角色
+
+| 角色 | 说明 |
+|---|---|
+| owner | 平台管理员（你） |
+| customer | 客户 |
+
+### 权限矩阵
+
+| 功能 | owner | customer |
+|---|---|---|
+| 查看所有机器人 | ✅ | ❌ |
+| 添加/删除机器人 | ✅ | ✅（限 1） |
+| 人设 | 全部 | 自己的 |
+| 聊天记录 | 全部 | 自己的 |
+| 成本 | 全部 | 自己的 |
+| 平台表情 | 管理 | 启用/禁用 |
+| 私有表情 | 管理 | 上传/删除自己的 |
+| 知识库 | 可改 | 只读 |
+| 系统状态/容器 | ✅ | ❌ |
+| 全局设置/模型 Key | ✅ | ❌ |
+| 日志/备份 | ✅ | ❌ |
+
+### 接口校验规则
+
+每个请求：
+
+```
+session → user
+X-Bot-Id → bot
+if (user.role == customer && bot.owner_user_id != user.id) → 403
+```
+
+owner 跳过归属校验。
+
+---
+
+## 5. 数据模型
+
+### 5.1 app_users
+
+```sql
+CREATE TABLE app_users(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  username TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  role TEXT NOT NULL DEFAULT 'customer',   -- owner / customer
+  status TEXT NOT NULL DEFAULT 'active',   -- active / disabled
+  daily_budget REAL NOT NULL DEFAULT 3.0,  -- 每日模型额度（元）
+  created_at TEXT
+);
+```
+
+### 5.2 bot_accounts 扩展
+
+```sql
+ALTER TABLE bot_accounts ADD COLUMN owner_user_id INTEGER DEFAULT 0;
+ALTER TABLE bot_accounts ADD COLUMN status TEXT DEFAULT 'active';
+-- active / provisioning / expired / deleted
+```
+
+### 5.3 personas 隔离
+
+```sql
+ALTER TABLE personas ADD COLUMN scope TEXT DEFAULT 'system';   -- system / tenant
+ALTER TABLE personas ADD COLUMN owner_user_id INTEGER DEFAULT 0;
+ALTER TABLE personas ADD COLUMN template_id INTEGER DEFAULT 0;
+```
+
+规则：
+
+- 平台模板：`scope=system, owner_user_id=0`，客户只读
+- 客户首次开通：复制一份 `scope=tenant`
+- 客户可改自己的，可恢复默认
+
+### 5.4 emoji 双库
+
+```sql
+ALTER TABLE emoji ADD COLUMN scope TEXT DEFAULT 'system';       -- system / tenant
+ALTER TABLE emoji ADD COLUMN owner_user_id INTEGER DEFAULT 0;
+ALTER TABLE emoji ADD COLUMN uploaded_by INTEGER DEFAULT 0;
+ALTER TABLE emoji ADD COLUMN source TEXT DEFAULT 'platform';    -- platform / upload
+
+CREATE TABLE emoji_enabled(
+  bot_id INTEGER,
+  emoji_id INTEGER,
+  enabled INTEGER NOT NULL DEFAULT 1,
+  PRIMARY KEY(bot_id, emoji_id)
+);
+```
+
+规则：
+
+- 无记录 = 默认启用
+- 平台新增表情 = 自动启用
+- 客户关闭 = 写 `enabled=0`
+- 客户上传 = `scope=tenant, owner=自己, uploaded_by=自己`
+- 客户只能看/删自己的私有表情
+- 管理员可下架任何表情
+
+### 5.5 审计
+
+```sql
+CREATE TABLE audit_log(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  user_id INTEGER,
+  action TEXT,          -- emoji.upload / emoji.disable / persona.update / bot.delete
+  target TEXT,
+  detail TEXT,
+  created_at TEXT
+);
+```
+
+### 5.6 租户用量汇总（可选）
+
+```sql
+CREATE TABLE tenant_usage(
+  user_id INTEGER,
+  month TEXT,
+  messages INTEGER DEFAULT 0,
+  tokens INTEGER DEFAULT 0,
+  cost REAL DEFAULT 0,
+  PRIMARY KEY(user_id, month)
+);
+```
+
+---
+
+## 6. 核心流程
+
+### 6.1 客户首次登录
+
+```
+管理员创建客户账号（或客户注册）
+  ↓
+客户登录 → 只看到「添加机器人」
+  ↓
+点击添加 → 二维码
+  ↓
+扫码 → 状态变 online
+  ↓
+自动复制平台人设模板到该客户
+  ↓
+进入后台
+```
+
+### 6.2 扫码绑定
+
+```
+POST /api/bots
+  → 校验：客户已有 1 个则拒绝
+  → 校验：容量（内存/端口）
+  → 写 bot_accounts（status=provisioning）
+  → 调 provisioner 创建 napcat-<id>
+  → 返回 botId
+
+前端每 2 秒：
+GET /api/bots/{id}/status
+  → provisioning / waiting_scan / online / expired
+
+二维码：
+GET /api/bots/{id}/qrcode
+  → 代理 provisioner 返回图片
+
+超时 10 分钟：
+  → provisioner 停容器
+  → 状态 expired
+  → 客户可删除重试
+```
+
+### 6.3 重新登录
+
+```
+客户点「重新登录」
+  → POST /api/bots/{id}/relogin
+  → provisioner 重启容器、清二维码
+  → 前端重新轮询
+```
+
+### 6.4 删除机器人
+
+```
+客户点删除
+  → 二次确认
+  → POST /api/bots/{id}/stop
+  → bot_accounts.status=deleted
+  → 7 天后定时任务调用 provisioner purge
+```
+
+### 6.5 表情使用
+
+```
+EmojiPicker 候选：
+  scope=system 且 (无记录 或 enabled=1)
+  OR scope=tenant 且 owner_user_id=当前客户
+```
+
+### 6.6 成本查看
+
+```
+GET /api/usage/summary
+  → 当前客户所有机器人的今日/本月汇总
+GET /api/usage/daily?days=30
+  → 每日曲线
+GET /api/usage/quota
+  → 每日额度、已用比例
+```
+
+额度检查在聊天前：
+
+```
+今天已花 >= daily_budget → 返回额度提示，不调模型
+```
+
+---
+
+## 7. 后端改造清单
+
+| 模块 | 改动 |
+|---|---|
+| AuthController | 用户名+密码登录，BCrypt，返回角色 |
+| AuthInterceptor | session 绑定 user_id/role |
+| 新增 TenantService | 客户、机器人归属、额度 |
+| BotContextFilter | 增加归属校验，403 |
+| BotController | 创建/删除/重登/二维码/状态 |
+| AccountService | 删除 docker 调用，改走 ProvisionerClient |
+| PersonaService | 模板复制、按 owner 过滤 |
+| EmojiStore/EmojiPicker | scope + enabled + owner 过滤 |
+| EmojiController | 上传写 owner/uploaded_by，列表分 scope |
+| UsageController | 客户维度汇总 |
+| 新增 AuditService | 记录关键操作 |
+| 新增 CleanupJob | 7 天后 purge、过期 provisioning 回收 |
+
+### 新增接口
+
+```
+POST   /api/auth/login
+POST   /api/auth/logout
+GET    /api/auth/me
+
+GET    /api/bots
+POST   /api/bots
+GET    /api/bots/{id}/status
+GET    /api/bots/{id}/qrcode
+POST   /api/bots/{id}/relogin
+POST   /api/bots/{id}/stop
+DELETE /api/bots/{id}
+
+GET    /api/personas
+POST   /api/personas
+PUT    /api/personas/{id}
+POST   /api/personas/{id}/activate
+POST   /api/personas/{id}/reset
+
+GET    /api/emoji?scope=system|mine
+POST   /api/emoji
+PUT    /api/emoji/{id}/enabled
+DELETE /api/emoji/{id}
+
+GET    /api/usage/summary
+GET    /api/usage/daily
+GET    /api/usage/quota
+```
+
+---
+
+## 8. 前端改造清单
+
+### 登录页
+
+- 用户名 + 密码
+- 错误提示区分「账号不存在/密码错误/已禁用」
+
+### 菜单
+
+| 菜单 | 客户 |
+|---|---|
+| 仪表盘 | 自己的 |
+| 机器人账号 | 自己的（1 个） |
+| 人设 | 自己的 |
+| 聊天记录 | 自己的 |
+| 成本 | 自己的 |
+| 表情包 | 平台（开关）+ 我的 |
+| 关系/心情 | 自己的 |
+| 记忆 | 自己的 |
+| 知识库 | 只读 |
+| 系统状态 | 隐藏 |
+| 设置 | 仅个人偏好 |
+| 日志/备份 | 隐藏 |
+
+### 页面
+
+**机器人页**
+
+- 未绑定：添加按钮 + 二维码弹窗 + 状态提示
+- 已绑定：在线状态、重新登录、删除
+
+**表情页**
+
+- Tab「平台表情」：网格 + 开关 + 全选/全不选
+- Tab「我的表情」：上传、编辑标签、删除
+- 每条显示上传人、上传时间
+
+**成本页**
+
+- 今日/本月卡片
+- 30 天曲线
+- 额度进度条
+- 超额度提示
+
+**人设页**
+
+- 显示来源「平台模板 / 我的」
+- 恢复默认按钮
+
+---
+
+## 9. Provisioner 设计（摘要）
+
+详细版见单独文档，要点：
+
+### 组件
+
+```
+qqbot → provisioner → docker-proxy → Docker
+```
+
+### 接口
+
+```
+GET  /health
+GET  /capacity
+POST /bots
+GET  /bots/{id}/status
+GET  /bots/{id}/qrcode
+POST /bots/{id}/relogin
+POST /bots/{id}/stop
+DELETE /bots/{id}?purge=1
+```
+
+### 安全
+
+- 不对外暴露端口
+- qqbot 调用带 HMAC 签名 + 时间戳
+- 只操作 `napcat-*` 且带 `qqbot.managed=true` label 的容器
+- 容器禁止 privileged，cap_drop ALL
+- 只挂载该机器人自己的 config/cache
+- docker-proxy 只放行 create/start/stop/inspect/logs/remove
+
+### 目录
+
+```
+/data/napcat-accounts/<botId>/config
+/data/napcat-accounts/<botId>/cache
+```
+
+### 端口
+
+```
+wsPort = 30000 + botId*2
+uiPort = 30000 + botId*2 + 1
+仅 127.0.0.1
+```
+
+---
+
+## 10. NapCat 镜像为什么要固定版本
+
+Docker 镜像有 tag，比如：
+
+```
+mlikiowa/napcat-docker:latest
+```
+
+`latest` 是“最新版”的别名，会变。
+
+问题：
+
+- 今天拉的是 4.18.41
+- 下周重启，可能拉到 4.19.0
+- 新版本可能改登录流程、配置格式、接口字段
+- 结果：昨天好好的，重启后登录失败
+
+固定版本就是写死：
+
+```
+mlikiowa/napcat-docker:v4.18.41
+```
+
+更稳的是固定摘要（digest）：
+
+```
+mlikiowa/napcat-docker@sha256:b101b896...
+```
+
+当前线上正是这个摘要，建议写进配置。
+
+以后升级流程：
+
+1. 手动拉新版本
+2. 测试登录、收发、语音
+3. 确认没问题再改配置
+4. 重启
+
+**好处**：可控、可回滚，不会“莫名其妙坏了”。
+
+---
+
+## 11. 容量与资源
+
+### 当前
+
+```
+总内存 3.6G
+已用   2.2G
+可用   1.45G
+```
+
+### 单个客户新增占用
+
+```
+NapCat        ~230MB
+qqbot 增量     ~50-80MB
+合计          ~300MB
+```
+
+### 结论
+
+- 首批最多 **3 个客户**
+- 每个客户 1 个机器人
+- 预留 300MB 应对峰值
+- 超过后提示“暂满”，或后续扩容
+
+### 开通前检查
+
+```
+可用内存 > 400MB
+可用端口 > 2
+当前客户数 < 3
+```
+
+---
+
+## 12. 安全设计
+
+| 项 | 措施 |
+|---|---|
+| 密码 | BCrypt，登录限流 5 次/分钟/IP |
+| 会话 | HttpOnly Cookie 或 Bearer，7 天过期 |
+| 越权 | 每个接口校验 bot 归属 |
+| Docker | qqbot 不再挂 socket；provisioner 走白名单代理 |
+| 容器 | 非 privileged、cap_drop、内存限制 |
+| 密钥 | 只存服务端 env，不下发前端 |
+| 上传 | 图片类型/大小校验，imageguard 检查 |
+| 审计 | 关键操作写 audit_log |
+| 备份 | 每日备份，保留 7 天 |
+
+---
+
+## 13. 合规
+
+1. 隐私说明：补充「客户上传图片版权由客户负责」
+2. 用户协议：禁止转售、禁止违法内容、服务可中止
+3. AI 生成标识：已有
+4. 未成年人：不面向未成年人
+5. QQ 协议风险：付费服务前评估，账号封禁会影响客户
+6. 商标：「暖屿」商用前查 9/42 类
+
+---
+
+## 14. 实施阶段
+
+| 阶段 | 内容 | 工期 | 验收 |
+|---|---|---|---|
+| 1 | app_users + 登录 + 角色 | 2 天 | 管理员/客户能分别登录 |
+| 2 | 机器人归属 + 403 | 3 天 | 客户改 botId 返回 403 |
+| 3 | 人设隔离 | 2 天 | 两个客户人设互不影响 |
+| 4 | 成本/用量页 | 2 天 | 客户只看到自己的 |
+| 5 | 表情双库 + 开关 | 4 天 | 客户可启停平台表情、上传私有 |
+| 6 | provisioner + 扫码开通 | 5 天 | 客户能自己扫码绑定 |
+| 7 | 容量 + 额度 + 回收 | 2 天 | 超限被拒绝，10 分钟回收 |
+| 8 | 菜单裁剪 + 联调 | 3 天 | 客户看不到管理员功能 |
+
+合计约 **3 周**。
+
+---
+
+## 15. 风险清单
+
+| 风险 | 影响 | 应对 |
+|---|---|---|
+| 服务器内存不足 | 新客户开通失败/整机 OOM | 限 3 个，监控，后续扩容 |
+| QQ 账号被封 | 客户服务中断 | 提前告知，协议免责，可退款 |
+| 模型费用超支 | 你亏钱 | 每客户每日额度，超额停 |
+| 客户上传侵权图 | 平台被投诉 | 协议约定客户自负，管理员可下架 |
+| Docker 越权 | 数据泄露 | provisioner + 白名单代理 |
+| 客户数据泄露 | 信任崩塌 | 归属校验 + 审计 + 加密备份 |
+| NapCat 升级破坏 | 登录失败 | 固定镜像摘要 |
+
+---
+
+## 16. 待确认
+
+1. 客户账号是你手动创建，还是开放注册？
+2. 套餐价格与每日额度定多少？
+3. 客户删除机器人后 7 天，是否要邮件/站内通知？
+4. 是否保留「客户导出自己数据」功能？
+5. 是否需要客户微信/QQ 联系方式字段？
+
+---
+
+## 17. 上线检查清单
+
+- [ ] 客户 A 无法访问客户 B 的机器人
+- [ ] 客户改 X-Bot-Id 返回 403
+- [ ] 客户看不到系统状态/容器/日志
+- [ ] 平台表情关闭后机器人不再发
+- [ ] 客户私有表情其他客户不可见
+- [ ] 新平台表情默认启用
+- [ ] 客户人设修改不影响别人
+- [ ] 扫码 10 分钟不扫自动回收
+- [ ] 删除机器人 7 天后目录被清理
+- [ ] 额度用尽后不调模型
+- [ ] qqbot 容器内没有 docker.sock
+- [ ] provisioner 无法被公网访问
+- [ ] 备份可恢复
+- [ ] 隐私说明包含客户上传版权条款
