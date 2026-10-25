@@ -1023,4 +1023,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：说说草稿目标为空时按聊天量加权从所有用户里选灵感来源；预览显示来源 QQ；发布时带上目标账号，避免“只给 TA”实际发成公开
 - 影响：后端（QzoneExpressionService/ExpressionController）/ 前端（ExpressionView）
-- 提交：待填
+- 提交：3da0c55
