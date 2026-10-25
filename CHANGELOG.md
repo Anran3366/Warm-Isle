@@ -1086,4 +1086,4 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：修复「QQ 已登录但页面显示离线」——下线会真正禁用账号，避免自动重连；新增每 30 秒连接自愈；刷新二维码会重新启用并启动连接；账号页每 5 秒自动刷新状态
 - 影响：后端（AccountService/OneBotRegistry）/ 前端（AccountView）
-- 提交：待填
+- 提交：a1d84ef
