@@ -28,6 +28,8 @@ import java.util.Map;
  */
 @Service
 public class DailyReviewService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(DailyReviewService.class);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -51,11 +53,14 @@ public class DailyReviewService {
 
     @Scheduled(cron = "0 10 0 * * *")
     public void daily() {
-        try {
-            run(LocalDate.now().minusDays(1).format(DAY));
-        } catch (Exception e) {
-            log.warn("每日复盘失败: {}", e.getMessage());
-        }
+        accountRunner.forEach(id -> {
+            try {
+                run(LocalDate.now().minusDays(1).format(DAY));
+            } catch (Exception e) {
+                log.warn("每日复盘失败: {}", e.getMessage());
+            }
+    
+        });
     }
 
     /** 复盘某一天（yyyy-MM-dd），返回生成条数 */

@@ -22,6 +22,8 @@ import java.util.Map;
  */
 @Service
 public class FactReviewService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(FactReviewService.class);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("yyyy-MM-dd");
@@ -39,11 +41,14 @@ public class FactReviewService {
 
     @Scheduled(cron = "0 30 6 * * *")
     public void daily() {
-        try {
-            run(LocalDate.now().minusDays(1).format(DAY));
-        } catch (Exception e) {
-            log.warn("记忆自动审核失败: {}", e.getMessage());
-        }
+        accountRunner.forEach(id -> {
+            try {
+                run(LocalDate.now().minusDays(1).format(DAY));
+            } catch (Exception e) {
+                log.warn("记忆自动审核失败: {}", e.getMessage());
+            }
+    
+        });
     }
 
     /** @return 统计：approved / rejected / kept */

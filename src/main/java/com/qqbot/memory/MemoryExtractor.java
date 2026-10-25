@@ -31,6 +31,8 @@ import java.util.Map;
  */
 @Service
 public class MemoryExtractor {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(MemoryExtractor.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -60,15 +62,18 @@ public class MemoryExtractor {
 
     @Scheduled(cron = "5 0 12 * * *")
     public void dailyExtract() {
-        LocalDateTime now = LocalDateTime.now();
-        log.info("每日记忆抽取开始");
-        for (Long qqId : messages.users()) {
-            try {
-                extract(qqId, now);
-            } catch (Exception e) {
-                log.error("抽取失败 qqId={}", qqId, e);
+        accountRunner.forEach(id -> {
+            LocalDateTime now = LocalDateTime.now();
+            log.info("每日记忆抽取开始");
+            for (Long qqId : messages.users()) {
+                try {
+                    extract(qqId, now);
+                } catch (Exception e) {
+                    log.error("抽取失败 qqId={}", qqId, e);
+                }
             }
-        }
+    
+        });
     }
 
     @EventListener(ApplicationReadyEvent.class)

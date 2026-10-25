@@ -22,6 +22,8 @@ import java.util.Map;
  */
 @Service
 public class LifeEventService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(LifeEventService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -36,7 +38,10 @@ public class LifeEventService {
 
     @Scheduled(cron = "0 10 8 * * *")
     public void morning() {
-        ensureToday();
+        accountRunner.forEach(id -> {
+            ensureToday();
+    
+        });
     }
 
     /** 今天还没生成就生成 2 条 */

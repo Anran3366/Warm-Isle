@@ -27,6 +27,8 @@ import java.util.List;
  */
 @Service
 public class OnboardingService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(OnboardingService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -73,35 +75,38 @@ public class OnboardingService {
     /** 每 10 分钟检查：该补话题的补话题，该放弃的放弃 */
     @Scheduled(fixedDelay = 600_000)
     public void tick() {
-        if (!inWindow()) {
-            return;
-        }
-        for (Row row : rows()) {
-            try {
-                LocalDateTime now = LocalDateTime.now();
-                if ("INTRO".equals(row.stage())) {
-                    LocalDateTime introAt = parse(row.introAt());
-                    if (introAt == null || Duration.between(introAt, now).toHours() < 3) {
-                        continue;
-                    }
-                    String text = composeTopic(row.qqId());
-                    if (send(row.qqId(), text)) {
-                        exec("UPDATE onboarding SET stage='TOPIC', topic_at=?, updated_at=? WHERE qq_id=?",
-                                now.format(TS), now.format(TS), row.qqId());
-                        log.info("新好友补话题 qq={}", row.qqId());
-                    }
-                } else if ("TOPIC".equals(row.stage())) {
-                    LocalDateTime topicAt = parse(row.topicAt());
-                    if (topicAt != null && Duration.between(topicAt, now).toHours() >= 6) {
-                        exec("UPDATE onboarding SET stage='DONE', updated_at=? WHERE qq_id=?",
-                                now.format(TS), row.qqId());
-                        log.info("新好友仍无回应，停止主动 qq={}", row.qqId());
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("新好友引导失败 qq={}: {}", row.qqId(), e.getMessage());
+        accountRunner.forEach(id -> {
+            if (!inWindow()) {
+                return;
             }
-        }
+            for (Row row : rows()) {
+                try {
+                    LocalDateTime now = LocalDateTime.now();
+                    if ("INTRO".equals(row.stage())) {
+                        LocalDateTime introAt = parse(row.introAt());
+                        if (introAt == null || Duration.between(introAt, now).toHours() < 3) {
+                            continue;
+                        }
+                        String text = composeTopic(row.qqId());
+                        if (send(row.qqId(), text)) {
+                            exec("UPDATE onboarding SET stage='TOPIC', topic_at=?, updated_at=? WHERE qq_id=?",
+                                    now.format(TS), now.format(TS), row.qqId());
+                            log.info("新好友补话题 qq={}", row.qqId());
+                        }
+                    } else if ("TOPIC".equals(row.stage())) {
+                        LocalDateTime topicAt = parse(row.topicAt());
+                        if (topicAt != null && Duration.between(topicAt, now).toHours() >= 6) {
+                            exec("UPDATE onboarding SET stage='DONE', updated_at=? WHERE qq_id=?",
+                                    now.format(TS), row.qqId());
+                            log.info("新好友仍无回应，停止主动 qq={}", row.qqId());
+                        }
+                    }
+                } catch (Exception e) {
+                    log.warn("新好友引导失败 qq={}: {}", row.qqId(), e.getMessage());
+                }
+            }
+    
+        });
     }
 
     private String composeIntro(long qqId) {

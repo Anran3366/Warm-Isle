@@ -18,6 +18,8 @@ import java.util.Map;
  */
 @Service
 public class AccessService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(AccessService.class);
     private static final String KEY = "access.open";
@@ -49,9 +51,12 @@ public class AccessService {
     /** 放通期间每 5 分钟补扫，处理漏掉的事件或开关打开前堆积的申请 */
     @Scheduled(fixedDelay = 300_000)
     public void sweep() {
-        if (open()) {
-            approveAll();
-        }
+        accountRunner.forEach(id -> {
+            if (open()) {
+                approveAll();
+            }
+    
+        });
     }
 
     public int approveAll() {

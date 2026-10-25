@@ -29,6 +29,8 @@ import java.util.Map;
  */
 @Service
 public class MemeService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(MemeService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -54,48 +56,51 @@ public class MemeService {
 
     @Scheduled(cron = "0 30 8 * * *")
     public void dailyLearn() {
-        try {
-            StringBuilder material = new StringBuilder();
-            for (String q : new String[]{"今日热梗", "最近流行的梗", "网络热梗 解释"}) {
-                for (SearxClient.Result r : searx.search(q, false)) {
-                    material.append(r.title()).append("：").append(r.content()).append('\n');
-                    if (material.length() > 6000) {
-                        break;
+        accountRunner.forEach(id -> {
+            try {
+                StringBuilder material = new StringBuilder();
+                for (String q : new String[]{"今日热梗", "最近流行的梗", "网络热梗 解释"}) {
+                    for (SearxClient.Result r : searx.search(q, false)) {
+                        material.append(r.title()).append("：").append(r.content()).append('\n');
+                        if (material.length() > 6000) {
+                            break;
+                        }
                     }
                 }
-            }
-            if (material.length() < 50) {
-                return;
-            }
-            String prompt = "根据下面的资料，提炼今天值得知道的网络梗，输出 JSON 数组，最多 6 条。"
-                    + "每条：{\"name\":\"梗名\",\"aliases\":[\"别名\"],\"summary\":\"一句话解释\","
-                    + "\"usage\":\"怎么用\"}。只输出 JSON。\n\n" + material;
-            var r = llm.chat(List.of(
-                    Map.of("role", "system", "content", "你只输出合法 JSON 数组。"),
-                    Map.of("role", "user", "content", prompt)), 0.3, 1200);
-            String out = r.content() == null ? "" : r.content().trim();
-            int s = out.indexOf('[');
-            int e = out.lastIndexOf(']');
-            if (s < 0 || e <= s) {
-                return;
-            }
-            JsonNode arr = mapper.readTree(out.substring(s, e + 1));
-            int n = 0;
-            for (JsonNode node : arr) {
-                String name = node.path("name").asText("");
-                String summary = node.path("summary").asText("");
-                if (name.isBlank() || summary.isBlank()) {
-                    continue;
+                if (material.length() < 50) {
+                    return;
                 }
-                String aliases = node.path("aliases").isArray()
-                        ? mapper.writeValueAsString(node.path("aliases")) : "[]";
-                upsert(name, aliases, summary, node.path("usage").asText(""), 50, "daily");
-                n++;
+                String prompt = "根据下面的资料，提炼今天值得知道的网络梗，输出 JSON 数组，最多 6 条。"
+                        + "每条：{\"name\":\"梗名\",\"aliases\":[\"别名\"],\"summary\":\"一句话解释\","
+                        + "\"usage\":\"怎么用\"}。只输出 JSON。\n\n" + material;
+                var r = llm.chat(List.of(
+                        Map.of("role", "system", "content", "你只输出合法 JSON 数组。"),
+                        Map.of("role", "user", "content", prompt)), 0.3, 1200);
+                String out = r.content() == null ? "" : r.content().trim();
+                int s = out.indexOf('[');
+                int e = out.lastIndexOf(']');
+                if (s < 0 || e <= s) {
+                    return;
+                }
+                JsonNode arr = mapper.readTree(out.substring(s, e + 1));
+                int n = 0;
+                for (JsonNode node : arr) {
+                    String name = node.path("name").asText("");
+                    String summary = node.path("summary").asText("");
+                    if (name.isBlank() || summary.isBlank()) {
+                        continue;
+                    }
+                    String aliases = node.path("aliases").isArray()
+                            ? mapper.writeValueAsString(node.path("aliases")) : "[]";
+                    upsert(name, aliases, summary, node.path("usage").asText(""), 50, "daily");
+                    n++;
+                }
+                log.info("今日梗学习完成 条数={}", n);
+            } catch (Exception e) {
+                log.warn("每日梗学习失败: {}", e.getMessage());
             }
-            log.info("今日梗学习完成 条数={}", n);
-        } catch (Exception e) {
-            log.warn("每日梗学习失败: {}", e.getMessage());
-        }
+    
+        });
     }
 
     /** 用户要表情包；处理了返回 true */

@@ -37,6 +37,8 @@ import java.util.Map;
  */
 @Service
 public class QzoneExpressionService {
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.bot.BotAccountRunner accountRunner;
 
     private static final Logger log = LoggerFactory.getLogger(QzoneExpressionService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -177,27 +179,30 @@ public class QzoneExpressionService {
     /** 每小时检查一次：按配置每天自动生成若干条说说草稿，等待人工审核 */
     @Scheduled(cron = "0 20 10-21 * * *")
     public void autoDraftTick() {
-        if (!config.qzoneEnabled() || config.autoDraftPerDay() <= 0) {
-            return;
-        }
-        if (isQuiet()) {
-            return;
-        }
-        if (draftsToday() >= config.autoDraftPerDay()) {
-            return;
-        }
-        try {
-            String content = generate(0, null);
-            if (content == null || content.isBlank()) {
+        accountRunner.forEach(id -> {
+            if (!config.qzoneEnabled() || config.autoDraftPerDay() <= 0) {
                 return;
             }
-            QzoneAudienceDecider.QzoneDecision decision =
-                    audienceDecider.decide(content, 0, false, "平静");
-            save(0, content, decision, "draft", null);
-            log.info("自动生成说说草稿: {}", content);
-        } catch (Exception e) {
-            log.warn("自动生成说说失败: {}", e.getMessage());
-        }
+            if (isQuiet()) {
+                return;
+            }
+            if (draftsToday() >= config.autoDraftPerDay()) {
+                return;
+            }
+            try {
+                String content = generate(0, null);
+                if (content == null || content.isBlank()) {
+                    return;
+                }
+                QzoneAudienceDecider.QzoneDecision decision =
+                        audienceDecider.decide(content, 0, false, "平静");
+                save(0, content, decision, "draft", null);
+                log.info("自动生成说说草稿: {}", content);
+            } catch (Exception e) {
+                log.warn("自动生成说说失败: {}", e.getMessage());
+            }
+    
+        });
     }
 
     /** 定向说说显示成「QQ（昵称）」 */
