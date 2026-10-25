@@ -974,18 +974,18 @@
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：预算兜底话术改为「我这会儿有点卡，等下再回你哈」，不再说“聊得有点多/先歇会儿”；线上预算从 0.1 元临时调到 3 元
 - 影响：后端（BudgetGuard/ChatService）/ 配置
-- 提交：待填
+- 提交：a753376
 
 ## 2026-10-25 21:00
 
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：每个账号每日预算统一设为 5 元；新增账号默认预算 5 元（DAILY_BUDGET 可覆盖）
 - 影响：配置 / 后端（application.yml）
-- 提交：待填
+- 提交：a753376
 
 ## 2026-10-25 21:10
 
 - 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
 - 变更：表情选择加严——语境不贴切不选，禁止在非打招呼场景发「在呢/收到/你好」类回应表情
 - 影响：后端（EmojiSelector/ChatEmojiReplier）
-- 提交：待填
+- 提交：a753376
