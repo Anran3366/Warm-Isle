@@ -1017,3 +1017,10 @@
 - 变更：修复说说的「待审核」不显示草稿（页面没加载草稿列表）；「发布历史」不再混入草稿，只显示已发布/失败记录
 - 影响：后端（QzoneExpressionService）/ 前端（ExpressionView）
 - 提交：0eb3add
+
+## 2026-10-25 20:10
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：说说草稿目标为空时按聊天量加权从所有用户里选灵感来源；预览显示来源 QQ；发布时带上目标账号，避免“只给 TA”实际发成公开
+- 影响：后端（QzoneExpressionService/ExpressionController）/ 前端（ExpressionView）
+- 提交：待填

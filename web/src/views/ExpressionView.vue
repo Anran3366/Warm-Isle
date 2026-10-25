@@ -269,6 +269,7 @@ interface Draft {
   targetUins?: number[] | string
   targetNickname?: string
   reason: string
+  inspirationQq?: number
   moodText?: string
 }
 interface FriendProfile {
@@ -281,6 +282,7 @@ interface FriendProfile {
   lastMessageAt: string | null
   mood: number
   reason: string
+  inspirationQq?: number
 }
 interface QzoneHistory {
   id: number
