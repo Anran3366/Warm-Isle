@@ -41,6 +41,7 @@ public class OneBotClient {
     });
 
     private volatile WebSocketSession session;
+    private volatile long lastEventAt = System.currentTimeMillis();
     private volatile long selfId;
     private volatile long connectedAt;
     /** echo -> 等待中的 action 响应；只用于需要读取返回值的扩展接口 */

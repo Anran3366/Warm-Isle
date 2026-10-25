@@ -989,3 +989,10 @@
 - 变更：表情选择加严——语境不贴切不选，禁止在非打招呼场景发「在呢/收到/你好」类回应表情
 - 影响：后端（EmojiSelector/ChatEmojiReplier）
 - 提交：a753376
+
+## 2026-10-25 18:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复 NapCat 重登后 WebSocket 假死——超过 120 秒无事件主动重连；/api/status 离线时返回 online:false 不再 500
+- 影响：后端（OneBotClient/StatusController）
+- 提交：待填
