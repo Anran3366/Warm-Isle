@@ -402,7 +402,7 @@ public class AccountService {
         if (Boolean.TRUE.equals(row.get("online"))) {
             return Map.of("ok", true, "online", true, "message", "该账号已在线");
         }
-        String container = "napcat-" + id;
+        String container = String.valueOf(row.get("container"));
         exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                 "http://localhost/containers/" + container + "/restart");
         long start = System.currentTimeMillis();
