@@ -59,7 +59,7 @@ public class StatusController {
         Map<String, Object> body = new LinkedHashMap<>();
 
         Map<String, Object> bot = new LinkedHashMap<>();
-        var c = registry.requireCurrent();
+        var c = registry.current();
         bot.put("online", c != null && c.isConnected());
         bot.put("napcat", c != null && c.isConnected());
         bot.put("uptimeSec", Duration.between(startedAt, Instant.now()).toSeconds());

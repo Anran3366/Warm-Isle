@@ -107,6 +107,16 @@ public class OneBotRegistry {
         return c;
     }
 
+    /** 当前上下文的在线客户端；没有上下文或未连接返回 null */
+    public OneBotClient current() {
+        Long id = BotContext.get();
+        if (id == null) {
+            return null;
+        }
+        OneBotClient c = clients.get(id);
+        return c != null && c.isConnected() ? c : null;
+    }
+
     /** 指定的在线客户端；未连接返回 null */
     public OneBotClient connected(long botId) {
         OneBotClient c = clients.get(botId);

@@ -9,10 +9,12 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 前端通过 X-Bot-Id 指定当前查看的机器人账号；
- * 缺省时仅当系统里只有一个账号才自动使用它；多账号必须显式传 X-Bot-Id。
+ * 当前查看的机器人账号由 X-Bot-Id 指定。
+ * 只有一个账号时允许省略；多账号必须显式传，否则返回 400，不再静默落到某个账号。
  */
 @Component
 public class BotContextFilter extends OncePerRequestFilter {
@@ -34,13 +36,34 @@ public class BotContextFilter extends OncePerRequestFilter {
             try {
                 id = Long.parseLong(raw.trim());
             } catch (NumberFormatException ignored) {
-                // 非法值按默认账号
+                // 非法值按缺失处理
             }
         }
-        if (id == null || id <= 0 || !exists(id)) {
-            id = firstAccountId();
+        if (id != null && id > 0 && !exists(id)) {
+            id = null;
         }
-        // 接口数据一律不缓存，避免手机浏览器/运营商缓存旧数据
+
+        String path = request.getRequestURI();
+        boolean publicPath = path.startsWith("/api/auth/") || path.equals("/api/ping")
+                || path.equals("/api/health");
+
+        if (id == null && !publicPath) {
+            List<Long> ids = accountIds();
+            if (ids.size() == 1) {
+                id = ids.get(0);
+            } else if (ids.isEmpty()) {
+                response.setStatus(503);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":\"NO_ACCOUNT\",\"message\":\"还没有任何机器人账号\"}");
+                return;
+            } else {
+                response.setStatus(400);
+                response.setContentType("application/json;charset=UTF-8");
+                response.getWriter().write("{\"code\":\"BOT_ID_REQUIRED\",\"message\":\"请指定 X-Bot-Id\"}");
+                return;
+            }
+        }
+
         response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
         response.setHeader("Pragma", "no-cache");
         response.setHeader("Expires", "0");
@@ -54,7 +77,6 @@ public class BotContextFilter extends OncePerRequestFilter {
         }
     }
 
-    /** 账号是否存在（防止手机上残留已删除账号的 id，读到空库） */
     private boolean exists(long id) {
         try (var c = globalDb.open();
              var ps = c.prepareStatement("SELECT 1 FROM bot_accounts WHERE id=?")) {
@@ -67,13 +89,17 @@ public class BotContextFilter extends OncePerRequestFilter {
         }
     }
 
-    private Long firstAccountId() {
+    private List<Long> accountIds() {
+        List<Long> list = new ArrayList<>();
         try (var c = globalDb.open();
-             var ps = c.prepareStatement("SELECT id FROM bot_accounts ORDER BY id LIMIT 1");
+             var ps = c.prepareStatement("SELECT id FROM bot_accounts ORDER BY id");
              var rs = ps.executeQuery()) {
-            return rs.next() ? rs.getLong(1) : null;
-        } catch (Exception e) {
-            return 1L;
+            while (rs.next()) {
+                list.add(rs.getLong(1));
+            }
+        } catch (Exception ignored) {
+            // 返回空
         }
+        return list;
     }
 }

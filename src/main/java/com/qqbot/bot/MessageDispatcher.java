@@ -49,11 +49,16 @@ public class MessageDispatcher {
     private final com.qqbot.settings.WhitelistService whitelist;
     private final com.qqbot.settings.AccessService access;
 
-    private final ExecutorService worker = Executors.newSingleThreadExecutor(r -> {
-        Thread t = new Thread(r, "bot-reply");
-        t.setDaemon(true);
-        return t;
-    });
+    // 每个用户一个单线程队列：同一用户消息保序，不同用户互不阻塞
+    private final Map<Long, ExecutorService> userWorkers = new ConcurrentHashMap<>();
+
+    private ExecutorService workerFor(long userId) {
+        return userWorkers.computeIfAbsent(userId, id -> Executors.newSingleThreadExecutor(r -> {
+            Thread t = new Thread(r, "bot-reply-" + id);
+            t.setDaemon(true);
+            return t;
+        }));
+    }
 
     /** 已处理的消息 id → 处理时间，用于去重 */
     private final Map<Long, Long> seen = new ConcurrentHashMap<>();
@@ -169,7 +174,7 @@ public class MessageDispatcher {
         }
 
         bumpCounter();
-        worker.submit(() -> BotContext.run(botId, () -> {
+        workerFor(userId).submit(() -> BotContext.run(botId, () -> {
             try {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
@@ -419,6 +424,6 @@ public class MessageDispatcher {
 
     @PreDestroy
     public void shutdown() {
-        worker.shutdownNow();
+        userWorkers.values().forEach(ExecutorService::shutdownNow);
     }
 }

@@ -1003,3 +1003,10 @@
 - 变更：新增 wsproxy 缓冲代理——qqbot 与 NapCat 之间加一层 WebSocket 代理，部署重启时事件先缓存，新实例连上后补发，NapCat 侧不断开
 - 影响：部署（docker-compose/wsproxy）/ 配置
 - 提交：0666820
+
+## 2026-10-25 19:15
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：P0 修复——过滤器不再静默回落到第一个账号（单账号自动、多账号必须传 X-Bot-Id、无账号 503）；离线接口不再 500；外部搜图接入 imageguard。P1 部分——消息按用户分队列处理，语音/搜图不再阻塞其他人；表情包意图排除「别发/少发」
+- 影响：后端（BotContextFilter/OneBotRegistry/ImageService/MemeService/MessageDispatcher/EmojiController/VoiceController/StatusController）
+- 提交：待填

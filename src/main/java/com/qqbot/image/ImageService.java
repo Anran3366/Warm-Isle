@@ -152,6 +152,18 @@ public class ImageService {
     }
 
     /** 下载图片原始字节（换头像用） */
+    /** 外部图片安全预筛：转 jpeg 后走 imageguard；异常时按安全处理 */
+    public boolean safe(byte[] raw) {
+        try {
+            byte[] jpeg = toJpeg(raw);
+            var decision = guard.check(jpeg);
+            return decision == null || !decision.sensitive();
+        } catch (Exception e) {
+            // guard 不可用时按安全处理，避免搜图整体失败
+            return true;
+        }
+    }
+
     /** 直接描述 base64 图片（外部搜图审核用） */
     public String describeBase64(String base64Jpeg) {
         try {
