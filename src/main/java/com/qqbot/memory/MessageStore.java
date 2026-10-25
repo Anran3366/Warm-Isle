@@ -80,10 +80,11 @@ public class MessageStore {
     /**
      * 最近 limit 条消息，按时间正序返回（可直接喂给模型）。
      */
-    /** 把该用户最后一条消息标记为语音 */
+    /** 把该用户最后一条文字回复标记为语音（跳过表情包等非文字消息） */
     public void markLastAsVoice(long qqId) {
         String sql = "UPDATE messages SET kind='voice', content='（语音）' || content "
-                + "WHERE id = (SELECT MAX(id) FROM messages WHERE qq_id=? AND role='assistant')";
+                + "WHERE id = (SELECT id FROM messages WHERE qq_id=? AND role='assistant' "
+                + "AND kind='text' ORDER BY id DESC LIMIT 1)";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, qqId);
             ps.executeUpdate();
@@ -196,7 +197,8 @@ public class MessageStore {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(
                      "UPDATE messages SET voice_file=? WHERE id=("
-                             + "SELECT id FROM messages WHERE qq_id=? AND role=? ORDER BY id DESC LIMIT 1)")) {
+                             + "SELECT id FROM messages WHERE qq_id=? AND role=? AND kind='voice' "
+                             + "ORDER BY id DESC LIMIT 1)")) {
             ps.setString(1, fileName);
             ps.setLong(2, qqId);
             ps.setString(3, role);

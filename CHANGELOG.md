@@ -1031,3 +1031,10 @@
 - 变更：新增一次性私聊群发接口 /api/admin/broadcast（默认发给全部好友，逐条限速），用于故障道歉通知
 - 影响：后端（BroadcastController）
 - 提交：a6470c9
+
+## 2026-10-25 19:55
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：修复语音记录挂错消息——只标记最后一条文字回复，不再把表情包记录改成语音；语音文件也挂到语音记录上
+- 影响：后端（MessageStore）
+- 提交：待填
