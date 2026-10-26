@@ -113,7 +113,7 @@
 ## 开源仓（强制）
 
 - 开源仓（主）：**<https://gitee.com/menran/warm_isle>**（公开，AGPL-3.0，单提交快照模型）
-- 开源仓（镜像）：**<https://github.com/Anran3366/Warm-Isle>**
+- 开源仓（镜像）：**<https://github.com/Anran3366/Warm-Isle>**（已同步，与 Gitee 同一提交 `92c1725`）
   - ⚠️ Mac 与服务器均无法直连 github.com，GitHub 由 **Gitee 仓库镜像（Push）** 同步，不在本地 push
 - 主仓私有；开源仓（Gitee/GitHub）**只能由所有者手动推送**；
 - 任何会话、脚本、CI 都**不得**自动 push 到开源仓；

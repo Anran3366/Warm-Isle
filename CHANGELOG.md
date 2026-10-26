@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 11:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：确认 GitHub 镜像同步成功（Gitee → GitHub，同提交 92c1725，AGPL-3.0 已被 GitHub 识别，仓库公开）；文档状态更新为已同步
+- 影响：文档 / 发布
+- 提交：见本次提交
+
 ## 2026-10-26 11:40
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
