@@ -170,6 +170,10 @@
     .reveal{opacity:1;transform:none;transition:none}
     .mouse::after,.dot,.logo i,.grad,.track{animation:none!important}
   }
+  /* ===== 静态兜底：不依赖动画与 JS，内容一定可见 ===== */
+  #loader{display:none!important}
+  .line span,.kicker,.lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
+  .reveal{opacity:1!important;transform:none!important}
 </style>
   <link rel="icon" type="image/svg+xml" href="/home/favicon.svg"/>
 </head>
