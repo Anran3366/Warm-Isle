@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 10:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增会话交接机制——docs/HANDOFF.md（当前进度/上手顺序/新会话开场提示/交接清单）、scripts/handoff.sh（一键打印状态）、AGENTS.md 与 README 增加交接入口
+- 影响：文档 / 协作流程
+- 提交：见本次提交
+
 ## 2026-10-23 20:10
 
 - 设备：WIN-20260808MQO · Windows 10 Pro 10.0.19045 · Administrator · DSH Agent

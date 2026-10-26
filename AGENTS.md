@@ -97,3 +97,15 @@
 - 影响：配置 / 部署
 - 提交：8fc8d5b
 ```
+
+## 会话交接（强制）
+
+模型上下文有限，**每次会话结束前必须更新 `docs/HANDOFF.md` 的「当前进度」**：
+
+1. 已完成什么（指向提交 hash）；
+2. 正在做什么、卡在哪；
+3. 下一步建议；
+4. 若有接口/环境变化，同步 `docs/STATUS.md`。
+
+新会话开场：先读 `docs/HANDOFF.md` → `docs/STATUS.md` → 本文件 → `CHANGELOG.md` 顶部，
+再跑 `bash scripts/handoff.sh` 确认基线与文档一致。

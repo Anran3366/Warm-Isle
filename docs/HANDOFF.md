@@ -1,0 +1,91 @@
+# 会话交接（HANDOFF）
+
+> **新会话请先读这份文件**，再读 `docs/STATUS.md`（能力清单）和 `AGENTS.md`（环境与规则）。
+> 每次有阶段性进展或换会话前，更新本文件的「当前进度」一节。
+
+---
+
+## 1. 一句话
+
+一个可自托管的 QQ 私人陪聊机器人（人设 / 长期记忆 / 表情包 / 语音条 / 主动消息），
+现已支持**多个机器人账号同时在线**，并正在规划 SaaS 化（多客户托管）。
+
+## 2. 5 分钟上手
+
+```bash
+# 代码
+git clone git@gitee.com:menran/ai_companion.git
+cd ai_companion
+
+# 构建（需 JDK 21 + Maven + Node 20+）
+mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
+
+# 环境说明与部署命令见 docs/runbook.md；生产在云端，本地不跑服务
+```
+
+必读顺序：
+
+1. 本文件（你在哪、做到哪）
+2. `docs/STATUS.md`（现在能干什么、数据布局、定时任务、已知限制）
+3. `AGENTS.md`（环境事实、提交规则、多会话约定）
+4. `CHANGELOG.md` 顶部（最近改了什么）
+5. `docs/multi-account-design.md`（多账号架构）
+6. `docs/api-contract.md`（接口）
+
+## 3. 当前进度
+
+### 已完成并上线
+
+| 模块 | 说明 | 关键提交 |
+|---|---|---|
+| 多账号 | 每账号独立 NapCat + 独立 SQLite；添加/扫码/切换/下线/删除 | `30538c8` `ac60f38` |
+| 账号隔离 | `X-Bot-Id` 头切库；人设/记忆/主动消息按账号隔离 | `2b6c220` |
+| 公用数据 | `shared.db`：知识库/表情包/话题屏蔽/语音配置 | `1fab5f4` |
+| 知识库解析 | 生成人设 / 台词风格 / 仅入库；仅 00:05–06:05 跑；内存保护 | `013003c` |
+| 扫码登录 | 手机授权码 → PC 自动登录 | `0955f28` |
+| 日志 | 落盘 + 30 天归档 | `a70300d` |
+| 关于页 | 内存/JVM/实例，5 秒刷新 | `6bb5135` |
+| 定时任务 | 已改为按账号遍历 | `e24f27d` |
+| 在线检测 | 端到端探测 + 连接自愈 | `e4883f0` `a1d84ef` |
+
+### 进行中 / 待办
+
+| 项 | 状态 | 入口 |
+|---|---|---|
+| SaaS 化（多客户托管） | **方案评审完，未开工** | `docs/saas-plan.md` |
+| 域名 + HTTPS | 等备案 | 备案通过后改 Caddy 配置一行 |
+| 每日备份 cron | 未做 | `docs/runbook.md` 有备份命令 |
+| 语音 4 小时冷却可配 | 未做 | 硬编码在 `ChatVoiceReplier` |
+| 第 3 个账号内存压力 | 观察中 | 关于页内存条 |
+
+> ⚠️ 以上状态以 `git log` 与 `docs/STATUS.md` 为准；若与代码不一致，改文档而不是改记忆。
+
+## 4. 环境事实（详见 AGENTS.md）
+
+| 项 | 值 |
+|---|---|
+| 生产 | `110.42.203.207`（腾讯云 Ubuntu 26.04，2C/3.6G） |
+| 后台 | <http://110.42.203.207>（Caddy 80 → qqbot:8080） |
+| 代码 | 服务器 `/opt/qqbot-src` |
+| 数据 | `deploy/linux/data/qqbot/{global.db,shared.db,bots/}` |
+| 部署 | `deploy/linux/docker-compose.yml`；每 5 分钟自动部署 |
+| 分支 | `main` 随时可构建、可部署 |
+
+## 5. 新会话开场提示（可直接复制）
+
+```
+项目在 ~/ai_companion（或你的克隆目录）。先按顺序读：
+docs/HANDOFF.md → docs/STATUS.md → AGENTS.md → CHANGELOG.md 顶部 20 行。
+然后跑 git status + git log --oneline -10，确认基线与文档一致。
+当前阶段：<填写本次要做什么，例如「SaaS 化第一阶段：客户账号与套餐」>。
+规则：改完就 commit+push，提交前更新 CHANGELOG.md（带设备信息）。
+```
+
+## 6. 交接检查清单（结束一次会话前）
+
+- [ ] 代码已 commit 并 push，`git status` 干净
+- [ ] `CHANGELOG.md` 已追加本次变更（含设备信息）
+- [ ] 本文件「当前进度」已更新（做完什么、下一步什么）
+- [ ] 若改了系统提示词 → `docs/prompt-changelog.md` 已记录
+- [ ] 若改了接口 → `docs/api-contract.md` 已同步
+- [ ] 服务器已部署且验证（`/api/ping`、账号在线状态）
