@@ -18,6 +18,13 @@
 
 
 
+
+## 2026-10-26 14:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复多账号时后台首页直接返回 `{"code":"BOT_ID_REQUIRED"}`——`BotContextFilter` 是全局过滤器，对 `/`、`/assets/**` 也要求 `X-Bot-Id`；改为只对 `/api/**` 生效，静态资源与前端路由直接放行（首页此前靠浏览器缓存才显得正常）
+- 影响：后端
+- 提交：见本次提交
 ## 2026-10-26 14:16
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

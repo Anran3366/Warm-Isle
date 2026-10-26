@@ -44,6 +44,12 @@ public class BotContextFilter extends OncePerRequestFilter {
         }
 
         String path = request.getRequestURI();
+        // 只对接口生效：静态资源与前端路由（/、/assets/**、/index.html）不需要账号上下文，
+        // 否则多账号时连后台首页都会被 400 挡住
+        if (!path.startsWith("/api/")) {
+            chain.doFilter(request, response);
+            return;
+        }
         boolean publicPath = path.startsWith("/api/auth/") || path.equals("/api/ping")
                 || path.equals("/api/health");
         // 二维码是 <img src> 请求，浏览器没法带 X-Bot-Id；账号 id 已在路径里，不需要上下文
