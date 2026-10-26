@@ -124,7 +124,6 @@
   .tl time{font-size:12.5px;color:var(--accent);letter-spacing:1px}
   .tl p{margin:5px 0 0;font-size:14px;color:var(--muted);line-height:1.85}
 
-  .reveal{opacity:0;transform:translateY(26px);transition:opacity .8s var(--ease),transform .8s var(--ease)}
   .reveal.in{opacity:1;transform:none}
 
   footer{padding:50px 0 64px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px;
@@ -137,6 +136,11 @@
     section{padding:56px 0}
     .scroll-hint{display:none}
   }
+  /* 兜底：即使脚本报错，内容也必须可见 */
+  .reveal{opacity:1!important;transform:none!important}
+  #loader{animation:ldFallback .4s ease 4s forwards}
+  @keyframes ldFallback{to{opacity:0;visibility:hidden;pointer-events:none}}
+
   /* 加载动画 */
   #loader{position:fixed;inset:0;z-index:10000;display:grid;place-items:center;
     background:radial-gradient(700px 500px at 50% 40%,#fdf1ea,#f7f4f0 70%);
