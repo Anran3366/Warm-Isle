@@ -13,7 +13,11 @@ git archive HEAD | tar -x -C "$OUT"
 
 echo "▸ 删除内部文档与配置…"
 rm -rf "$OUT/docs/saas-plan.md" "$OUT/docs/HANDOFF.md" "$OUT/docs/qoder-prompt.md"
-rm -f  "$OUT/deploy/linux/.env" "$OUT/.env"
+rm -f  "$OUT/deploy/linux/.env" "$OUT/.env" "$OUT/watermark_removed.png"
+rm -f  "$OUT/PLAN.md" "$OUT/AGENTS.md"
+
+echo "▸ 调整开源版 README 说明…"
+sed -i '' 's/本仓为私有主仓，包含生产配置与商业方案，\*\*请勿公开\*\*。/本仓为开源版本，遵循 AGPL-3.0，欢迎 Fork。/' "$OUT/README.md" 2>/dev/null || true
 
 echo "▸ 脱敏替换…"
 cd "$OUT"
