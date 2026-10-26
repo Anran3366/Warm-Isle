@@ -270,13 +270,11 @@ def api_config():
     if credential_changed or config.get("app_secret") != old_secret:
         api.invalidate_token()
         gateway.stop()
-        gateway._thread = None
         _start_gateway_if_needed()
     elif config.get("auto_capture", True):
         _start_gateway_if_needed()
     else:
         gateway.stop()
-        gateway._thread = None
     return jsonify({"ok": True, "config": config.public()})
 
 

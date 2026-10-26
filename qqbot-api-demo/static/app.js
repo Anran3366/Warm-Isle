@@ -797,6 +797,18 @@ els.previewPlayBtn.addEventListener("click", () => {
 els.previewAudio.addEventListener("play", () => els.previewPlayBtn.classList.add("playing"));
 els.previewAudio.addEventListener("pause", () => els.previewPlayBtn.classList.remove("playing"));
 els.previewAudio.addEventListener("ended", () => els.previewPlayBtn.classList.remove("playing"));
+els.voiceSelect.addEventListener("change", async () => {
+  try {
+    await apiFetch("/api/config", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ tts_voice: els.voiceSelect.value }),
+    });
+    if (state) state.config.tts_voice = els.voiceSelect.value;
+  } catch (error) {
+    toast(error.message, "error");
+  }
+});
 
 els.chatBody.addEventListener("click", (event) => {
   const button = event.target.closest(".voice-play");

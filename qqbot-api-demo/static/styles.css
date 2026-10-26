@@ -800,6 +800,47 @@ textarea::placeholder { color: #b6bcc2; }
 .toast.warn::before { background: #e9b455; }
 .toast.leaving { animation: toast-out .22s ease both; }
 
+
+.api-ribbon {
+  width: min(100%, 352px);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid rgba(225, 220, 211, .9);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, .55);
+  backdrop-filter: blur(10px);
+}
+.ribbon-label {
+  font-family: var(--mono);
+  font-size: 7px;
+  letter-spacing: .12em;
+  color: #aaa398;
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  line-height: 1;
+  padding-right: 3px;
+  border-right: 1px solid var(--line);
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+}
+.ribbon-step { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1; }
+.ribbon-step i {
+  flex: none; width: 17px; height: 17px; border-radius: 50%;
+  display: grid; place-items: center;
+  font-family: var(--mono); font-size: 7px; font-style: normal;
+  color: var(--accent-deep); background: #eaf8fb; border: 1px solid #d9f2f8;
+}
+.ribbon-step b { display: block; font-family: var(--mono); font-size: 8px; font-weight: 600; color: #66727e; white-space: nowrap; }
+.ribbon-step small { display: block; margin-top: 2px; font-size: 7px; color: #a7adaf; white-space: nowrap; }
+.ribbon-arrow { color: #c9c4ba; font-size: 10px; flex: none; }
+@media (max-width: 560px) {
+  .api-ribbon { width: 100%; }
+}
+
 @keyframes msg-in {
   from { opacity: 0; transform: translateY(6px) scale(.985); }
   to { opacity: 1; transform: none; }

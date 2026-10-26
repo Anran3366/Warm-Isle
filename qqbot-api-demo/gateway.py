@@ -61,6 +61,7 @@ class GatewayListener:
                 pass
         if self._thread and self._thread.is_alive():
             self._thread.join(timeout=3)
+        self._thread = None
 
     def restart(self) -> None:
         self._restart.set()
@@ -77,13 +78,6 @@ class GatewayListener:
         self.status = status
         self.last_error = error
         self.on_status(status, error)
-
-    def _public_status(self) -> dict:
-        return {
-            "status": self.status,
-            "error": self.last_error,
-            "running": self.running,
-        }
 
     def _run(self) -> None:
         backoff = 2

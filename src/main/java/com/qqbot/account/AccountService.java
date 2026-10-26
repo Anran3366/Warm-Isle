@@ -490,17 +490,6 @@ public class AccountService {
         return null;
     }
 
-    private String executeIdAbbrev(String id) {
-        return id == null || id.length() <= 8 ? id : id.substring(0, 8);
-    }
-
-    private String abbreviate(String s, int max) {
-        if (s == null) {
-            return "";
-        }
-        return s.length() <= max ? s : s.substring(0, max) + "…";
-    }
-
     /** 账号对应的容器名 */
     private String containerOf(long id) {
         try (Connection c = globalDb.open();

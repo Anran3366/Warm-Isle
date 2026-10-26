@@ -16,6 +16,13 @@
 ---
 
 
+
+## 2026-10-26 14:02
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：SnowLuma 二维码截图调通——修正取窗口尺寸的正则（xwininfo 的窗口 id `0x600003` 会误匹配导致 ffmpeg 失败、后台一直显示旧图）；二维码图片请求不再要求 X-Bot-Id（`<img>` 带不了请求头）；提示文案补充「已过期点刷新」；清理诊断日志与未用方法
+- 影响：后端 / 部署
+- 提交：见本次提交
 ## 2026-10-26 13:58
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -104,9 +104,9 @@ public class SnowLumaBackend implements ProtocolBackend {
 
     @Override
     public String scanHint(int wsPort, int uiPort) {
-        return "下面是容器桌面的截图，直接扫图里的二维码即可；"
-                + "截不到时用远程桌面：把 127.0.0.1:" + (uiPort + 100)
-                + " 隧道到本机，密码 " + vncPassword(wsPort) + "。";
+        return "下面是容器桌面的截图，直接扫图里的二维码；显示「已过期」就点「刷新二维码」重新截。"
+                + " 截不到时用远程桌面：127.0.0.1:" + (uiPort + 100)
+                + "，密码 " + vncPassword(wsPort) + "。";
     }
 
     /**
