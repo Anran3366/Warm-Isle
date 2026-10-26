@@ -103,6 +103,18 @@ public class OneBotClient {
             return;
         }
         try {
+            // 以 get_status 的 online 为准：get_login_info 在掉线后可能仍返回缓存的账号
+            boolean online = true;
+            try {
+                JsonNode st = callAction("get_status", mapper.createObjectNode(), 5000);
+                online = st.path("data").path("online").asBoolean(true);
+            } catch (Exception ignored) {
+                // 旧版 NapCat 不支持 get_status 时退回 login_info 判断
+            }
+            if (!online) {
+                markNotLoggedIn();
+                return;
+            }
             JsonNode r = callAction("get_login_info", mapper.createObjectNode(), 5000);
             long uid = r.path("data").path("user_id").asLong(0);
             if (uid > 0) {
