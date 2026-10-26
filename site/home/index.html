@@ -138,7 +138,7 @@
   }
   /* 兜底：即使脚本报错，内容也必须可见 */
   .reveal{opacity:1!important;transform:none!important}
-  #loader{animation:ldFallback .4s ease 4s forwards}
+  #loader{animation:ldFallback .5s ease 1.4s forwards}
   @keyframes ldFallback{to{opacity:0;visibility:hidden;pointer-events:none}}
 
   /* 加载动画 */
@@ -177,7 +177,6 @@
   #trail{z-index:-1!important}
   main,header{position:relative;z-index:1}
   /* ===== 静态兜底：不依赖动画与 JS，内容一定可见 ===== */
-  #loader{display:none!important}
   .line span,.kicker,.lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
   .reveal{opacity:1!important;transform:none!important}
 </style>
