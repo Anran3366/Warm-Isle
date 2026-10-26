@@ -26,6 +26,13 @@
 - 影响：文档（新增 `docs/qqbot-official-capabilities.md` / `.docx`）
 - 提交：3867a85
 
+
+## 2026-10-26 14:26
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：已有账号可以原地切换接入方式——账号卡片新增「切换接入」菜单，调用 `POST /api/account/{id}/backend`：停掉并删除旧协议端容器，按新协议端重建（端口/卷/权限随之变化），账号数据库不动，切换后回到扫码登录
+- 影响：后端 / 前端
+- 提交：见本次提交
 ## 2026-10-26 14:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -648,6 +648,62 @@ public class AccountService {
         return Map.of("ok", true);
     }
 
+    /**
+     * 切换某个账号的接入方式（NapCat ↔ SnowLuma）。
+     * 只重建协议端容器，账号的数据库（ chatbots/<id>.db）原样保留。
+     */
+    public Map<String, Object> switchBackend(long id, String backendKey) throws Exception {
+        Map<String, Object> row = get(id);
+        if (row == null) {
+            return Map.of("ok", false, "message", "账号不存在");
+        }
+        ProtocolBackend target = backends.get(backendKey);
+        if (String.valueOf(row.get("backend")).equals(target.key())) {
+            return Map.of("ok", true, "backend", target.key(), "message", "已经是 " + target.displayName());
+        }
+        String oldContainer = String.valueOf(row.get("container"));
+        registry.stop(id);
+        if (!oldContainer.isBlank() && !"pending".equals(oldContainer)) {
+            try {
+                exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                        "http://localhost/containers/" + oldContainer + "/stop");
+            } catch (Exception ignored) {
+                // 可能已经停了
+            }
+            try {
+                exec("curl", "-s", "-X", "DELETE", "--unix-socket", SOCKET,
+                        "http://localhost/containers/" + oldContainer + "?force=1");
+            } catch (Exception e) {
+                log.warn("删除旧容器失败 {}: {}", oldContainer, e.getMessage());
+            }
+        }
+
+        int wsPort = target.wsPortBase() + (int) id;
+        int uiPort = target.uiPortBase() + (int) id;
+        String container = target.containerPrefix() + id;
+        String wsUrl = "ws://" + container + ":3001";
+        Path base = Path.of("/app/napcat-accounts", String.valueOf(id));
+        Files.createDirectories(base);
+        target.prepareDirs(base);
+        dockerCreate(id, container, target, wsPort, uiPort);
+        exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                "http://localhost/containers/" + container + "/start");
+        if (target.postStartCmd() != null) {
+            try {
+                execInContainer(container, target.postStartCmd());
+            } catch (Exception e) {
+                log.warn("切换后置命令失败 container={}: {}", container, e.getMessage());
+            }
+        }
+        updateAccount(id, target, container, wsUrl, wsPort, uiPort);
+        registry.start(id, wsUrl);
+        qrCache.remove(id);
+        log.info("账号接入方式已切换 id={} {} -> {}", id, row.get("backend"), target.key());
+        return Map.of("ok", true, "backend", target.key(), "backendName", target.displayName(),
+                "container", container, "wsUrl", wsUrl, "wsPort", wsPort, "uiPort", uiPort,
+                "scanHint", target.scanHint(wsPort, uiPort));
+    }
+
     // ---------- 下线 ----------
 
     public Map<String, Object> logout(long id) throws Exception {

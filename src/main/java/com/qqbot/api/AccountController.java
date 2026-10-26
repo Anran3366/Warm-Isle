@@ -53,6 +53,15 @@ public class AccountController {
         return account.create(name, backend, migrateFrom, copyOnly);
     }
 
+    /** 切换接入方式（只重建协议端容器，聊天数据保留） */
+    @PostMapping("/{id}/backend")
+    public Map<String, Object> switchBackend(@PathVariable long id,
+                                             @RequestBody(required = false) Map<String, Object> body)
+            throws Exception {
+        String backend = body == null ? null : String.valueOf(body.getOrDefault("backend", ""));
+        return account.switchBackend(id, backend);
+    }
+
     @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)
     public ResponseEntity<byte[]> qrcode(@PathVariable long id) throws Exception {
         byte[] png = account.qrcode(id);

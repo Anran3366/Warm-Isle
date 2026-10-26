@@ -42,6 +42,17 @@
         </div>
         <div class="actions">
           <el-button size="small" @click="openQr(a)">{{ a.online ? '查看' : '扫码登录' }}</el-button>
+          <el-dropdown v-if="otherBackends(a).length" trigger="click"
+                       @command="(b: string) => switchBackend(a, b)">
+            <el-button size="small">切换接入</el-button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item v-for="b in otherBackends(a)" :key="b.key" :command="b.key">
+                  切到 {{ b.name }}
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
           <el-button size="small" type="danger" plain :disabled="!a.online" @click="logout(a)">下线</el-button>
           <el-button size="small" type="danger" link @click="removeAccount(a)">删除</el-button>
         </div>
@@ -313,6 +324,40 @@ function createAccount() {
   createBackend.value = 'napcat'
   migrateFrom.value = null
   createVisible.value = true
+}
+
+function otherBackends(a: Account) {
+  return backends.value.filter(b => b.key !== a.backend)
+}
+
+async function switchBackend(a: Account, backendKey: string) {
+  const name = backends.value.find(b => b.key === backendKey)?.name ?? backendKey
+  try {
+    await ElMessageBox.confirm(
+      `会停掉当前的协议端容器，按 ${name} 重建一个新的，账号的聊天记录和记忆不受影响。` +
+      `切换后需要重新扫码登录。`,
+      '切换接入方式',
+      { type: 'warning', confirmButtonText: '切换', cancelButtonText: '取消' }
+    )
+  } catch {
+    return
+  }
+  try {
+    const r = await api<{ ok: boolean; message?: string }>(`/account/${a.id}/backend`, {
+      method: 'POST',
+      body: { backend: backendKey }
+    })
+    if (!r.ok) {
+      ElMessage.error(r.message ?? '切换失败')
+      return
+    }
+    ElMessage.success(`已切换到 ${name}，请扫码登录`)
+    await load()
+    const fresh = items.value.find(x => x.id === a.id)
+    if (fresh) openQr(fresh)
+  } catch (e) {
+    ElMessage.error('切换失败：' + (e instanceof Error ? e.message : String(e)))
+  }
 }
 
 async function loadBackends() {
