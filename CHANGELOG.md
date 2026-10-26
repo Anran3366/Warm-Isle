@@ -18,6 +18,13 @@
 ## 2026-10-26 11:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：开源快照 v0.1.0 已推送到 Gitee warm_isle（单提交、无历史），并验证：提交数 1、无内部文档、无真实 IP/QQ/密钥
+- 影响：对外发布
+- 提交：见本次提交
+
+## 2026-10-26 11:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
 - 变更：明确开源权限模型为 Fork 模型——开源仓只有所有者可推送，其他人只能 fork 到自己的仓库；补充 Gitee/GitHub 分支保护配置步骤与「是否接受 PR」的取舍（初期建议不接 PR、只收 issue）
 - 影响：文档
 - 提交：见本次提交
