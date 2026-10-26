@@ -40,6 +40,8 @@ public class AccountService {
     private final com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final String hostDir;
     private final String network;
+    /** 容器截图二维码的短期缓存：账号 id -> {png, 时间戳} */
+    private final Map<Long, Object[]> qrCache = new java.util.concurrent.ConcurrentHashMap<>();
 
     public AccountService(GlobalDb globalDb, OneBotRegistry registry,
                           ProtocolBackends backends,
@@ -98,7 +100,7 @@ public class AccountService {
             m.put("qqId", client.getSelfId());
             syncQq(id, client.getSelfId());
         }
-        m.put("qrcode", qrFile(id) != null);
+        m.put("qrcode", qrFile(id) != null || backend.qrcodeCaptureCmd() != null);
         m.put("scanHint", backend.scanHint(rs.getInt("ws_port"), rs.getInt("ui_port")));
         return m;
     }
@@ -412,7 +414,96 @@ public class AccountService {
     }
     public byte[] qrcode(long id) throws IOException {
         Path p = qrFile(id);
-        return p == null ? null : Files.readAllBytes(p);
+        if (p != null) {
+            return Files.readAllBytes(p);
+        }
+        ProtocolBackend backend = backendOf(id);
+        String cmd = backend.qrcodeCaptureCmd();
+        if (cmd == null) {
+            return null;
+        }
+        // 同一账号 5 秒内复用截图，避免前端轮询把 ffmpeg 打爆
+        Object[] cached = qrCache.get(id);
+        long now = System.currentTimeMillis();
+        if (cached != null && now - (long) cached[1] < 5000) {
+            return (byte[]) cached[0];
+        }
+        byte[] png = captureInContainer(containerOf(id), cmd);
+        if (png != null) {
+            qrCache.put(id, new Object[]{png, now});
+        }
+        return png;
+    }
+
+    /** 让容器内的 shell 生成 /tmp/qr.png，再把文件取出来 */
+    private byte[] captureInContainer(String container, String cmd) {
+        try {
+            String body = "{\"User\":\"snowluma\",\"Env\":[\"DISPLAY=:1\"],"
+                    + "\"Cmd\":[\"sh\",\"-lc\"," + mapper.writeValueAsString(cmd) + "],"
+                    + "\"AttachStdout\":false,\"AttachStderr\":false}";
+            String created = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                    "-H", "Content-Type: application/json", "--data-binary", "@-",
+                    "http://localhost/containers/" + container + "/exec");
+            String execId = mapper.readTree(created).path("Id").asText("");
+            if (execId.isBlank()) {
+                log.warn("截图失败，exec 创建无 Id: {}", created);
+                return null;
+            }
+            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                    "-H", "Content-Type: application/json", "-d", "{\"Detach\":true}",
+                    "http://localhost/exec/" + execId + "/start");
+            Thread.sleep(2500);
+            Path tar = Files.createTempFile("qr-", ".tar");
+            exec("curl", "-s", "--unix-socket", SOCKET, "-o", tar.toString(),
+                    "http://localhost/containers/" + container + "/archive?path=/tmp/qr.png");
+            byte[] png = firstFileFromTar(Files.readAllBytes(tar));
+            Files.deleteIfExists(tar);
+            return png;
+        } catch (Exception e) {
+            log.warn("容器截图失败 container={}: {}", container, e.getMessage());
+            return null;
+        }
+    }
+
+    /** 从 Docker archive（tar）里取第一个普通文件的内容 */
+    private byte[] firstFileFromTar(byte[] tar) {
+        int off = 0;
+        while (off + 512 <= tar.length) {
+            String name = new String(tar, off, 100, java.nio.charset.StandardCharsets.UTF_8).trim();
+            if (name.isEmpty()) {
+                return null;
+            }
+            long size = 0;
+            try {
+                String octal = new String(tar, off + 124, 12, java.nio.charset.StandardCharsets.UTF_8)
+                        .trim().replace("\0", "");
+                size = octal.isEmpty() ? 0 : Long.parseLong(octal, 8);
+            } catch (Exception ignored) {
+                return null;
+            }
+            int dataStart = off + 512;
+            if (size > 0 && dataStart + (int) size <= tar.length) {
+                return java.util.Arrays.copyOfRange(tar, dataStart, dataStart + (int) size);
+            }
+            off = dataStart + (int) ((size + 511) / 512) * 512;
+        }
+        return null;
+    }
+
+    /** 账号对应的容器名 */
+    private String containerOf(long id) {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("SELECT container FROM bot_accounts WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString(1);
+                }
+            }
+        } catch (Exception ignored) {
+            // 查不到就空
+        }
+        return "";
     }
 
     /** 刷新登录二维码：重启该账号的 NapCat 容器，等待新二维码落盘 */

@@ -104,9 +104,27 @@ public class SnowLumaBackend implements ProtocolBackend {
 
     @Override
     public String scanHint(int wsPort, int uiPort) {
-        return "SnowLuma 的二维码在它自己的远程桌面里：把 127.0.0.1:" + (uiPort + 100)
-                + " 隧道到本机后用浏览器打开（密码 " + vncPassword(wsPort) + "），在 QQ 窗口里扫码。"
-                + " WebUI 在 127.0.0.1:" + uiPort + "。";
+        return "下面是容器桌面的截图，直接扫图里的二维码即可；"
+                + "截不到时用远程桌面：把 127.0.0.1:" + (uiPort + 100)
+                + " 隧道到本机，密码 " + vncPassword(wsPort) + "。";
+    }
+
+    /**
+     * 用 xwininfo 找 QQ 登录窗的绝对坐标，再按该区域截屏。
+     * 找不到窗口时退回整屏（1920x1080），保证至少有图。
+     */
+    @Override
+    public String qrcodeCaptureCmd() {
+        return "set -e; "
+                + "G=$(xwininfo -root -tree 2>/dev/null | grep '\"QQ\"' | head -1); "
+                + "if [ -n \"$G\" ]; then "
+                + "WR=$(echo \"$G\" | grep -oE '[0-9]+x[0-9]+' | head -1); "
+                + "W=${WR%x*}; H=${WR#*x}; "
+                + "POS=$(echo \"$G\" | grep -oE '\\+[0-9]+\\+[0-9]+$' | tail -1); "
+                + "X=$(echo \"$POS\" | cut -d+ -f2); Y=$(echo \"$POS\" | cut -d+ -f3); "
+                + "else W=1920; H=1080; X=0; Y=0; fi; "
+                + "ffmpeg -loglevel error -f x11grab -draw_mouse 0 -video_size ${W}x${H} "
+                + "-i :1+${X},${Y} -frames:v 1 -y /tmp/qr.png";
     }
 
     private String vncPassword(int wsPort) {

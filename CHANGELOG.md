@@ -15,6 +15,13 @@
 
 ---
 
+
+## 2026-10-26 13:58
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：SnowLuma 账号的扫码体验补齐——后台请求二维码时，由后端在容器内用 xwininfo 定位 QQ 登录窗、ffmpeg 抓图并以 Docker archive 取回 PNG，前端与 NapCat 一致直接显示图片；截图带 5 秒缓存，失败时回退到「远程桌面扫码」提示
+- 影响：后端 / 部署
+- 提交：见本次提交
 ## 2026-10-26 13:52
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

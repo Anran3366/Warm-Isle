@@ -43,4 +43,12 @@ public interface ProtocolBackend {
 
     /** 后台「扫码」区域展示给用户的提示 */
     String scanHint(int wsPort, int uiPort);
+
+    /**
+     * 在容器内抓一张二维码图片的 shell 命令（结果写到 /tmp/qr.png）。
+     * 返回 null 表示这个协议端不需要截图（二维码已经落盘）。
+     */
+    default String qrcodeCaptureCmd() {
+        return null;
+    }
 }
