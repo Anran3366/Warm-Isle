@@ -139,13 +139,12 @@ public class SnowLumaBackend implements ProtocolBackend {
      */
     @Override
     public String postStartCmd() {
-        return "for i in $(seq 1 30); do [ -f /app/data/config/onebot.json ] && break; sleep 1; done; "
-                + "python3 -c \"import json;"
-                + "p='/app/data/config/onebot.json';"
-                + "d=json.load(open(p));"
-                + "ns=d['networks'];"
-                + "[n.update(accessToken='') for n in ns['wsServers']+ns['httpServers']];"
-                + "json.dump(d,open(p,'w'),indent=2,ensure_ascii=False)\"";
+        return "for i in $(seq 1 30); do ls /app/data/config/onebot*.json >/dev/null 2>&1 && break; sleep 1; done; "
+                + "python3 -c \"import json,glob;"
+                + "ps=glob.glob('/app/data/config/onebot*.json');"
+                + "[json.dump({**d,'networks':{**d['networks'],**{k:[{**n,'accessToken':''} for n in d['networks'].get(k,[])] "
+                + "for k in ('wsServers','httpServers')}}},open(p,'w'),indent=2,ensure_ascii=False) "
+                + "for p in ps for d in [json.load(open(p))]]\"";
     }
 
     private String vncPassword(int wsPort) {

@@ -17,6 +17,13 @@
 
 
 
+
+## 2026-10-26 14:16
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：SnowLuma 的 token 清理改为覆盖 `onebot*.json` 全部配置——账号级配置 `onebot_<uin>.json` 会覆盖全局配置，只清 `onebot.json` 时登录后仍被拒（`rejected unauthorized WebSocket upgrade`）
+- 影响：后端 / 部署
+- 提交：见本次提交
 ## 2026-10-26 14:14
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
