@@ -25,6 +25,9 @@
           <span class="info-label">仓库地址</span>
           <span class="info-value">
             <a :href="repoUrl" target="_blank" rel="noopener">{{ repoUrl }}</a>
+            <span style="margin-left:8px">
+              <a href="https://github.com/Anran3366/Warm-Isle" target="_blank" rel="noopener">GitHub</a>
+            </span>
           </span>
         </div>
         <div class="info-item">
@@ -94,7 +97,7 @@ import type { StatusResp } from '@/api/types'
 
 const version = __APP_VERSION__
 const buildTime = __BUILD_TIME__
-const repoUrl = 'https://gitee.com/menran/ai_companion'
+const repoUrl = 'https://gitee.com/menran/warm_isle'
 const env = import.meta.env.PROD ? 'production' : 'development'
 
 const techStack = [

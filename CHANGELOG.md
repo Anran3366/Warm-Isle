@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 12:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：个人主页与机器人官方页脚增加开源仓链接（Gitee / GitHub）；后台「关于」页仓库地址由私有仓改为开源仓并补 GitHub 链接
+- 影响：前端 / 站点
+- 提交：见本次提交
+
 ## 2026-10-26 12:00
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
