@@ -71,3 +71,4 @@ napcat-login-qr*.png
 
 # 扫码登录二维码（临时文件，含登录凭据，不要入库）
 /napcat-qr.png
+/qq-*.png
