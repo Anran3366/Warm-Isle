@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 12:00
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：README 增强可发现性——补 GitHub 镜像链接、首段写清 DeepSeek / NapCat / OneBot v11 / 多账号 / 长期记忆等关键词，新增「相关关键词」段；同步更新开源快照
+- 影响：文档 / 开源发布
+- 提交：见本次提交
+
 ## 2026-10-26 11:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

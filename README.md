@@ -1,13 +1,17 @@
 # 暖屿 · Warm Isle
 
-> **开源说明**：公开版本在 [Gitee · warm_isle](https://gitee.com/menran/warm_isle)（GitHub 镜像待建）。
+> **开源说明**：公开版本在 [Gitee · warm_isle](https://gitee.com/menran/warm_isle) 与 [GitHub · Warm-Isle](https://github.com/Anran3366/Warm-Isle)。
 > 开源仓由所有者**手动同步**，任何会话/脚本/CI 均不得自动推送；同步流程见
 > [docs/open-source-policy.md](docs/open-source-policy.md)。
 > 本仓为私有主仓，包含生产配置与商业方案，**请勿公开**。
 
 
-一个私人 QQ 陪聊机器人：会聊天、记得住你、发表情包、发语音条、能看图、会在合适的时候主动找你，
-配一个功能完整的网页后台（多机器人账号、知识库、语音克隆、聊天记录检索）。
+**Warm Isle（暖屿）** 是一个自托管的 **QQ 陪聊机器人 / QQ 机器人框架**，用 **DeepSeek** 做对话模型、
+**NapCat（OneBot v11）** 接 QQ。她能聊天、记得住你、发表情包、发语音条、看得懂图，还会在合适的时候主动找你，
+并配了一个功能完整的网页后台：**多机器人账号**、知识库（RAG）、**语音克隆**、聊天记录检索。
+
+适合想自己部署一个「有长期记忆的 QQ AI 女友/男友/搭子」的人，也适合想研究
+**DeepSeek 接入 QQ**、**NapCat / OneBot v11 协议**、**长期记忆与主动消息设计** 的开发者。
 
 > **名字含义**：暖（有温度、不敷衍）+ 屿（一座只属于你的小岛）。
 > 不追求热闹，只做一个安静陪着你的地方。英文名 **Warm Isle**。
@@ -135,6 +139,12 @@ docs/                      # STATUS / api-contract / runbook / 多账号设计
 - [docs/multi-account-design.md](docs/multi-account-design.md) — 多账号设计
 - [AGENTS.md](AGENTS.md) — 多会话协作约定（改代码前务必读）
 - [CHANGELOG.md](CHANGELOG.md) — 每次改动必须追加一条（含设备信息）
+
+## 相关关键词
+
+QQ 机器人 · QQ 陪聊 · QQ AI · DeepSeek API · DeepSeek 接入 QQ · NapCat · OneBot v11 · OneBot 协议 ·
+AI 伴侣 · AI 女友 · 长期记忆 · 人设 / Persona · RAG 知识库 · 语音克隆 · TTS 语音条 · 表情包 ·
+主动消息 · 多机器人账号 · Spring Boot · Vue 3 · SQLite · Docker
 
 ## 技术栈
 
