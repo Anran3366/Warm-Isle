@@ -59,9 +59,12 @@ public class StatusController {
         Map<String, Object> body = new LinkedHashMap<>();
 
         Map<String, Object> bot = new LinkedHashMap<>();
-        var c = registry.current();
-        bot.put("online", c != null && c.isConnected());
-        bot.put("napcat", c != null && c.isConnected());
+        var c = registry.contextClient();
+        // online = QQ 真的登录了；napcat = WebSocket 通（等扫码时 napcat=true 而 online=false）
+        boolean loggedIn = c != null && c.isLoggedIn();
+        bot.put("online", loggedIn);
+        bot.put("loggedIn", loggedIn);
+        bot.put("napcat", c != null && c.socketUp());
         bot.put("uptimeSec", Duration.between(startedAt, Instant.now()).toSeconds());
         body.put("bot", bot);
 

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 10:46
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复「掉线但没人知道」——探活只要 WS 能通就算在线，NapCat 停在扫码页时 /api/status 仍报 online=true，看门狗因此从不告警。改为 get_login_info 拿到真实 QQ 号才算在线；/api/status 拆出 loggedIn（已登录）与 napcat（WS 通）两个字段；看门狗据此区分「连不上 → 重启」与「连上但未登录 → 只抓二维码发信，不重启」，避免重启把二维码反复冲掉
+- 影响：后端 / 部署
+- 提交：见本次提交
+
 ## 2026-10-26 10:15
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

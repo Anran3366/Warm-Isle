@@ -137,6 +137,12 @@ public class OneBotRegistry {
         return c != null && c.isConnected() ? c : null;
     }
 
+    /** 当前上下文的客户端，不论是否登录（状态展示用，可以区分"没连上"和"连上但没登录"） */
+    public OneBotClient contextClient() {
+        Long id = BotContext.get();
+        return id == null ? null : clients.get(id);
+    }
+
     /** 指定的在线客户端；未连接返回 null */
     public OneBotClient connected(long botId) {
         OneBotClient c = clients.get(botId);

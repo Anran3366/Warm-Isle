@@ -73,8 +73,8 @@ def wait_online(password, seconds=120):
     return False
 
 
-def bot_online(password):
-    """登录后台并查 /api/status；任何异常都视为离线"""
+def fetch_bot(password):
+    """登录后台并返回 /api/status 的 bot 段；任何异常返回 {}（视为离线）"""
     try:
         jar = http.cookiejar.CookieJar()
         opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
@@ -85,11 +85,15 @@ def bot_online(password):
         )
         opener.open(req, timeout=8).read()
         st = json.loads(opener.open(API + "/api/status", timeout=8).read())
-        bot = st.get("bot", {})
-        return bool(bot.get("online")) and bool(bot.get("napcat"))
+        return st.get("bot") or {}
     except Exception as e:
         print("status check failed:", e)
-        return False
+        return {}
+
+
+def bot_online(password):
+    bot = fetch_bot(password)
+    return bool(bot.get("online")) and bool(bot.get("napcat"))
 
 
 def restart_napcat():
@@ -176,8 +180,10 @@ def main():
         return 0
     cfg = load_env()
     state = read_state()
+    password = cfg.get("ADMIN_PASSWORD", "")
 
-    if bot_online(cfg.get("ADMIN_PASSWORD", "")):
+    bot = fetch_bot(password)
+    if bot.get("online") and bot.get("napcat"):
         if state.get("count") or state.get("next_check"):
             print("bot online, reset alert counter")
             write_state({"count": 0, "last": 0})
@@ -196,6 +202,20 @@ def main():
         send_mail_enabled = True
 
     attempt = state.get("count", 0) + 1
+
+    # 关键分支：NapCat 连着但没登录（等扫码）。
+    # 这时重启容器只会把当前二维码冲掉、让扫码更不可能完成，所以只取二维码发信。
+    if bot.get("napcat") and not bot.get("online"):
+        print(f"NapCat 已连接但未登录（等扫码），跳过重启，attempt {attempt}/{MAX_ALERTS}")
+        has_qr = fetch_qrcode(wait_seconds=10)
+        ok = send_mail(cfg, attempt, has_qr) if send_mail_enabled else False
+        delay = backoff_for(attempt)
+        write_state({"count": attempt if send_mail_enabled else state.get("count", 0),
+                     "last": int(time.time()), "mail_ok": ok,
+                     "next_check": int(time.time()) + delay})
+        print(f"{delay // 60} 分钟后再检查二维码")
+        return 0
+
     print(f"bot offline, attempt {attempt}/{MAX_ALERTS}")
 
     last_restart = state.get("last_restart", 0)
@@ -204,7 +224,7 @@ def main():
         return 0
 
     restart_napcat()
-    if wait_online(cfg.get("ADMIN_PASSWORD", ""), 120):
+    if wait_online(password, 120):
         print("重启后快速登录成功，无需扫码")
         write_state({"count": 0, "last": 0, "last_restart": int(time.time())})
         return 0

@@ -208,13 +208,25 @@ cd /opt/qqbot-src/deploy/linux && sudo docker compose up -d napcat
 
 ### 后台看到的连接状态
 
-`GET /api/status` 现在每个账号多三个字段：
+`GET /api/status` 的 `bot` 段：
 
 | 字段 | 含义 |
 |---|---|
+| `online` / `loggedIn` | QQ 是否真的登录（探活拿到真实 QQ 号才算） |
+| `napcat` | WebSocket 是否通；等扫码时 `napcat=true` 而 `loggedIn=false` |
 | `heartbeatSeen` | NapCat 是否在发心跳（false = 没开心跳，此时不做心跳判活） |
 | `heartbeatAgoSec` | 距上次心跳多少秒；`-1` 表示没收到过 |
 | `outbox` | 断线重试队列里的待发文本条数（最多 20 条，超过 60 秒丢弃） |
+
+> 2026-10-26 之前的版本里 `online` 等价于“WS 能通”，NapCat 停在扫码页时会误报在线，
+> 看门狗因此从不告警。现在 `online` 只认真正登录。
+
+### 看门狗的两条路径
+
+| 状态 | 动作 |
+|---|---|
+| `napcat=false`（连不上） | 重启 NapCat（5/10/20/40 分钟退避），重启后快速登录成功则清零 |
+| `napcat=true` 但 `loggedIn=false`（等扫码） | **不重启**，只抓当前二维码发邮件——重启会把二维码冲掉 |
 
 ### 已知边界
 

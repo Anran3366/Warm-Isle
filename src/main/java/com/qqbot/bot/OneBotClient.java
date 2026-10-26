@@ -62,6 +62,8 @@ public class OneBotClient {
     /** 最近一次收到 NapCat 心跳的时间；没开心跳时 heartbeatSeen 一直 false，不做静默判断 */
     private volatile long lastHeartbeatAt = 0;
     private volatile boolean heartbeatSeen = false;
+    /** "已连接但未登录" 只告警一次，避免探活每 20 秒刷一条 */
+    private volatile boolean loginWarned = false;
 
     /** 断线期间待发的文本：最多 20 条、60 秒内有效，重连后按顺序补发 */
     private final java.util.concurrent.ConcurrentLinkedDeque<QueuedText> outbox =
@@ -102,16 +104,32 @@ public class OneBotClient {
         }
         try {
             JsonNode r = callAction("get_login_info", mapper.createObjectNode(), 5000);
-            if (r != null) {
+            long uid = r.path("data").path("user_id").asLong(0);
+            if (uid > 0) {
+                selfId = uid;
+                loginWarned = false;
                 probeFailures.set(0);
                 probeOk = true;
                 lastProbeOkAt = System.currentTimeMillis();
                 checkHeartbeatSilence();
             } else {
-                markProbeFailed();
+                markNotLoggedIn();
             }
         } catch (Exception e) {
             markProbeFailed();
+        }
+    }
+
+    /**
+     * 连得上但没登录（正在等扫码）：不是连接故障，不能强断重连，否则二维码会被反复冲掉；
+     * 但 isConnected() 必须为 false，否则后台和看门狗都以为在线，掉线没人知道。
+     */
+    private void markNotLoggedIn() {
+        probeFailures.set(0);
+        probeOk = false;
+        if (!loginWarned) {
+            log.warn("NapCat 已连接但未登录（等待扫码）bot={}", botId);
+            loginWarned = true;
         }
     }
 
@@ -507,10 +525,20 @@ public class OneBotClient {
         s.sendMessage(new TextMessage(mapper.writeValueAsString(node)));
     }
 
-    public boolean isConnected() {
+    /** 只代表 WebSocket 开着，不代表 QQ 已登录（等扫码时也是 true） */
+    public boolean socketUp() {
         WebSocketSession s = session;
-        return s != null && s.isOpen() && probeOk
+        return s != null && s.isOpen();
+    }
+
+    /** 真正可用：WS 开着 + 探活拿到真实 QQ 号 */
+    public boolean isConnected() {
+        return socketUp() && probeOk && selfId > 0
                 && System.currentTimeMillis() - lastProbeOkAt < 60_000L;
+    }
+
+    public boolean isLoggedIn() {
+        return isConnected();
     }
 
     public long getSelfId() {
@@ -607,6 +635,8 @@ public class OneBotClient {
     public Map<String, Object> status() {
         Map<String, Object> m = new HashMap<>();
         m.put("connected", isConnected());
+        m.put("loggedIn", isConnected());
+        m.put("socketUp", socketUp());
         m.put("wsUrl", wsUrl);
         m.put("selfId", selfId);
         m.put("connectedAt", connectedAt);
