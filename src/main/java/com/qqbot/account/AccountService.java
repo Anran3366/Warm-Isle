@@ -33,18 +33,20 @@ public class AccountService {
     private static final Logger log = LoggerFactory.getLogger(AccountService.class);
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String SOCKET = "/var/run/docker.sock";
-    private static final String IMAGE = "mlikiowa/napcat-docker:latest";
 
     private final GlobalDb globalDb;
     private final OneBotRegistry registry;
+    private final ProtocolBackends backends;
     private final com.fasterxml.jackson.databind.ObjectMapper mapper = new com.fasterxml.jackson.databind.ObjectMapper();
     private final String hostDir;
     private final String network;
 
     public AccountService(GlobalDb globalDb, OneBotRegistry registry,
+                          ProtocolBackends backends,
                           org.springframework.core.env.Environment env) {
         this.globalDb = globalDb;
         this.registry = registry;
+        this.backends = backends;
         this.hostDir = env.getProperty("ACCOUNT_HOST_DIR", "/opt/qqbot-src/deploy/linux/data/napcat-accounts");
         this.network = env.getProperty("ACCOUNT_COMPOSE_NETWORK", "ai-companion_default");
     }
@@ -79,6 +81,10 @@ public class AccountService {
         m.put("id", id);
         m.put("qqId", rs.getLong("qq_id"));
         m.put("name", rs.getString("name"));
+        String backendKey = rs.getString("backend");
+        ProtocolBackend backend = backends.get(backendKey);
+        m.put("backend", backend.key());
+        m.put("backendName", backend.displayName());
         m.put("container", rs.getString("container"));
         m.put("wsUrl", rs.getString("ws_url"));
         m.put("wsPort", rs.getInt("ws_port"));
@@ -93,6 +99,7 @@ public class AccountService {
             syncQq(id, client.getSelfId());
         }
         m.put("qrcode", qrFile(id) != null);
+        m.put("scanHint", backend.scanHint(rs.getInt("ws_port"), rs.getInt("ui_port")));
         return m;
     }
 
@@ -173,7 +180,12 @@ public class AccountService {
     // ---------- 新增账号 ----------
 
     public Map<String, Object> create(String name) throws Exception {
-        return create(name, null, false);
+        return create(name, null, null, false);
+    }
+
+    /** 兼容旧调用：不指定协议端时用默认（NapCat） */
+    public Map<String, Object> create(String name, Long migrateFrom, boolean copyOnly) throws Exception {
+        return create(name, null, migrateFrom, copyOnly);
     }
 
     /**
@@ -182,18 +194,21 @@ public class AccountService {
      * @param migrateFrom 要复用数据的旧账号 id；传 null 表示全新账号
      * @param copyOnly    true = 复制一份（旧账号保留）；false = 迁移（旧账号删除）
      */
-    public Map<String, Object> create(String name, Long migrateFrom, boolean copyOnly) throws Exception {
+    public Map<String, Object> create(String name, String backendKey, Long migrateFrom,
+                                      boolean copyOnly) throws Exception {
+        ProtocolBackend backend = backends.get(backendKey);
         long id;
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement(
-                     "INSERT INTO bot_accounts(name, container, ws_url, ws_port, ui_port, created_at, enabled)"
-                             + " VALUES(?,?,?,?,?,?,1)", Statement.RETURN_GENERATED_KEYS)) {
+                     "INSERT INTO bot_accounts(name, backend, container, ws_url, ws_port, ui_port, created_at, enabled)"
+                             + " VALUES(?,?,?,?,?,?,?,1)", Statement.RETURN_GENERATED_KEYS)) {
             ps.setString(1, name == null || name.isBlank() ? "新账号" : name);
-            ps.setString(2, "pending");
+            ps.setString(2, backend.key());
             ps.setString(3, "pending");
-            ps.setInt(4, 0);
+            ps.setString(4, "pending");
             ps.setInt(5, 0);
-            ps.setString(6, LocalDateTime.now().format(TS));
+            ps.setInt(6, 0);
+            ps.setString(7, LocalDateTime.now().format(TS));
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 id = rs.next() ? rs.getLong(1) : -1;
@@ -203,16 +218,19 @@ public class AccountService {
             throw new IllegalStateException("创建账号记录失败");
         }
 
-        int wsPort = 3000 + (int) id;
-        int uiPort = 6100 + (int) id;
-        String container = "napcat-" + id;
+        int wsPort = backend.wsPortBase() + (int) id;
+        int uiPort = backend.uiPortBase() + (int) id;
+        String container = backend.containerPrefix() + id;
+        String wsUrl = "ws://" + container + ":3001";
         try {
-            prepareDirs(id);
-            dockerCreate(id, container, wsPort, uiPort);
+            Path base = Path.of("/app/napcat-accounts", String.valueOf(id));
+            Files.createDirectories(base);
+            backend.prepareDirs(base);
+            dockerCreate(id, container, backend, wsPort, uiPort);
             exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                     "http://localhost/containers/" + container + "/start");
-            updateAccount(id, container, "ws://" + container + ":3001", wsPort, uiPort);
-            registry.start(id, "ws://" + container + ":3001");
+            updateAccount(id, backend, container, wsUrl, wsPort, uiPort);
+            registry.start(id, wsUrl);
             log.info("已创建机器人实例 id={} container={} wsPort={}", id, container, wsPort);
 
             Map<String, Object> result = new java.util.LinkedHashMap<>();
@@ -311,51 +329,27 @@ public class AccountService {
         return cols;
     }
 
-    private void prepareDirs(long id) throws IOException {
-        Path base = Path.of("/app/napcat-accounts", String.valueOf(id));
-        Files.createDirectories(base.resolve("config"));
-        Files.createDirectories(base.resolve("qq"));
-        Files.createDirectories(base.resolve("cache"));
-    }
-
-    private void updateAccount(long id, String container, String wsUrl, int wsPort, int uiPort) throws Exception {
+    private void updateAccount(long id, ProtocolBackend backend, String container, String wsUrl,
+                               int wsPort, int uiPort) throws Exception {
         try (Connection c = globalDb.open();
              PreparedStatement ps = c.prepareStatement(
-                     "UPDATE bot_accounts SET container=?, ws_url=?, ws_port=?, ui_port=? WHERE id=?")) {
-            ps.setString(1, container);
-            ps.setString(2, wsUrl);
-            ps.setInt(3, wsPort);
-            ps.setInt(4, uiPort);
-            ps.setLong(5, id);
+                     "UPDATE bot_accounts SET backend=?, container=?, ws_url=?, ws_port=?, ui_port=?"
+                             + " WHERE id=?")) {
+            ps.setString(1, backend.key());
+            ps.setString(2, container);
+            ps.setString(3, wsUrl);
+            ps.setInt(4, wsPort);
+            ps.setInt(5, uiPort);
+            ps.setLong(6, id);
             ps.executeUpdate();
         }
     }
 
-    /** 用 Engine API 创建容器：独立数据目录、独立端口、加入同一网络 */
-    private void dockerCreate(long id, String container, int wsPort, int uiPort) throws Exception {
+    /** 用 Engine API 创建容器：具体镜像、端口、卷、权限由协议端自己决定 */
+    private void dockerCreate(long id, String container, ProtocolBackend backend,
+                              int wsPort, int uiPort) throws Exception {
         String base = hostDir + "/" + id;
-        String body = """
-                {
-                  "Image": "%s",
-                  "Env": ["NAPCAT_UID=1000", "NAPCAT_GID=1000"],
-                  "ExposedPorts": {"3001/tcp": {}, "6099/tcp": {}},
-                  "HostConfig": {
-                    "Binds": [
-                      "%s/config:/app/napcat/config",
-                      "%s/qq:/app/.config/QQ",
-                      "%s/cache:/app/napcat/cache"
-                    ],
-                    "PortBindings": {
-                      "3001/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}],
-                      "6099/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}]
-                    },
-                    "RestartPolicy": {"Name": "unless-stopped"},
-                    "ShmSize": 268435456,
-                    "Memory": 1073741824,
-                    "NetworkMode": "%s"
-                  }
-                }
-                """.formatted(IMAGE, base, base, base, wsPort, uiPort, network);
+        String body = backend.createBody(base, wsPort, uiPort, network);
 
         String response = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                 "-H", "Content-Type: application/json",
@@ -367,8 +361,28 @@ public class AccountService {
 
     // ---------- 二维码 ----------
 
+    /** 取某个账号使用的协议端；读不到按默认处理 */
+    private ProtocolBackend backendOf(long id) {
+        try (Connection c = globalDb.open();
+             PreparedStatement ps = c.prepareStatement("SELECT backend FROM bot_accounts WHERE id=?")) {
+            ps.setLong(1, id);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return backends.get(rs.getString(1));
+                }
+            }
+        } catch (Exception ignored) {
+            // 按默认
+        }
+        return backends.defaultBackend();
+    }
+
     public Path qrFile(long id) {
-        Path p = Path.of("/app/napcat-accounts", String.valueOf(id), "cache", "qrcode.png");
+        ProtocolBackend backend = backendOf(id);
+        Path p = backend.qrcodePath(Path.of("/app/napcat-accounts", String.valueOf(id)));
+        if (p == null) {
+            return null;
+        }
         if (!Files.exists(p)) {
             String container = "";
             try (java.sql.Connection c = globalDb.open();
@@ -425,6 +439,14 @@ public class AccountService {
         registry.start(id, String.valueOf(row.get("ws_url")));
         exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                 "http://localhost/containers/" + container + "/restart");
+        ProtocolBackend backend = backendOf(id);
+        if (backend.qrcodePath(Path.of("/app/napcat-accounts", String.valueOf(id))) == null) {
+            // SnowLuma 之类不落盘二维码：重启后由用户在远程桌面扫码
+            Thread.sleep(2000);
+            return Map.of("ok", true, "online", false,
+                    "scanHint", backend.scanHint(((Number) row.get("wsPort")).intValue(),
+                            ((Number) row.get("uiPort")).intValue()));
+        }
         long start = System.currentTimeMillis();
         for (int i = 0; i < 30; i++) {
             Thread.sleep(1500);

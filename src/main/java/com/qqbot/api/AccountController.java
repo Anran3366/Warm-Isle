@@ -1,6 +1,7 @@
 package com.qqbot.api;
 
 import com.qqbot.account.AccountService;
+import com.qqbot.account.ProtocolBackends;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -14,15 +15,23 @@ import java.util.Map;
 public class AccountController {
 
     private final AccountService account;
+    private final ProtocolBackends backends;
     private final com.qqbot.settings.WhitelistService whitelistService;
     private final com.qqbot.profile.BotProfileService profileService;
 
-    public AccountController(AccountService account,
+    public AccountController(AccountService account, ProtocolBackends backends,
                              com.qqbot.settings.WhitelistService whitelistService,
                              com.qqbot.profile.BotProfileService profileService) {
         this.account = account;
+        this.backends = backends;
         this.whitelistService = whitelistService;
         this.profileService = profileService;
+    }
+
+    /** 可选的接入方式（前端新建账号时的下拉） */
+    @GetMapping("/backends")
+    public Map<String, Object> backends() {
+        return Map.of("items", backends.describe());
     }
 
     @GetMapping("/list")
@@ -31,16 +40,17 @@ public class AccountController {
         return Map.of("items", items);
     }
 
-    /** 新建一个独立 NapCat 实例（不碰现有账号）；可选把某个旧账号的数据迁移过来 */
+    /** 新建一个独立实例（不碰现有账号）；backend 可选 napcat / snowluma */
     @PostMapping("/create")
     public Map<String, Object> create(@RequestBody(required = false) Map<String, Object> body) throws Exception {
         String name = body == null ? null : String.valueOf(body.getOrDefault("name", ""));
+        String backend = body == null ? null : String.valueOf(body.getOrDefault("backend", ""));
         Long migrateFrom = null;
         if (body != null && body.get("migrateFrom") instanceof Number n && n.longValue() > 0) {
             migrateFrom = n.longValue();
         }
         boolean copyOnly = body != null && Boolean.TRUE.equals(body.get("copyOnly"));
-        return account.create(name, migrateFrom, copyOnly);
+        return account.create(name, backend, migrateFrom, copyOnly);
     }
 
     @GetMapping(value = "/{id}/qrcode", produces = MediaType.IMAGE_PNG_VALUE)

@@ -55,6 +55,7 @@ public class GlobalDb {
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               qq_id INTEGER,
               name TEXT,
+              backend TEXT NOT NULL DEFAULT 'napcat',
               container TEXT NOT NULL,
               ws_url TEXT NOT NULL,
               ws_port INTEGER NOT NULL,
@@ -90,6 +91,7 @@ public class GlobalDb {
                     s.execute(ddl);
                 }
                 migrateAccounts(c);
+                ensureBackendColumn(c);
                 seedDefaultAccount(c);
             }
             log.info("全局库就绪: {}", path);
@@ -137,6 +139,31 @@ public class GlobalDb {
         log.info("bot_accounts 已升级为自增 id");
     }
 
+    /** 老库补 backend 列：已有账号一律视为 NapCat，行为不变 */
+    private void ensureBackendColumn(Connection c) {
+        boolean has = false;
+        try (Statement s = c.createStatement();
+             ResultSet rs = s.executeQuery("PRAGMA table_info(bot_accounts)")) {
+            while (rs.next()) {
+                if ("backend".equals(rs.getString("name"))) {
+                    has = true;
+                    break;
+                }
+            }
+        } catch (SQLException e) {
+            return;
+        }
+        if (has) {
+            return;
+        }
+        try (Statement s = c.createStatement()) {
+            s.execute("ALTER TABLE bot_accounts ADD COLUMN backend TEXT NOT NULL DEFAULT 'napcat'");
+            log.info("bot_accounts 已补 backend 列（默认 napcat）");
+        } catch (SQLException e) {
+            log.warn("补 backend 列失败: {}", e.getMessage());
+        }
+    }
+
     /** 表为空时登记第一个账号（单账号首次启动） */
     private void seedDefaultAccount(Connection c) throws SQLException {
         try (Statement s = c.createStatement(); ResultSet rs = s.executeQuery("SELECT COUNT(*) FROM bot_accounts")) {
@@ -145,8 +172,8 @@ public class GlobalDb {
             }
         }
         try (PreparedStatement ps = c.prepareStatement(
-                "INSERT INTO bot_accounts(id, qq_id, name, container, ws_url, ws_port, ui_port, created_at, enabled)"
-                        + " VALUES(1, ?, ?, ?, ?, 3001, 6099, ?, 1)")) {
+                "INSERT INTO bot_accounts(id, qq_id, name, backend, container, ws_url, ws_port, ui_port, created_at, enabled)"
+                        + " VALUES(1, ?, ?, 'napcat', ?, ?, 3001, 6099, ?, 1)")) {
             ps.setObject(1, null);
             ps.setString(2, "小满");
             ps.setString(3, "napcat");

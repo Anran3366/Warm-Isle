@@ -16,6 +16,7 @@
             <span class="name">{{ a.name || ('账号 ' + a.id) }}</span>
             <el-tag size="small" :type="a.online ? 'success' : 'info'">{{ a.online ? '在线' : '离线' }}</el-tag>
             <el-tag v-if="a.qqId" size="small" type="primary">QQ {{ a.qqId }}</el-tag>
+            <el-tag v-if="a.backendName" size="small" type="warning" effect="plain">{{ a.backendName }}</el-tag>
           </div>
           <div class="meta">
             <span>{{ a.container }}</span>
@@ -106,6 +107,19 @@
         <el-form-item label="账号名称">
           <el-input v-model="createName" placeholder="例如：小满" maxlength="20" />
         </el-form-item>
+        <el-form-item label="接入方式">
+          <el-radio-group v-model="createBackend">
+            <el-radio v-for="b in backends" :key="b.key" :value="b.key">{{ b.name }}</el-radio>
+          </el-radio-group>
+        </el-form-item>
+        <el-alert
+          v-if="createBackend !== 'napcat'"
+          type="info"
+          :closable="false"
+          show-icon
+          title="SnowLuma 的二维码在它自己的远程桌面里"
+          description="创建后点「扫码登录」会给出远程桌面地址和密码；NapCat 是直接在这里显示二维码。"
+        />
         <el-form-item label="数据">
           <el-radio-group v-model="createMode">
             <el-radio value="new">全新账号</el-radio>
@@ -183,6 +197,7 @@
     <el-dialog v-model="qrVisible" :title="`扫码登录 · ${current?.name ?? ''}`" width="360px" @closed="stopPoll">
       <div class="qr-wrap">
         <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" />
+        <div v-else-if="qrHint" class="qr-empty">{{ qrHint }}</div>
         <div v-else class="qr-empty">二维码生成中…（新实例启动约 10–20 秒）</div>
         <p class="qr-hint">{{ qrHint }}</p>
         <p v-if="qrSrc && qrRemain > 0" class="qr-countdown">剩余约 {{ qrRemain }} 秒</p>
@@ -205,6 +220,14 @@ interface Account {
   wsPort: number
   online: boolean
   qrcode?: boolean
+  backend?: string
+  backendName?: string
+  scanHint?: string
+}
+
+interface BackendOption {
+  key: string
+  name: string
 }
 
 const items = ref<Account[]>([])
@@ -213,6 +236,8 @@ const creating = ref(false)
 const createVisible = ref(false)
 const createName = ref('')
 const createMode = ref<'new' | 'copy' | 'move'>('new')
+const backends = ref<BackendOption[]>([])
+const createBackend = ref('napcat')
 const migrateFrom = ref<number | null>(null)
 const deleting = ref<number | null>(null)
 const deleteVisible = ref(false)
@@ -285,8 +310,23 @@ async function load() {
 function createAccount() {
   createName.value = `账号 ${items.value.length + 1}`
   createMode.value = 'new'
+  createBackend.value = 'napcat'
   migrateFrom.value = null
   createVisible.value = true
+}
+
+async function loadBackends() {
+  try {
+    const r = await api<{ items: BackendOption[] }>('/account/backends')
+    if (r.items && r.items.length) {
+      backends.value = r.items
+      if (!r.items.some(b => b.key === createBackend.value)) {
+        createBackend.value = r.items[0].key
+      }
+    }
+  } catch {
+    /* 拉不到就只用默认 */
+  }
 }
 
 async function doCreate() {
@@ -307,6 +347,7 @@ async function doCreate() {
       method: 'POST',
       body: {
         name: createName.value.trim() || `账号 ${items.value.length + 1}`,
+        backend: createBackend.value,
         migrateFrom: createMode.value === 'new' ? null : migrateFrom.value,
         copyOnly: createMode.value === 'copy'
       }
@@ -337,7 +378,7 @@ function openQr(a: Account) {
   current.value = a
   successShown = false
   qrSrc.value = ''
-  qrHint.value = '等待 NapCat 生成二维码…'
+  qrHint.value = a.qrcode === false && a.scanHint ? a.scanHint : '等待协议端生成二维码…'
   qrVisible.value = true
   poll()
 }
@@ -555,6 +596,7 @@ async function handleRequest(row: FriendRequestRow, approve: boolean) {
 let statusTimer: number | undefined
 onMounted(() => {
   load()
+  loadBackends()
   loadRequests()
   statusTimer = window.setInterval(load, 5000)
 })

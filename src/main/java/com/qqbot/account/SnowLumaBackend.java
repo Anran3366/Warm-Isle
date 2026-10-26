@@ -1,0 +1,115 @@
+package com.qqbot.account;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import org.springframework.stereotype.Component;
+
+/**
+ * SnowLuma：一个账号一个容器。
+ *
+ * <p>和 NapCat 的区别：</p>
+ * <ul>
+ *   <li>需要 {@code SYS_PTRACE} + {@code seccomp=unconfined} 才能把 hook 注入 QQ 进程，缺了会起不来；</li>
+ *   <li>QQ 基于 Chromium，必须给足够的 /dev/shm；</li>
+ *   <li>二维码显示在容器内的 QQ 桌面窗口里，没有落盘 PNG，后台只能引导用户去远程桌面扫码。</li>
+ * </ul>
+ *
+ * <p>端口分配（id 为账号 id）：WebSocket = 3200+id → 容器 3001；
+ * WebUI = 6400+id → 容器 5099；noVNC 远程桌面 = 6500+id → 容器 6081。
+ * 全部只绑 127.0.0.1，需要时自行开 SSH 隧道。</p>
+ */
+@Component
+public class SnowLumaBackend implements ProtocolBackend {
+
+    public static final String KEY = "snowluma";
+    private static final String IMAGE = "motricseven7/snowluma:latest";
+
+    @Override
+    public String key() {
+        return KEY;
+    }
+
+    @Override
+    public String displayName() {
+        return "SnowLuma";
+    }
+
+    @Override
+    public int wsPortBase() {
+        return 3200;
+    }
+
+    @Override
+    public int uiPortBase() {
+        return 6400;
+    }
+
+    @Override
+    public String containerPrefix() {
+        return "snowluma-";
+    }
+
+    @Override
+    public void prepareDirs(Path base) throws IOException {
+        Files.createDirectories(base.resolve("data"));
+        Files.createDirectories(base.resolve("qq"));
+        Files.createDirectories(base.resolve("local"));
+    }
+
+    @Override
+    public String createBody(String hostBase, int wsPort, int uiPort, String network) {
+        int noVncPort = uiPort + 100;
+        String vncPass = vncPassword(wsPort);
+        return """
+                {
+                  "Image": "%s",
+                  "Env": [
+                    "TZ=Asia/Shanghai",
+                    "SNOWLUMA_WEBUI_HOST=0.0.0.0",
+                    "SNOWLUMA_ACCEPT_EULA=1",
+                    "SNOWLUMA_ACCEPT_PRIVACY=1",
+                    "SNOWLUMA_HOOK_AUTOLOAD=1",
+                    "VNC_PASSWD=%s"
+                  ],
+                  "ExposedPorts": {"3001/tcp": {}, "5099/tcp": {}, "6081/tcp": {}},
+                  "HostConfig": {
+                    "Binds": [
+                      "%s/data:/app/data",
+                      "%s/qq:/app/.config",
+                      "%s/local:/app/.local/share"
+                    ],
+                    "PortBindings": {
+                      "3001/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}],
+                      "5099/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}],
+                      "6081/tcp": [{"HostIp": "127.0.0.1", "HostPort": "%d"}]
+                    },
+                    "CapAdd": ["SYS_PTRACE"],
+                    "SecurityOpt": ["seccomp=unconfined"],
+                    "ShmSize": 536870912,
+                    "Memory": 1288490188,
+                    "RestartPolicy": {"Name": "unless-stopped"},
+                    "NetworkMode": "%s"
+                  }
+                }
+                """.formatted(IMAGE, vncPass, hostBase, hostBase, hostBase, wsPort, uiPort, noVncPort, network);
+    }
+
+    @Override
+    public Path qrcodePath(Path base) {
+        // 二维码在容器内的 QQ 窗口里，没有文件可读
+        return null;
+    }
+
+    @Override
+    public String scanHint(int wsPort, int uiPort) {
+        return "SnowLuma 的二维码在它自己的远程桌面里：把 127.0.0.1:" + (uiPort + 100)
+                + " 隧道到本机后用浏览器打开（密码 " + vncPassword(wsPort) + "），在 QQ 窗口里扫码。"
+                + " WebUI 在 127.0.0.1:" + uiPort + "。";
+    }
+
+    private String vncPassword(int wsPort) {
+        return "sl" + wsPort;
+    }
+}

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 13:52
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：账号管理支持「接入方式」可选——新增 ProtocolBackend 抽象与 NapCat / SnowLuma 两套实现，后台「添加账号」时可选协议端；`bot_accounts` 增加 backend 列（默认 napcat，老数据行为不变）；新增 `GET /api/account/backends`；前端账号卡片显示协议端徽标，SnowLuma 账号的扫码弹窗改为展示远程桌面地址与端口（其二维码不落盘）
+- 影响：后端 / 前端 / 数据库 / 部署
+- 提交：见本次提交
+
 ## 2026-10-26 12:15
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
