@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 11:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：脱敏脚本增加开源版 README 段落改写——把「当前形态（生产环境）」替换为「部署要求」，开源仓不再暴露服务器规格与目录结构
+- 影响：文档 / 开源发布
+- 提交：见本次提交
+
 ## 2026-10-26 11:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -19,6 +19,31 @@ rm -f  "$OUT/PLAN.md" "$OUT/AGENTS.md"
 echo "▸ 调整开源版 README 说明…"
 sed -i '' 's/本仓为私有主仓，包含生产配置与商业方案，\*\*请勿公开\*\*。/本仓为开源版本，遵循 AGPL-3.0，欢迎 Fork。/' "$OUT/README.md" 2>/dev/null || true
 
+echo "▸ 改写开源版 README（去掉生产运维细节）…"
+python3 - "$OUT/README.md" <<'PYEOF'
+import re, sys
+path = sys.argv[1]
+text = open(path, encoding="utf-8").read()
+new_section = """## 部署要求
+
+| 项 | 建议 |
+|---|---|
+| 系统 | Linux（Ubuntu 22.04+ / Debian 12+） |
+| 内存 | ≥ 2G（每多一个机器人账号约 +250M） |
+| 磁盘 | ≥ 20G（guard 模型约 900M） |
+| 依赖 | Docker + Docker Compose |
+| 公网 | 需要 80/443（后台与扫码登录） |
+
+详细步骤见 [docs/deploy-guide.md](docs/deploy-guide.md)。
+
+"""
+text, n = re.subn(r"## 当前形态.*?(?=\n## )", new_section, text, count=1, flags=re.S)
+if n == 0:
+    text = new_section + text
+open(path, "w", encoding="utf-8").write(text)
+print("  当前形态段落已替换为部署要求")
+PYEOF
+
 echo "▸ 脱敏替换…"
 cd "$OUT"
 # 真实 IP / 主机名
