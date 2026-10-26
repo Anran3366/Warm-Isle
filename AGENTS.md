@@ -109,3 +109,11 @@
 
 新会话开场：先读 `docs/HANDOFF.md` → `docs/STATUS.md` → 本文件 → `CHANGELOG.md` 顶部，
 再跑 `bash scripts/handoff.sh` 确认基线与文档一致。
+
+## 开源仓（强制）
+
+- 主仓私有；开源仓（Gitee/GitHub）**只能由所有者手动推送**；
+- 任何会话、脚本、CI 都**不得**自动 push 到开源仓；
+- 每次同步必须先跑 `bash scripts/sanitize-oss.sh` 生成脱敏快照、人工检查、**征得所有者同意**；
+- 内部文档（`docs/saas-plan.md`、`docs/HANDOFF.md`、`docs/qoder-prompt.md`）与真实密钥/数据一律不得进入开源仓；
+- 详细规则见 `docs/open-source-policy.md`。

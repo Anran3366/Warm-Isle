@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 10:50
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：确立开源流程——新增 LICENSE（AGPL-3.0）、docs/open-source-policy.md（双仓库、手动同步、脱敏清单）、scripts/sanitize-oss.sh（生成脱敏快照并自检）；README 与 AGENTS 增加「开源仓只能所有者手动推送」的硬规则
+- 影响：文档 / 协作流程 / 许可证
+- 提交：见本次提交
+
 ## 2026-10-26 10:46
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

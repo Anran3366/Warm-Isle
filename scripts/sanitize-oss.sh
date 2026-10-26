@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# 生成用于开源仓的脱敏快照（不推送，只落盘）
+# 用法：bash scripts/sanitize-oss.sh /tmp/ai-companion-oss
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+OUT="${1:-/tmp/ai-companion-oss}"
+rm -rf "$OUT"
+mkdir -p "$OUT"
+
+echo "▸ 导出受版本控制的文件…"
+git archive HEAD | tar -x -C "$OUT"
+
+echo "▸ 删除内部文档与配置…"
+rm -rf "$OUT/docs/saas-plan.md" "$OUT/docs/HANDOFF.md" "$OUT/docs/qoder-prompt.md"
+rm -f  "$OUT/deploy/linux/.env" "$OUT/.env"
+
+echo "▸ 脱敏替换…"
+cd "$OUT"
+# 真实 IP / 主机名
+grep -rl "110\.42\.203\.207" . 2>/dev/null | xargs -I{} sed -i '' 's/110\.42\.203\.207/203.0.113.10/g' {} 2>/dev/null || true
+grep -rl "VM-0-17-ubuntu" . 2>/dev/null | xargs -I{} sed -i '' 's/VM-0-17-ubuntu/your-server/g' {} 2>/dev/null || true
+# 真实 QQ 号
+for qq in 1526792601 444119999; do
+  grep -rl "$qq" . 2>/dev/null | xargs -I{} sed -i '' "s/$qq/100000000/g" {} 2>/dev/null || true
+done
+# 路径与用户
+grep -rl "/opt/qqbot-src" . 2>/dev/null | xargs -I{} sed -i '' 's#/opt/qqbot-src#/srv/qqbot#g' {} 2>/dev/null || true
+grep -rlE "root@110|ubuntu@110" . 2>/dev/null | xargs -I{} sed -i '' 's/\(root\|ubuntu\)@110/用户@203/g' {} 2>/dev/null || true
+# 常见密钥形态兜底
+grep -rlE "sk-[A-Za-z0-9]{20,}" . 2>/dev/null | xargs -I{} sed -i '' -E 's/sk-[A-Za-z0-9]{20,}/sk-REDACTED/g' {} 2>/dev/null || true
+
+echo "▸ 自检：仍可能敏感的片段"
+grep -rnE "110\.42\.203\.207|1526792601|444119999|sk-[A-Za-z0-9]{20,}|wygjmakuqymabghj" . 2>/dev/null | head -10 || true
+
+echo
+echo "完成：$OUT"
+echo "下一步：人工检查后，在确认无误的前提下手动 push 到开源仓。"
