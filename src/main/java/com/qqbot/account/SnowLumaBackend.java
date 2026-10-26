@@ -132,6 +132,22 @@ public class SnowLumaBackend implements ProtocolBackend {
                 + "-i :1+${X},${Y} -frames:v 1 -y /tmp/qr.png";
     }
 
+    /**
+     * SnowLuma 会给每个账号自动生成 WS/HTTP 的 accessToken，而后端连的是 NapCat 那套配置（无 token）。
+     * 这里在登录前把 token 清空，让后端能直接连上；容器端口只在回环/内部网络暴露。
+     * 等并发账号变多、要跨主机时再改成「后端读取每账号 token」。
+     */
+    @Override
+    public String postStartCmd() {
+        return "for i in $(seq 1 30); do [ -f /app/data/config/onebot.json ] && break; sleep 1; done; "
+                + "python3 -c \"import json;"
+                + "p='/app/data/config/onebot.json';"
+                + "d=json.load(open(p));"
+                + "ns=d['networks'];"
+                + "[n.update(accessToken='') for n in ns['wsServers']+ns['httpServers']];"
+                + "json.dump(d,open(p,'w'),indent=2,ensure_ascii=False)\"";
+    }
+
     private String vncPassword(int wsPort) {
         return "sl" + wsPort;
     }

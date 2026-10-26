@@ -231,6 +231,14 @@ public class AccountService {
             dockerCreate(id, container, backend, wsPort, uiPort);
             exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                     "http://localhost/containers/" + container + "/start");
+            String postStart = backend.postStartCmd();
+            if (postStart != null) {
+                try {
+                    execInContainer(container, postStart);
+                } catch (Exception e) {
+                    log.warn("实例启动后置命令失败 container={}: {}", container, e.getMessage());
+                }
+            }
             updateAccount(id, backend, container, wsUrl, wsPort, uiPort);
             registry.start(id, wsUrl);
             log.info("已创建机器人实例 id={} container={} wsPort={}", id, container, wsPort);
@@ -433,6 +441,22 @@ public class AccountService {
             qrCache.put(id, new Object[]{png, now});
         }
         return png;
+    }
+
+    /** 在容器里跑一条命令（不关心输出），用于启动后的配置修补 */
+    private void execInContainer(String container, String cmd) throws Exception {
+        String body = "{\"User\":\"root\",\"Cmd\":[\"sh\",\"-lc\","
+                + mapper.writeValueAsString(cmd) + "],\"AttachStdout\":false,\"AttachStderr\":false}";
+        String created = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                "-H", "Content-Type: application/json", "--data-binary", "@-",
+                "http://localhost/containers/" + container + "/exec");
+        String execId = mapper.readTree(created).path("Id").asText("");
+        if (execId.isBlank()) {
+            throw new IllegalStateException("exec 创建失败: " + created);
+        }
+        exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+                "-H", "Content-Type: application/json", "-d", "{\"Detach\":true}",
+                "http://localhost/exec/" + execId + "/start");
     }
 
     /** 让容器内的 shell 生成 /tmp/qr.png，再把文件取出来 */

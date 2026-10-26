@@ -16,6 +16,13 @@
 ---
 
 
+
+## 2026-10-26 14:14
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复 SnowLuma 账号登录成功但后台一直显示离线——它的 OneBot WS 会自动生成 accessToken，而后端连的是 NapCat 那套（空 token）被拒；改为实例启动后由后端把容器内 `onebot.json` 的 token 清空（端口仅回环/内部网络），架构上先不做「每账号 token」的持久化
+- 影响：后端 / 部署
+- 提交：见本次提交
 ## 2026-10-26 14:08
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

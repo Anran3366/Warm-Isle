@@ -51,4 +51,12 @@ public interface ProtocolBackend {
     default String qrcodeCaptureCmd() {
         return null;
     }
+
+    /**
+     * 容器启动后要执行的一次性命令（比如改配置）。返回 null 表示不需要。
+     * 命令在容器内以 root 身份、sh -lc 执行。
+     */
+    default String postStartCmd() {
+        return null;
+    }
 }
