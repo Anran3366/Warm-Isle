@@ -37,13 +37,17 @@ public class ProtocolBackends {
 
     /** 给前端下拉用 */
     public List<Map<String, Object>> describe() {
-        return byKey.values().stream().map(b -> {
+        // 默认协议端排第一，前端下拉的第一项就是它
+        String def = defaultBackend().key();
+        return byKey.values().stream()
+                .sorted(java.util.Comparator.comparing(b -> !b.key().equals(def)))
+                .map(b -> {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("key", b.key());
             m.put("name", b.displayName());
             m.put("scanHint", b.scanHint(b.wsPortBase() + 1, b.uiPortBase() + 1));
-            return m;
-        }).toList();
+                    return m;
+                }).toList();
     }
 
     public boolean known(String key) {
