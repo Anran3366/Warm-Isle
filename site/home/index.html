@@ -170,6 +170,8 @@
     .reveal{opacity:1;transform:none;transition:none}
     .mouse::after,.dot,.logo i,.grad,.track{animation:none!important}
   }
+  /* 装饰画布是 fixed 定位且 z-index 0/1，会盖住正文，先关掉 */
+  #gl,#net,#three,#trail{display:none!important}
   /* ===== 静态兜底：不依赖动画与 JS，内容一定可见 ===== */
   #loader{display:none!important}
   .line span,.kicker,.lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
