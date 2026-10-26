@@ -15,7 +15,12 @@
 
 ---
 
+## 2026-10-26 14:02
 
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增 `qqbot-api-demo` 本地 Demo，验证 QQ 官方机器人 API v2 的主动文本、富媒体表情包、文字转 Tencent SILK 语音三条链路；内置 WebSocket 监听自动捕获 openid，完成真实账号三链路联调
+- 影响：新增本地 Demo / 文档（不影响现有构建与部署）
+- 提交：见本次提交
 
 ## 2026-10-26 14:02
 
