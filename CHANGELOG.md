@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 10:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：NapCat 稳定性加固（无新功能）：①OneBotClient 探活连续失败 3 次主动断链重连，解决半开连接永不重试；②接住 meta_event 心跳，心跳静默 3 分钟判为假在线并重连，同时不再刷 INFO 日志；③私聊文本在断线时进 20 条/60 秒重试队列，重连后按序补发；④docker-compose 的 napcat 支持用 NAPCAT_IMAGE 钉版本并加 1G 内存上限（多账号容器同样加 Memory 限制）；⑤看门狗改为 5/10/20/40 分钟指数退避，避免重启后还在扫码就被下一轮打断
+- 影响：后端 / 部署 / 配置
+- 提交：见本次提交
+
 ## 2026-10-26 10:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

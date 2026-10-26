@@ -54,6 +54,26 @@ public class OneBotClient {
     /** echo -> 等待中的 action 响应；只用于需要读取返回值的扩展接口 */
     private final Map<String, CompletableFuture<JsonNode>> pendingActions = new ConcurrentHashMap<>();
 
+    /** 连续探活失败次数：累计到 3 次就主动断链，避免半开连接一直不复位 */
+    private final java.util.concurrent.atomic.AtomicInteger probeFailures =
+            new java.util.concurrent.atomic.AtomicInteger();
+    /** 上一次主动断链时间，防止重连风暴（60 秒内只强断一次） */
+    private volatile long lastForceCloseAt = 0;
+    /** 最近一次收到 NapCat 心跳的时间；没开心跳时 heartbeatSeen 一直 false，不做静默判断 */
+    private volatile long lastHeartbeatAt = 0;
+    private volatile boolean heartbeatSeen = false;
+
+    /** 断线期间待发的文本：最多 20 条、60 秒内有效，重连后按顺序补发 */
+    private final java.util.concurrent.ConcurrentLinkedDeque<QueuedText> outbox =
+            new java.util.concurrent.ConcurrentLinkedDeque<>();
+    private static final int OUTBOX_MAX = 20;
+    private static final long OUTBOX_TTL_MS = 60_000L;
+    /** 心跳静默阈值：心跳开着却 3 分钟没收到，说明连接虽然开着但已经不通 */
+    private static final long HEARTBEAT_SILENT_MS = 3 * 60_000L;
+
+    private record QueuedText(long userId, String text, long enqueuedAt) {
+    }
+
     public OneBotClient(long botId, String wsUrl, String accessToken,
                         MessageDispatcher dispatcher, ObjectMapper mapper) {
         this.botId = botId;
@@ -83,8 +103,10 @@ public class OneBotClient {
         try {
             JsonNode r = callAction("get_login_info", mapper.createObjectNode(), 5000);
             if (r != null) {
+                probeFailures.set(0);
                 probeOk = true;
                 lastProbeOkAt = System.currentTimeMillis();
+                checkHeartbeatSilence();
             } else {
                 markProbeFailed();
             }
@@ -93,13 +115,79 @@ public class OneBotClient {
         }
     }
 
+    /**
+     * 探活失败：累计 3 次（约 1 分钟）就主动断链。
+     * 半开连接的特征是 session.isOpen() 一直为 true，而 ensureConnected 看到 open 就跳过，
+     * 所以不主动关闭就会一直卡在"显示离线但从不重连"，只能等看门狗重启 NapCat。
+     */
     private void markProbeFailed() {
+        int fails = probeFailures.incrementAndGet();
         if (System.currentTimeMillis() - lastProbeOkAt > 45_000L) {
             if (probeOk) {
                 log.warn("NapCat 探测失败，标记为离线 bot={}", botId);
             }
             probeOk = false;
         }
+        if (fails >= 3) {
+            forceReconnect("探活连续失败 " + fails + " 次");
+        }
+    }
+
+    /** 心跳开着但长时间没有心跳：判定为假在线，主动断链让重连逻辑接管 */
+    private void checkHeartbeatSilence() {
+        if (!heartbeatSeen) {
+            return;
+        }
+        long silent = System.currentTimeMillis() - lastHeartbeatAt;
+        if (silent > HEARTBEAT_SILENT_MS) {
+            forceReconnect("心跳静默 " + (silent / 1000) + " 秒");
+        }
+    }
+
+    /** 主动断开当前连接；把 session 置空后，5 秒一次的 ensureConnected 会立刻重连 */
+    private void forceReconnect(String reason) {
+        long now = System.currentTimeMillis();
+        if (now - lastForceCloseAt < 60_000L) {
+            return;
+        }
+        lastForceCloseAt = now;
+        probeFailures.set(0);
+        probeOk = false;
+        WebSocketSession s = session;
+        log.warn("主动断开 NapCat 连接以触发重连 bot={} 原因={}", botId, reason);
+        session = null;
+        if (s != null) {
+            try {
+                // 用 1001 而不是 1006：1006 是保留码，放进 close 帧会被容器拒绝
+                s.close(CloseStatus.GOING_AWAY);
+            } catch (Exception ignored) {
+                // 已经断了
+            }
+        }
+    }
+
+    /** 连上后补发断线期间排队的文本；过期或超量的直接丢弃 */
+    private void flushOutbox() {
+        if (outbox.isEmpty()) {
+            return;
+        }
+        long now = System.currentTimeMillis();
+        int sent = 0;
+        QueuedText item;
+        while ((item = outbox.pollFirst()) != null) {
+            if (now - item.enqueuedAt() > OUTBOX_TTL_MS) {
+                continue;
+            }
+            try {
+                sendPrivateNow(item.userId(), item.text());
+                sent++;
+            } catch (Exception e) {
+                log.warn("补发失败，丢弃剩余 {} 条: {}", outbox.size() + 1, e.getMessage());
+                outbox.clear();
+                return;
+            }
+        }
+        log.info("重连后补发 {} 条离线消息 bot={}", sent, botId);
     }
 
     private void ensureConnected() {
@@ -119,9 +207,12 @@ public class OneBotClient {
             session = s;
             connectedAt = System.currentTimeMillis();
             probeOk = true;
+            probeFailures.set(0);
             lastProbeOkAt = System.currentTimeMillis();
+            lastHeartbeatAt = System.currentTimeMillis();
             log.info("已连接 NapCat: {}", url);
             requestLoginInfo();
+            flushOutbox();
         } catch (Exception e) {
             log.warn("连接 NapCat 失败（5 秒后重试）: {}", e.getMessage());
         }
@@ -138,22 +229,38 @@ public class OneBotClient {
         }
     }
 
-    /** 发送私聊文本消息 */
+    /** 发送私聊文本消息；连接不可用时进重试队列，60 秒内重连会补发 */
     public void sendPrivate(long userId, String text) {
         try {
-            ObjectNode root = mapper.createObjectNode();
-            root.put("action", "send_private_msg");
-            ObjectNode params = root.putObject("params");
-            params.put("user_id", userId);
-            ArrayNode message = params.putArray("message");
-            ObjectNode seg = message.addObject();
-            seg.put("type", "text");
-            seg.putObject("data").put("text", text);
-            root.put("echo", "send_" + System.nanoTime());
-            send(root);
+            sendPrivateNow(userId, text);
         } catch (Exception e) {
-            log.error("发送消息给 {} 失败", userId, e);
+            if (enqueueText(userId, text)) {
+                log.warn("连接不可用，消息入队待补发 qq={} 队列={}", userId, outbox.size());
+            } else {
+                log.error("发送消息给 {} 失败（重试队列已满）", userId, e);
+            }
         }
+    }
+
+    private void sendPrivateNow(long userId, String text) throws Exception {
+        ObjectNode root = mapper.createObjectNode();
+        root.put("action", "send_private_msg");
+        ObjectNode params = root.putObject("params");
+        params.put("user_id", userId);
+        ArrayNode message = params.putArray("message");
+        ObjectNode seg = message.addObject();
+        seg.put("type", "text");
+        seg.putObject("data").put("text", text);
+        root.put("echo", "send_" + System.nanoTime());
+        send(root);
+    }
+
+    private boolean enqueueText(long userId, String text) {
+        if (outbox.size() >= OUTBOX_MAX) {
+            return false;
+        }
+        outbox.addLast(new QueuedText(userId, text, System.currentTimeMillis()));
+        return true;
     }
 
     /** 发送私聊图片（base64 内联，OneBot v11 支持 base64://） */
@@ -443,7 +550,19 @@ public class OneBotClient {
                     return;
                 }
                 if (node.has("post_type")) {
+                    lastEventAt = System.currentTimeMillis();
                     String pt = node.path("post_type").asText("");
+                    if ("meta_event".equals(pt)) {
+                        // 心跳/生命周期只用来判活：不进业务分发，也不刷 INFO 日志
+                        String sub = node.path("meta_event_type").asText("");
+                        if ("heartbeat".equals(sub)) {
+                            heartbeatSeen = true;
+                            lastHeartbeatAt = System.currentTimeMillis();
+                        } else {
+                            log.info("收到元事件 meta_event_type={} bot={}", sub, botId);
+                        }
+                        return;
+                    }
                     if (!"message".equals(pt)) {
                         String raw = node.toString();
                         if (raw.length() > 800) {
@@ -491,6 +610,10 @@ public class OneBotClient {
         m.put("wsUrl", wsUrl);
         m.put("selfId", selfId);
         m.put("connectedAt", connectedAt);
+        m.put("outbox", outbox.size());
+        m.put("heartbeatSeen", heartbeatSeen);
+        m.put("heartbeatAgoSec", heartbeatSeen
+                ? (System.currentTimeMillis() - lastHeartbeatAt) / 1000 : -1);
         return m;
     }
 }

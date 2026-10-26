@@ -351,6 +351,7 @@ public class AccountService {
                     },
                     "RestartPolicy": {"Name": "unless-stopped"},
                     "ShmSize": 268435456,
+                    "Memory": 1073741824,
                     "NetworkMode": "%s"
                   }
                 }

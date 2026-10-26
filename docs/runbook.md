@@ -167,3 +167,57 @@ cd web && npm ci && npm run build
 ```
 
 不要再在本地注册 NSSM 服务或跑 NapCat——运行时统一在云端。
+
+## 12. NapCat 稳定性（掉线排查）
+
+### 先分清三种“断”
+
+```bash
+# a) 容器是否被 OOM 杀过
+sudo docker ps -a --filter name=napcat --format '{{.Names}}\t{{.Status}}'
+sudo dmesg -T | grep -i "killed process" | tail -5
+
+# b) NapCat 侧的掉线原因
+sudo docker logs napcat --since 6h 2>&1 | grep -Ei "error|kick|offline|logout|login" | tail -40
+
+# c) 接入层是否在自我修复
+sudo docker logs qqbot --since 6h 2>&1 | grep -Ei "探测失败|主动断开|补发|已连接 NapCat|连接关闭" | tail -40
+```
+
+- 出现 `主动断开 NapCat 连接以触发重连` → 半开连接已自愈，属正常保护
+- 出现 `重连后补发 N 条离线消息` → 断线期间的回复被补发了
+- 出现 `心跳静默` → NapCat 假在线（连接开着但不再收消息）
+
+### 把 NapCat 版本钉死（强烈建议）
+
+`latest` 是浮动标签，NapCat 发版快，自动 pull 到坏版本会表现为“某天开始老掉线”。
+
+```bash
+# 1) 取当前跑得好好的镜像 digest
+sudo docker inspect --format '{{index .RepoDigests 0}}' napcat
+#   mlikiowa/napcat-docker@sha256:xxxx
+
+# 2) 写进 deploy/linux/.env
+NAPCAT_IMAGE=mlikiowa/napcat-docker@sha256:xxxx
+
+# 3) 让配置生效（只是把镜像引用固定下来，不会重新拉取）
+cd /opt/qqbot-src/deploy/linux && sudo docker compose up -d napcat
+```
+
+升级时改这一行；出问题改回上一行。
+
+### 后台看到的连接状态
+
+`GET /api/status` 现在每个账号多三个字段：
+
+| 字段 | 含义 |
+|---|---|
+| `heartbeatSeen` | NapCat 是否在发心跳（false = 没开心跳，此时不做心跳判活） |
+| `heartbeatAgoSec` | 距上次心跳多少秒；`-1` 表示没收到过 |
+| `outbox` | 断线重试队列里的待发文本条数（最多 20 条，超过 60 秒丢弃） |
+
+### 已知边界
+
+- 补发只覆盖**文本**；图片、语音、表情在断线期间不补发
+- 看门狗退避为 5/10/20/40 分钟，连续 5 次后只重启不再发邮件
+- `napcat` 容器限 1G 内存；多账号实例同样限 1G（`AccountService.dockerCreate` 的 `Memory`）

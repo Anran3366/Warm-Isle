@@ -159,6 +159,16 @@ def send_mail(cfg, attempt, has_qr):
 
 PAUSE_FLAG = "/opt/qqbot-src/deploy/linux/data/qqbot/watchdog.pause"
 
+# 重启退避：连续失败时按 5 → 10 → 20 → 40 分钟逐步拉长间隔。
+# 固定每 5 分钟硬重启会让"重启后还在扫码"的窗口被反复打断，二维码还没扫完就又被杀一次。
+BACKOFF_SECONDS = [300, 600, 1200, 2400]
+
+
+def backoff_for(attempt: int) -> int:
+    """第 attempt 次失败后，隔多久再试（秒）"""
+    idx = min(max(attempt, 1), len(BACKOFF_SECONDS)) - 1
+    return BACKOFF_SECONDS[idx]
+
 
 def main():
     if os.path.exists(PAUSE_FLAG):
@@ -168,9 +178,15 @@ def main():
     state = read_state()
 
     if bot_online(cfg.get("ADMIN_PASSWORD", "")):
-        if state.get("count"):
+        if state.get("count") or state.get("next_check"):
             print("bot online, reset alert counter")
             write_state({"count": 0, "last": 0})
+        return 0
+
+    # 退避窗口内：不重启、不重复告警
+    next_check = int(state.get("next_check", 0) or 0)
+    if next_check and time.time() < next_check:
+        print(f"退避中，{next_check - int(time.time())} 秒后再检查")
         return 0
 
     if state.get("count", 0) >= MAX_ALERTS:
@@ -197,9 +213,13 @@ def main():
     ok = False
     if send_mail_enabled:
         ok = send_mail(cfg, attempt, has_qr)
+
+    delay = backoff_for(attempt)
+    print(f"本次仍未恢复，{delay // 60} 分钟后再试")
     write_state({"count": attempt if send_mail_enabled else state.get("count", 0),
                  "last": int(time.time()), "mail_ok": ok,
-                 "last_restart": int(time.time())})
+                 "last_restart": int(time.time()),
+                 "next_check": int(time.time()) + delay})
     return 0
 
 

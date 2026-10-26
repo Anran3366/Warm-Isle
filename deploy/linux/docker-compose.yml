@@ -3,9 +3,15 @@ name: ai-companion
 services:
   # ── QQ 协议端（首次启动需扫码登录）────────────────────────────
   napcat:
-    image: mlikiowa/napcat-docker:latest
+    # 生产别长期跟 latest：NapCat 发版快，自动 pull 到有问题的版本会表现为
+    # "某天开始机器人老掉线"。把当前验证正常的镜像钉死在 .env 里：
+    #   sudo docker inspect --format '{{index .RepoDigests 0}}' napcat
+    #   NAPCAT_IMAGE=mlikiowa/napcat-docker@sha256:xxxx    # 或明确的版本 tag
+    image: ${NAPCAT_IMAGE:-mlikiowa/napcat-docker:latest}
     container_name: napcat
     restart: unless-stopped
+    # 给 QQ 进程设上限：宿主机只有 3.6G，不设限时 OOM killer 会随机杀容器
+    mem_limit: 1024m
     environment:
       - NAPCAT_UID=1000
       - NAPCAT_GID=1000
