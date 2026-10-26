@@ -196,7 +196,7 @@
 
     <el-dialog v-model="qrVisible" :title="`扫码登录 · ${current?.name ?? ''}`" width="360px" @closed="stopPoll">
       <div class="qr-wrap">
-        <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" />
+        <img v-if="qrSrc" :src="qrSrc" class="qr-img" alt="二维码" @error="onQrError" />
         <div v-else-if="qrHint" class="qr-empty">{{ qrHint }}</div>
         <div v-else class="qr-empty">二维码生成中…（新实例启动约 10–20 秒）</div>
         <p class="qr-hint">{{ qrHint }}</p>
@@ -372,6 +372,11 @@ async function doCreate() {
   } finally {
     creating.value = false
   }
+}
+
+function onQrError() {
+  qrSrc.value = ''
+  qrHint.value = current.value?.scanHint || '还没截到二维码，等几秒后点「刷新二维码」'
 }
 
 function openQr(a: Account) {

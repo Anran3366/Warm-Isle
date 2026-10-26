@@ -115,14 +115,19 @@ public class SnowLumaBackend implements ProtocolBackend {
      */
     @Override
     public String qrcodeCaptureCmd() {
-        return "set -e; "
-                + "G=$(xwininfo -root -tree 2>/dev/null | grep '\"QQ\"' | head -1); "
-                + "if [ -n \"$G\" ]; then "
-                + "WR=$(echo \"$G\" | grep -oE '[0-9]+x[0-9]+\\+' | head -1 | tr -d '+'); "
-                + "W=${WR%x*}; H=${WR#*x}; "
-                + "POS=$(echo \"$G\" | grep -oE '\\+[0-9]+\\+[0-9]+$' | tail -1); "
+        // 取面积最大的 QQ 窗口（登录窗 720x640，另有 1x1/小工具窗，不能只看第一条），
+        // 找不到就失败返回，由前端提示「正在启动」，避免把整个桌面糊上去
+        return "rm -f /tmp/qr.png; "
+                + "L=$(xwininfo -root -tree 2>/dev/null | grep '\"QQ\"' | awk '"
+                + "{ area=0; for(i=1;i<=NF;i++){ if ($i ~ /^[0-9]+x[0-9]+\\+/) { "
+                + "split($i,a,\"+\"); split(a[1],d,\"x\"); area=d[1]*d[2] } } "
+                + "if (area>max) { max=area; line=$0 } } "
+                + "END { if (max>=40000) print line }'); "
+                + "[ -z \"$L\" ] && exit 3; "
+                + "SZ=$(echo \"$L\" | grep -oE '[0-9]+x[0-9]+\\+' | head -1 | tr -d '+'); "
+                + "W=${SZ%x*}; H=${SZ#*x}; "
+                + "POS=$(echo \"$L\" | grep -oE '\\+[0-9]+\\+[0-9]+$' | tail -1); "
                 + "X=$(echo \"$POS\" | cut -d+ -f2); Y=$(echo \"$POS\" | cut -d+ -f3); "
-                + "else W=1920; H=1080; X=0; Y=0; fi; "
                 + "ffmpeg -loglevel error -f x11grab -draw_mouse 0 -video_size ${W}x${H} "
                 + "-i :1+${X},${Y} -frames:v 1 -y /tmp/qr.png";
     }

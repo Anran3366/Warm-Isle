@@ -15,6 +15,13 @@
 
 ---
 
+
+## 2026-10-26 14:08
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修正 SnowLuma 截图截到整个桌面的问题——原来的 `grep '"QQ"' | head -1` 会取到 1x1 的小工具窗（甚至取不到），改为按面积挑最大的 QQ 窗口，且找不到时不再退回整屏截图，而是让前端提示「还没截到二维码」；前端给二维码图片加加载失败兜底
+- 影响：后端 / 前端
+- 提交：见本次提交
 ## 2026-10-26 14:02
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
