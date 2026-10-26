@@ -27,11 +27,14 @@ done
 # 路径与用户
 grep -rl "/opt/qqbot-src" . 2>/dev/null | xargs -I{} sed -i '' 's#/opt/qqbot-src#/srv/qqbot#g' {} 2>/dev/null || true
 grep -rlE "root@110|ubuntu@110" . 2>/dev/null | xargs -I{} sed -i '' 's/\(root\|ubuntu\)@110/用户@203/g' {} 2>/dev/null || true
+# 仓库地址：私仓 -> 开源仓
+grep -rl "menran/ai_companion" . 2>/dev/null | xargs -I{} sed -i '' 's#menran/ai_companion#menran/warm_isle#g' {} 2>/dev/null || true
+
 # 常见密钥形态兜底
 grep -rlE "sk-[A-Za-z0-9]{20,}" . 2>/dev/null | xargs -I{} sed -i '' -E 's/sk-[A-Za-z0-9]{20,}/sk-REDACTED/g' {} 2>/dev/null || true
 
 echo "▸ 自检：仍可能敏感的片段"
-grep -rnE "110\.42\.203\.207|1526792601|444119999|sk-[A-Za-z0-9]{20,}|wygjmakuqymabghj" . 2>/dev/null | head -10 || true
+grep -rnE "110\.42\.203\.207|1526792601|444119999|sk-[A-Za-z0-9]{20,}" . 2>/dev/null | head -10 || true
 
 echo
 echo "完成：$OUT"

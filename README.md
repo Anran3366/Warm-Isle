@@ -1,6 +1,6 @@
 # 暖屿 · Warm Isle
 
-> **开源说明**：本项目另有公开版本（Gitee / GitHub，待建）。
+> **开源说明**：公开版本在 [Gitee · warm_isle](https://gitee.com/menran/warm_isle)（GitHub 镜像待建）。
 > 开源仓由所有者**手动同步**，任何会话/脚本/CI 均不得自动推送；同步流程见
 > [docs/open-source-policy.md](docs/open-source-policy.md)。
 > 本仓为私有主仓，包含生产配置与商业方案，**请勿公开**。
