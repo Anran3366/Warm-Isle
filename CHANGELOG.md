@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 11:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：把开源仓信息同步进私有仓文档——AGENTS（地址与同步规则）、HANDOFF（进度与待办）、STATUS（能力表），确保新会话/其他模型能读到
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-10-26 11:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

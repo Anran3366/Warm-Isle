@@ -47,6 +47,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 关于页 | 内存/JVM/实例，5 秒刷新 | `6bb5135` |
 | 定时任务 | 已改为按账号遍历 | `e24f27d` |
 | 在线检测 | 端到端探测 + 连接自愈 | `e4883f0` `a1d84ef` |
+| 开源发布 | <https://gitee.com/menran/warm_isle>（AGPL-3.0，v0.1.0，单提交快照） | `92c1725`（开源仓） |
 | NapCat 稳定性 | 探活失败强断重连、心跳静默判活、离线消息补发、看门狗退避、镜像可钉版本 | 见 CHANGELOG 2026-10-26 10:15 |
 
 ### 进行中 / 待办
@@ -58,6 +59,9 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 每日备份 cron | 未做 | `docs/runbook.md` 有备份命令 |
 | 语音 4 小时冷却可配 | 未做 | 硬编码在 `ChatVoiceReplier` |
 | 第 3 个账号内存压力 | 观察中 | 关于页内存条 |
+| GitHub 开源镜像 | 未建 | 建好后按同一流程推 |
+| Gitee 分支保护 | 待手动设置 | 管理 → 保护分支设置（分支名填 `main`） |
+| 开源仓后续同步 | 每次需所有者确认 | `scripts/sanitize-oss.sh` + 手动 push |
 | NapCat 版本钉死到 digest | **待运维执行**（需服务器上跑 `docker inspect` 取值后写进 `.env` 的 `NAPCAT_IMAGE`） | `docs/runbook.md` §12 |
 | 掉线根因确认 | 待取服务器日志（`dmesg` OOM / `docker logs napcat`） | `docs/runbook.md` §12 |
 

@@ -112,8 +112,10 @@
 
 ## 开源仓（强制）
 
+- 开源仓：**<https://gitee.com/menran/warm_isle>**（公开，AGPL-3.0，单提交快照模型；GitHub 镜像待建）
 - 主仓私有；开源仓（Gitee/GitHub）**只能由所有者手动推送**；
 - 任何会话、脚本、CI 都**不得**自动 push 到开源仓；
 - 每次同步必须先跑 `bash scripts/sanitize-oss.sh` 生成脱敏快照、人工检查、**征得所有者同意**；
 - 内部文档（`docs/saas-plan.md`、`docs/HANDOFF.md`、`docs/qoder-prompt.md`）与真实密钥/数据一律不得进入开源仓；
-- 详细规则见 `docs/open-source-policy.md`。
+- 详细规则见 `docs/open-source-policy.md`；
+- 同步脚本：`bash scripts/sanitize-oss.sh /tmp/oss` → 人工检查 → **所有者确认** → 手动 push（每次都是新快照 + 单提交，可 force）。
