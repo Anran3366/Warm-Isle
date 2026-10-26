@@ -13,8 +13,11 @@
 适合想自己部署一个「有长期记忆的 QQ AI 女友/男友/搭子」的人，也适合想研究
 **DeepSeek 接入 QQ**、**NapCat / OneBot v11 协议**、**长期记忆与主动消息设计** 的开发者。
 
-> **名字含义**：暖（有温度、不敷衍）+ 屿（一座只属于你的小岛）。
+> **名字含义**：暖（有温度、不敷衍）+ 屿（一座只属于你的小岛），后来加了机器人名「小满」做区分。
 > 不追求热闹，只做一个安静陪着你的地方。英文名 **Warm Isle**。
+
+> **命名说明**：Gitee 上另有一个同名的「暖屿 / Warm Isle」项目（2026-06 创建，FastAPI + Vue 的 AI 情感陪伴 App）。
+> **本项目是跑在 QQ 上的陪聊机器人（Java / Spring Boot / OneBot v11），与它没有任何关系，也不是它的 fork。**
 
 > 进度见 [docs/STATUS.md](docs/STATUS.md) ｜ 运维见 [docs/runbook.md](docs/runbook.md) ｜ 变更历史见 [CHANGELOG.md](CHANGELOG.md) ｜ 完整方案见 [PLAN.md](PLAN.md)
 

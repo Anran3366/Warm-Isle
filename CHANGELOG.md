@@ -31,6 +31,13 @@
 
 
 
+
+## 2026-10-26 16:08
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：README 增加「命名说明」，明确与 Gitee 上同名 FastAPI 项目无关；随后同步开源快照
+- 影响：文档 / 开源发布
+- 提交：见本次提交
 ## 2026-10-26 16:02
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
