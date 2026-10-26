@@ -29,6 +29,13 @@
 
 
 
+
+## 2026-10-26 15:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：首页两个按钮（看看它能做什么 / 怎么用）在部分客户端上挤在一起——把 `.cta` 的 flex `gap` 换成子元素 `margin`（旧内核如微信/QQ 内置浏览器不支持 flex gap），按钮改 `inline-flex + white-space:nowrap`；Caddy 给 `/home/*`、`/xiaoman/*` 加 `Cache-Control: no-cache`，避免浏览器启发式缓存一直看到旧页面
+- 影响：站点 / 部署
+- 提交：见本次提交
 ## 2026-10-26 14:52
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -3,6 +3,10 @@
 :80 {
 	encode zstd gzip
 
+	# 两个静态站改一次就发一次，别让浏览器自己猜缓存：每次都回源校验
+	@staticSites path /home/* /xiaoman/*
+	header @staticSites Cache-Control "no-cache"
+
 	# 个人主页：/home/
 	redir /home /home/ 308
 	handle_path /home/* {

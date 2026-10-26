@@ -37,8 +37,12 @@
   .grad{background:linear-gradient(120deg,var(--accent),var(--accent2) 55%,#c96a55);
     -webkit-background-clip:text;background-clip:text;color:transparent}
   .lead{font-size:17.5px;line-height:1.9;color:var(--muted);max-width:660px;margin:0 auto}
-  .cta{display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:30px}
-  .btn{padding:12px 22px;border-radius:12px;text-decoration:none;font-size:14.5px;transition:.2s}
+  /* 用 margin 而不是 flex gap：部分旧内核（微信/QQ 内置浏览器）不支持 gap，会挤在一起 */
+  .cta{display:flex;justify-content:center;flex-wrap:wrap;margin-top:30px}
+  .cta>.btn{margin:6px}
+  .btn{display:inline-flex;align-items:center;justify-content:center;position:relative;
+    padding:12px 22px;border-radius:12px;text-decoration:none;font-size:14.5px;
+    line-height:1.4;white-space:nowrap;transition:.2s}
   .btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 10px 26px rgba(232,146,124,.35)}
   .btn.ghost{color:var(--text);border:1px solid var(--line);background:rgba(255,255,255,.6)}
   .btn:hover{transform:translateY(-2px)}

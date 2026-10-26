@@ -68,7 +68,9 @@
   @keyframes fadeUp{to{opacity:1;transform:none}}
   .lead{transform:translateY(16px)}
   .cta{display:flex;gap:12px;flex-wrap:wrap;margin-top:34px;opacity:0;animation:fadeUp .9s .5s var(--ease) forwards;transform:translateY(16px)}
-  .btn{position:relative;padding:13px 24px;border-radius:13px;text-decoration:none;font-size:14.5px;
+  .cta>.btn{margin:6px}
+  .btn{position:relative;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;
+    padding:13px 24px;border-radius:13px;text-decoration:none;font-size:14.5px;
     transition:transform .25s var(--ease),box-shadow .25s;overflow:hidden;display:inline-flex;gap:8px;align-items:center}
   .btn.primary{color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));box-shadow:0 12px 30px rgba(232,146,124,.4)}
   .btn.primary::after{content:"";position:absolute;inset:0;background:linear-gradient(120deg,transparent 30%,rgba(255,255,255,.45),transparent 70%);
