@@ -444,20 +444,26 @@ public class AccountService {
             String created = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                     "-H", "Content-Type: application/json", "--data-binary", "@-",
                     "http://localhost/containers/" + container + "/exec");
+            log.info("截图 exec 创建 container={} resp={}", container, abbreviate(created, 120));
             String execId = mapper.readTree(created).path("Id").asText("");
             if (execId.isBlank()) {
                 log.warn("截图失败，exec 创建无 Id: {}", created);
                 return null;
             }
-            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
+            String startResp = exec("curl", "-s", "-w", "%{http_code}", "-X", "POST",
+                    "--unix-socket", SOCKET,
                     "-H", "Content-Type: application/json", "-d", "{\"Detach\":true}",
                     "http://localhost/exec/" + execId + "/start");
+            log.info("截图 exec start code={} execId={}", startResp, executeIdAbbrev(execId));
             Thread.sleep(2500);
             Path tar = Files.createTempFile("qr-", ".tar");
             exec("curl", "-s", "--unix-socket", SOCKET, "-o", tar.toString(),
                     "http://localhost/containers/" + container + "/archive?path=/tmp/qr.png");
-            byte[] png = firstFileFromTar(Files.readAllBytes(tar));
+            byte[] raw = Files.readAllBytes(tar);
+            byte[] png = firstFileFromTar(raw);
             Files.deleteIfExists(tar);
+            log.info("截图 archive container={} tarBytes={} pngBytes={}", container, raw.length,
+                    png == null ? -1 : png.length);
             return png;
         } catch (Exception e) {
             log.warn("容器截图失败 container={}: {}", container, e.getMessage());
@@ -488,6 +494,17 @@ public class AccountService {
             off = dataStart + (int) ((size + 511) / 512) * 512;
         }
         return null;
+    }
+
+    private String executeIdAbbrev(String id) {
+        return id == null || id.length() <= 8 ? id : id.substring(0, 8);
+    }
+
+    private String abbreviate(String s, int max) {
+        if (s == null) {
+            return "";
+        }
+        return s.length() <= max ? s : s.substring(0, max) + "…";
     }
 
     /** 账号对应的容器名 */
