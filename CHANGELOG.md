@@ -19,6 +19,13 @@
 
 
 
+## 2026-10-26 14:23
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：基于官方 API v2 2026-10 文档整理《QQ 官方机器人能力地图》，覆盖消息、事件、群/频道管理、Agent 接入、配额与边界，输出 Markdown 与带目录/超链接的 DOCX
+- 影响：文档（新增 `docs/qqbot-official-capabilities.md` / `.docx`）
+- 提交：3867a85
+
 ## 2026-10-26 14:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
