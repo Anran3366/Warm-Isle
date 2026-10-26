@@ -88,7 +88,8 @@ public class SnowLumaBackend implements ProtocolBackend {
                     "CapAdd": ["SYS_PTRACE"],
                     "SecurityOpt": ["seccomp=unconfined"],
                     "ShmSize": 536870912,
-                    "Memory": 1288490188,
+                    "Memory": 2147483648,
+                    "MemorySwap": 3221225472,
                     "RestartPolicy": {"Name": "unless-stopped"},
                     "NetworkMode": "%s"
                   }

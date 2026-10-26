@@ -27,6 +27,13 @@
 - 提交：3867a85
 
 
+
+## 2026-10-26 14:36
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：SnowLuma 实例内存上限从 1.2G 提到 2G，并显式给 3G memory-swap（原 1.2G 长期跑在 98%，宿主机在靠 swap 硬撑）；存量容器已用 `docker update` 热调，后续新建的按新默认值
+- 影响：部署 / 配置
+- 提交：见本次提交
 ## 2026-10-26 14:26
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
