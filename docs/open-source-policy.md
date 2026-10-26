@@ -9,7 +9,7 @@
 |---|---|---|---|
 | 主仓（当前 `ai_companion`） | 生产代码、运维数据、商业方案 | 私有 | 所有者 + 授权会话 |
 | 开源仓（Gitee） | <https://gitee.com/menran/warm_isle> | 公开 | **仅所有者手动推送** |
-| 开源仓（GitHub） | 同上，国际镜像 | 公开 | **仅所有者手动推送** |
+| 开源仓（GitHub） | <https://github.com/Anran3366/Warm-Isle> | 公开 | 由 **Gitee 镜像推送**，本地不直连 |
 
 > 开源仓不是主仓的远程分支，而是**独立的一次性快照 + 后续手动同步**。
 > 不设置自动部署、不设置 mirror/CI 自动推送。
@@ -116,7 +116,19 @@ git push github main --force
 - 如果他把修改版通过网络对外提供服务，**必须公开他的源码**；
 - 他不能把你的代码改成闭源再分发。
 
-## 8. 首次开源前检查清单
+## 8. GitHub 同步（镜像方式）
+
+Mac 与云服务器都连不上 github.com，因此**不用本地 push**，改为 Gitee 仓库镜像：
+
+1. Gitee 仓库 →「管理」→「仓库镜像管理」→「添加镜像」；
+2. 方向选 **Push**（把 Gitee 推到 GitHub）；
+3. 填 GitHub 仓库地址：`https://github.com/Anran3366/Warm-Isle.git`；
+4. 认证填 GitHub **Personal Access Token**（classic，勾选 `repo`）；
+5. 保存后可手动「同步」，也可开启自动同步。
+
+> Token 只填在 Gitee 后台，不要写进仓库或文档。
+
+## 9. 首次开源前检查清单
 
 - [ ] 所有线上密钥已轮换（旧 key 作废）
 - [ ] 历史中无真实密钥（建议新建干净仓库，不带历史）

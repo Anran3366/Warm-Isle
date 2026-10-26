@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-26 11:40
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：登记 GitHub 镜像仓 https://github.com/Anran3366/Warm-Isle；因 Mac 与服务器均无法直连 github.com，改由 Gitee「仓库镜像（Push）」同步，文档补充配置步骤
+- 影响：文档 / 发布流程
+- 提交：见本次提交
+
 ## 2026-10-26 11:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
