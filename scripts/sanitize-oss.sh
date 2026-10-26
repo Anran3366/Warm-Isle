@@ -37,6 +37,9 @@ new_section = """## 部署要求
 详细步骤见 [docs/deploy-guide.md](docs/deploy-guide.md)。
 
 """
+# 开源版里没有 PLAN.md / AGENTS.md，去掉对应链接避免死链
+text = text.replace(" ｜ 完整方案见 [PLAN.md](PLAN.md)", "")
+text = text.replace("- [AGENTS.md](AGENTS.md) — 多会话协作约定（改代码前务必读）\n", "")
 text, n = re.subn(r"## 当前形态.*?(?=\n## )", new_section, text, count=1, flags=re.S)
 if n == 0:
     text = new_section + text
