@@ -444,26 +444,20 @@ public class AccountService {
             String created = execWithStdin(body, "curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                     "-H", "Content-Type: application/json", "--data-binary", "@-",
                     "http://localhost/containers/" + container + "/exec");
-            log.info("截图 exec 创建 container={} resp={}", container, abbreviate(created, 120));
             String execId = mapper.readTree(created).path("Id").asText("");
             if (execId.isBlank()) {
                 log.warn("截图失败，exec 创建无 Id: {}", created);
                 return null;
             }
-            String startResp = exec("curl", "-s", "-w", "%{http_code}", "-X", "POST",
-                    "--unix-socket", SOCKET,
+            exec("curl", "-s", "-X", "POST", "--unix-socket", SOCKET,
                     "-H", "Content-Type: application/json", "-d", "{\"Detach\":true}",
                     "http://localhost/exec/" + execId + "/start");
-            log.info("截图 exec start code={} execId={}", startResp, executeIdAbbrev(execId));
             Thread.sleep(2500);
             Path tar = Files.createTempFile("qr-", ".tar");
             exec("curl", "-s", "--unix-socket", SOCKET, "-o", tar.toString(),
                     "http://localhost/containers/" + container + "/archive?path=/tmp/qr.png");
-            byte[] raw = Files.readAllBytes(tar);
-            byte[] png = firstFileFromTar(raw);
+            byte[] png = firstFileFromTar(Files.readAllBytes(tar));
             Files.deleteIfExists(tar);
-            log.info("截图 archive container={} tarBytes={} pngBytes={}", container, raw.length,
-                    png == null ? -1 : png.length);
             return png;
         } catch (Exception e) {
             log.warn("容器截图失败 container={}: {}", container, e.getMessage());

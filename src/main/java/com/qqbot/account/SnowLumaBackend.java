@@ -118,7 +118,7 @@ public class SnowLumaBackend implements ProtocolBackend {
         return "set -e; "
                 + "G=$(xwininfo -root -tree 2>/dev/null | grep '\"QQ\"' | head -1); "
                 + "if [ -n \"$G\" ]; then "
-                + "WR=$(echo \"$G\" | grep -oE '[0-9]+x[0-9]+' | head -1); "
+                + "WR=$(echo \"$G\" | grep -oE '[0-9]+x[0-9]+\\+' | head -1 | tr -d '+'); "
                 + "W=${WR%x*}; H=${WR#*x}; "
                 + "POS=$(echo \"$G\" | grep -oE '\\+[0-9]+\\+[0-9]+$' | tail -1); "
                 + "X=$(echo \"$POS\" | cut -d+ -f2); Y=$(echo \"$POS\" | cut -d+ -f3); "

@@ -24,6 +24,7 @@
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 html { scroll-behavior: smooth; }
 
@@ -143,7 +144,7 @@ code {
   padding: 28px 0 80px;
 }
 
-.stage { min-width: 0; }
+.stage { min-width: 0; position: sticky; top: 20px; align-self: start; }
 .stage-heading {
   display: flex; align-items: flex-end; justify-content: space-between; gap: 26px;
   margin-bottom: 30px;
@@ -816,6 +817,7 @@ textarea::placeholder { color: #b6bcc2; }
   .stage-heading p { max-width: 300px; }
 }
 @media (max-width: 940px) {
+  .stage { position: static; }
   .topbar, .layout { width: min(720px, calc(100% - 36px)); }
   .topbar { height: 72px; }
   .docs-link { display: none; }

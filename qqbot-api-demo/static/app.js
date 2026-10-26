@@ -361,11 +361,22 @@ function renderMessages() {
   els.chatBody.appendChild(fragment);
 
   const last = messages[messages.length - 1];
-  if (last?.direction === "out" || isNearBottom() === false) {
-    els.chatBody.scrollTop = els.chatBody.scrollHeight;
-  } else {
-    els.chatBody.scrollTop = els.chatBody.scrollHeight;
+  if (last?.direction === "out" || isNearBottom()) {
+    scrollChatToBottom();
+    $$("img", els.chatBody).forEach((image) => {
+      if (!image.complete) image.addEventListener("load", scrollChatToBottom, { once: true });
+    });
   }
+}
+
+function scrollChatToBottom() {
+  els.chatBody.scrollTop = els.chatBody.scrollHeight;
+  window.setTimeout(() => {
+    els.chatBody.scrollTop = els.chatBody.scrollHeight;
+  }, 120);
+  window.setTimeout(() => {
+    els.chatBody.scrollTop = els.chatBody.scrollHeight;
+  }, 420);
 }
 
 function isNearBottom() {
