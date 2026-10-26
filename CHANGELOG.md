@@ -28,6 +28,13 @@
 
 
 
+
+## 2026-10-26 14:52
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增教程稿 `docs/posts/deepseek-qq-tutorial.md`（如何用 DeepSeek + 暖屿把 AI 接到 QQ），含架构图、八步部署、SnowLuma 可选方案、5 个真实踩坑与合规声明，对外链接指向开源仓 warm_isle
+- 影响：文档
+- 提交：见本次提交
 ## 2026-10-26 14:36
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
