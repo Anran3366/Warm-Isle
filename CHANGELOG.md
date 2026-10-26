@@ -30,6 +30,13 @@
 
 
 
+
+## 2026-10-26 16:02
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：品牌名统一为「暖屿 · 小满」——后台标题/登录页/侧栏/关于页/PWA 名称、项目介绍页与个人主页（含隐私页）、README、隐私说明、SaaS 方案与教程稿全部更新；原因是 Gitee 上已有同名「暖屿 / Warm Isle」项目（2026-06 创建），加机器人名做区分
+- 影响：前端 / 站点 / 文档
+- 提交：见本次提交
 ## 2026-10-26 15:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

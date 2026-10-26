@@ -1,4 +1,4 @@
-# 暖屿 · Warm Isle
+# 暖屿 · 小满 · Warm Isle
 
 > **开源说明**：公开版本在 [Gitee · warm_isle](https://gitee.com/menran/warm_isle) 与 [GitHub · Warm-Isle](https://github.com/Anran3366/Warm-Isle)。
 > 开源仓由所有者**手动同步**，任何会话/脚本/CI 均不得自动推送；同步流程见
@@ -6,7 +6,7 @@
 > 本仓为私有主仓，包含生产配置与商业方案，**请勿公开**。
 
 
-**Warm Isle（暖屿）** 是一个自托管的 **QQ 陪聊机器人 / QQ 机器人框架**，用 **DeepSeek** 做对话模型、
+**Warm Isle（暖屿 · 小满）** 是一个自托管的 **QQ 陪聊机器人 / QQ 机器人框架**，用 **DeepSeek** 做对话模型、
 **NapCat（OneBot v11）** 接 QQ。她能聊天、记得住你、发表情包、发语音条、看得懂图，还会在合适的时候主动找你，
 并配了一个功能完整的网页后台：**多机器人账号**、知识库（RAG）、**语音克隆**、聊天记录检索。
 

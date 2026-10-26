@@ -4,7 +4,7 @@
       <div class="about-header">
         <div class="about-logo">
           <span class="brand-dot" />
-          <span class="brand-name">AI Companion</span>
+          <span class="brand-name">暖屿 · 小满</span>
         </div>
         <el-tag type="info" effect="plain" round>v{{ version }}</el-tag>
       </div>

@@ -31,8 +31,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'pwa-192.png', 'pwa-512.png'],
       manifest: {
-        name: 'AI Companion 管理后台',
-        short_name: 'AI Companion',
+        name: '暖屿 · 小满 管理后台',
+        short_name: '暖屿小满',
         description: 'QQ 陪聊机器人管理后台',
         lang: 'zh-CN',
         theme_color: '#e8927c',
