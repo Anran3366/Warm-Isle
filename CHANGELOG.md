@@ -1398,3 +1398,11 @@
 - 影响：部署 / 文档
 - 分支：main
 - 提交：034ed6e
+
+## 2026-10-27 20:20
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：开源快照去掉后台备案页脚与生产域名 Caddy 配置，README 保留交流群，并把仓库名统一为 warm_isle
+- 影响：开源仓 / 文档
+- 分支：main
+- 提交：3907bfd
