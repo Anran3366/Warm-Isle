@@ -1406,3 +1406,11 @@
 - 影响：开源仓 / 文档
 - 分支：main
 - 提交：3907bfd
+
+## 2026-10-27 22:50
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：按百度后台归属拆分验证码——mziran.cn 用 qrBCWavbcl，web.mziran.cn 用 SCIEjKdHfM
+- 影响：站点
+- 分支：main
+- 提交：待填
