@@ -1319,3 +1319,11 @@
 - 影响：站点
 - 分支：main
 - 提交：待填
+
+## 2026-10-27 21:15
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：静态站资源改为相对路径，兼容域名根目录与 IP 的 /home /xiaoman 旧路径；修复 three.js 404
+- 影响：站点
+- 分支：main
+- 提交：待填
