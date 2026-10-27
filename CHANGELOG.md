@@ -1390,3 +1390,11 @@
 - 影响：站点
 - 分支：main
 - 提交：待填
+
+## 2026-10-27 20:04
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：开源脱敏脚本补齐生产域名、备案信息与 docs/UNFINISHED.md 的清理，并支持 MinGit（无 tar）先解压再脱敏；修复替换阶段未切到快照目录的问题
+- 影响：部署 / 文档
+- 分支：main
+- 提交：034ed6e
