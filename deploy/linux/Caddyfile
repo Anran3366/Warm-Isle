@@ -1,13 +1,49 @@
-# 无域名：监听 80；后台走反代，个人主页/项目页走静态文件
-# 有域名后：把 :80 换成你的域名，Caddy 会自动申请 HTTPS 证书
+# 域名：
+#   mziran.cn       个人主页
+#   web.mziran.cn   暖屿·小满 官网
+#   bot.mziran.cn   管理后台
+# 保留 :80 兜底，IP 访问仍按原路径工作
+
+mziran.cn {
+	encode zstd gzip
+	root * /srv/site/home
+	try_files {path} /index.html
+	file_server
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Cache-Control "no-cache"
+	}
+}
+
+web.mziran.cn {
+	encode zstd gzip
+	root * /srv/site/xiaoman
+	try_files {path} /index.html
+	file_server
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		Cache-Control "no-cache"
+	}
+}
+
+bot.mziran.cn {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:8080
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}
+
+# IP / 未匹配域名：保持原来的路径访问
 :80 {
 	encode zstd gzip
 
-	# 两个静态站改一次就发一次，别让浏览器自己猜缓存：每次都回源校验
 	@staticSites path /home/* /xiaoman/*
 	header @staticSites Cache-Control "no-cache"
 
-	# 个人主页：/home/
 	redir /home /home/ 308
 	handle_path /home/* {
 		root * /srv/site/home
@@ -15,7 +51,6 @@
 		file_server
 	}
 
-	# 小满项目介绍：/xiaoman/
 	redir /xiaoman /xiaoman/ 308
 	handle_path /xiaoman/* {
 		root * /srv/site/xiaoman
@@ -23,7 +58,6 @@
 		file_server
 	}
 
-	# 其余全部给管理后台（不改变现有行为）
 	handle {
 		reverse_proxy 127.0.0.1:8080
 	}

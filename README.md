@@ -5,6 +5,13 @@
 > [docs/open-source-policy.md](docs/open-source-policy.md)。
 > 本仓为私有主仓，包含生产配置与商业方案，**请勿公开**。
 
+## 线上地址
+
+- 官网：<https://web.mziran.cn>
+- 后台：<https://bot.mziran.cn>
+- 个人主页：<https://mziran.cn>
+- 备案：<a href="https://beian.miit.gov.cn/" target="_blank">宁ICP备2026004264号-1</a>
+
 
 **Warm Isle（暖屿 · 小满）** 是一个自托管的 **QQ 陪聊机器人 / QQ 机器人框架**，用 **DeepSeek** 做对话模型、
 **NapCat（OneBot v11）** 接 QQ。她能聊天、记得住你、发表情包、发语音条、看得懂图，还会在合适的时候主动找你，

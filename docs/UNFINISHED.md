@@ -1,0 +1,71 @@
+# 未完成事项（给下一个 AI / 开发者）
+
+更新时间：2026-10-27
+
+> 先读：`AGENTS.md` → `docs/HANDOFF.md` → `docs/STATUS.md` → 本文件。
+>
+> 当前主分支 `main` 是生产分支；SaaS 开发在 `feat/saas`，**没有合并**。
+
+## 1. 当前线上是什么
+
+- 机器人：NapCat / SnowLuma 两种接入方式
+- 后台：`bot.mziran.cn`
+- 官网：`web.mziran.cn`
+- 个人主页：`mziran.cn`
+- 备案：宁ICP备2026004264号-1
+
+## 2. 没做完的事
+
+### 2.1 SaaS 化（分支 feat/saas）
+
+后端已做了一部分，前端和联调没做：
+
+- [x] 多用户登录、客户管理
+- [x] 机器人归属、403
+- [x] 人设隔离
+- [x] 成本额度、1.5 倍计费
+- [x] 表情双库
+- [x] provisioner 骨架、创建/状态/停止/删除/二维码
+- [x] 到期只读、自动下线
+- [ ] 客户扫码开通页面（前端）
+- [ ] 开通状态轮询（provisioning / waiting_scan / online / expired）
+- [ ] 客户菜单裁剪（隐藏系统状态、日志、备份、全局设置）
+- [ ] 成本页套餐额度卡片
+- [ ] 表情页「平台 / 我的」两个 Tab
+- [ ] 到期前 7 天真实发邮件（现在只写 `reminder_log` + 日志）
+- [ ] 到期 30 天清理的端到端验证
+- [ ] 合并 main 后的 SnowLuma + SaaS 创建流程联调
+
+入口：`docs/saas-plan.md`、`docs/saas-status.md`（在 feat/saas 分支）。
+
+### 2.2 基础设施
+
+- [ ] 每日备份 cron（命令在 `docs/runbook.md`）
+- [ ] NapCat 镜像钉到 digest（`NAPCAT_IMAGE`）
+- [ ] GitHub 开源镜像同步流程（Gitee 手动 push 后同步）
+- [ ] Gitee `main` 分支保护
+
+### 2.3 已知问题
+
+- [ ] NapCat 偶尔掉线后需要扫码；看门狗只能发二维码邮件，不能自动扫码
+- [ ] SnowLuma 为截图扫码，稳定性依赖远程桌面
+- [ ] 内存偏紧（imageguard 约 1.2G）
+
+## 3. 域名与备案（2026-10-27 已上线）
+
+| 域名 | 用途 |
+|---|---|
+| `mziran.cn` | 个人主页 |
+| `web.mziran.cn` | 暖屿·小满官网 |
+| `bot.mziran.cn` | 管理后台 |
+
+备案号：**宁ICP备2026004264号-1**
+
+要求：三个站点页脚都必须展示备案号，并链接到 `https://beian.miit.gov.cn/`。
+
+## 4. 接手建议
+
+1. 先跑 `mvn test` 和 `npm run build`
+2. 从 `feat/saas` 的客户扫码前端开始
+3. 每步提交并更新 `CHANGELOG.md`
+4. 不要自动 push 开源仓（见 `docs/open-source-policy.md`）

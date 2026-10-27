@@ -87,6 +87,9 @@
             </keep-alive>
           </transition>
         </router-view>
+        <footer class="icp-footer">
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">宁ICP备2026004264号-1</a>
+        </footer>
       </el-main>
     </el-container>
   </el-container>
@@ -259,6 +262,9 @@ async function logout() {
 .header-right { display: flex; align-items: center; gap: 12px; }
 .muted { color: var(--c-text-2); font-size: 13px; }
 .main { padding: 24px; overflow: auto; padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+.icp-footer { text-align: center; padding: 18px 0 6px; font-size: 12px; color: var(--c-text-2); }
+.icp-footer a { color: inherit; text-decoration: none; }
+.icp-footer a:hover { text-decoration: underline; }
 .hamburger { margin-right: 4px; }
 
 .mobile-drawer :deep(.el-drawer__header) {

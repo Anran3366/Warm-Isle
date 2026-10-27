@@ -8,7 +8,7 @@
 ## 1. 一句话
 
 一个可自托管的 QQ 私人陪聊机器人（人设 / 长期记忆 / 表情包 / 语音条 / 主动消息），
-现已支持**多个机器人账号同时在线**，并正在规划 SaaS 化（多客户托管）。
+现已支持**多个机器人账号同时在线**；线上域名为 mziran.cn（个人主页）、web.mziran.cn（官网）、bot.mziran.cn（后台），备案号宁ICP备2026004264号-1。
 
 ## 2. 5 分钟上手
 
@@ -55,7 +55,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 
 | 项 | 状态 | 入口 |
 |---|---|---|
-| SaaS 化（多客户托管） | **方案评审完，未开工** | `docs/saas-plan.md` |
+| SaaS 化（多客户托管） | `feat/saas` 已完成部分后端，未合并；前端/联调未做 | `docs/UNFINISHED.md` |
 | 域名 + HTTPS | 等备案 | 备案通过后改 Caddy 配置一行 |
 | 每日备份 cron | 未做 | `docs/runbook.md` 有备份命令 |
 | 语音 4 小时冷却可配 | 未做 | 硬编码在 `ChatVoiceReplier` |

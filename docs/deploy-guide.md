@@ -332,3 +332,15 @@ npm run dev
 | 6099 | NapCat WebUI（仅本机） |
 | 8081 | imageguard（仅本机） |
 | 8080(searxng) | 元搜索（仅容器网络） |
+
+## 线上域名与备案
+
+| 域名 | 用途 |
+|---|---|
+| mziran.cn | 个人主页 |
+| web.mziran.cn | 暖屿·小满 官网 |
+| bot.mziran.cn | 管理后台 |
+
+备案号：宁ICP备2026004264号-1（三个站点页脚均已悬挂）。
+
+Caddy 配置见 deploy/linux/Caddyfile；域名 A 记录指向生产服务器。

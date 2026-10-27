@@ -1,6 +1,9 @@
 # 项目现状（STATUS）
 
-> 最后更新：2026-10-23 21:45
+> 最后更新：2026-10-27 20:10
+> 线上：mziran.cn（个人主页）/ web.mziran.cn（官网）/ bot.mziran.cn（后台）
+> 备案：宁ICP备2026004264号-1
+> 未完成事项：见 `docs/UNFINISHED.md`
 > 部署形态：腾讯云 Ubuntu 26.04 单机（2C / 3.6G），Docker Compose
 
 ## 一、能力总览
