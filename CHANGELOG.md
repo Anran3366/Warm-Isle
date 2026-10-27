@@ -1303,3 +1303,11 @@
 - 影响：前端 / 部署 / 文档
 - 分支：main
 - 提交：6a8c768
+
+## 2026-10-27 20:45
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：个人主页按钮改为跳转官网 web.mziran.cn；修复三站跨域链接与旧路径 /home /xiaoman 重定向
+- 影响：站点 / 部署
+- 分支：main
+- 提交：待填

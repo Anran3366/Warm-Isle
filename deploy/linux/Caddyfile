@@ -6,6 +6,9 @@
 
 mziran.cn {
 	encode zstd gzip
+	# 旧路径兜底
+	redir /home* / permanent
+	redir /xiaoman* https://web.mziran.cn/ permanent
 	root * /srv/site/home
 	try_files {path} /index.html
 	file_server
@@ -18,6 +21,9 @@ mziran.cn {
 
 web.mziran.cn {
 	encode zstd gzip
+	# 旧路径兜底
+	redir /home* https://mziran.cn/ permanent
+	redir /xiaoman* / permanent
 	root * /srv/site/xiaoman
 	try_files {path} /index.html
 	file_server
