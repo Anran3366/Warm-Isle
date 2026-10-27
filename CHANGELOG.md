@@ -1335,3 +1335,11 @@
 - 影响：文档
 - 分支：main
 - 提交：459c286
+
+## 2026-10-27 21:30
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：个人主页与官网补强 SEO——title/description/keywords、canonical、Open Graph、JSON-LD、robots.txt、sitemap.xml；隐私页 noindex
+- 影响：站点
+- 分支：main
+- 提交：待填
