@@ -88,6 +88,24 @@ awk '
 sed_i 's/本仓为私有主仓，包含生产配置与商业方案，\*\*请勿公开\*\*。/本仓为开源版本，遵循 AGPL-3.0，欢迎 Fork。/' "$OUT/README.md"
 sed_i 's/ ｜ 完整方案见 \[PLAN\.md\](PLAN\.md)//' "$OUT/README.md"
 sed_i '/\[AGENTS\.md\](AGENTS\.md)/d' "$OUT/README.md"
+# 开源版保留交流群入口
+awk '{ print } /本仓为开源版本，遵循 AGPL-3.0，欢迎 Fork。/{ print ""; print "> 体验群：601921002" }' \
+  "$OUT/README.md" > "$OUT/README.md.tmp" && mv "$OUT/README.md.tmp" "$OUT/README.md"
+printf '\n官方群：601921002\n' >> "$OUT/README.md"
+
+# 开源版 Caddyfile 只保留 :80 兜底，不带生产域名与静态站域名块
+if grep -q '^:80 {' "$OUT/deploy/linux/Caddyfile" 2>/dev/null; then
+  sed_i '1,/^:80 {/{/^:80 {/!d;}' "$OUT/deploy/linux/Caddyfile"
+  {
+    echo "# 默认只监听 80；有域名后把 :80 换成你的域名，Caddy 会自动申请 HTTPS"
+    echo
+    cat "$OUT/deploy/linux/Caddyfile"
+  } > "$OUT/deploy/linux/Caddyfile.tmp" && mv "$OUT/deploy/linux/Caddyfile.tmp" "$OUT/deploy/linux/Caddyfile"
+fi
+
+# 开源版后台不展示备案号
+sed_i '/<footer class="icp-footer">/,/<\/footer>/d' "$OUT/web/src/layouts/MainLayout.vue"
+sed_i '/\.icp-footer/d' "$OUT/web/src/layouts/MainLayout.vue"
 
 echo "▸ 删除文档里的生产域名与备案信息…"
 # STATUS 头部只保留通用信息
@@ -109,6 +127,7 @@ replace_all '444119999' '100000000' || true
 replace_all '/opt/qqbot-src' '/srv/qqbot' || true
 replace_all '(root|ubuntu)@110' '用户@203' || true
 replace_all 'menran/ai_companion' 'menran/warm_isle' || true
+replace_all 'ai_companion' 'warm_isle' || true
 replace_all 'git@gitee\.com:' 'https://gitee.com/' || true
 replace_all 'sk-[A-Za-z0-9]{20,}' 'sk-REDACTED' || true
 
