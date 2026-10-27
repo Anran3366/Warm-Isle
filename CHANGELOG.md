@@ -1311,3 +1311,11 @@
 - 影响：站点 / 部署
 - 分支：main
 - 提交：61e1dec
+
+## 2026-10-27 21:00
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：官网静态资源路径从 /xiaoman/assets 改为 /assets，修复 web.mziran.cn 图片 404
+- 影响：站点
+- 分支：main
+- 提交：待填

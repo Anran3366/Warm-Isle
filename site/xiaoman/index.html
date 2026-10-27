@@ -190,7 +190,7 @@
 <main class="wrap">
   <section class="hero">
     <div class="hero-portrait" aria-hidden="true">
-      <img id="heroImg" src="/xiaoman/assets/xiaoman-male.webp" alt="小满形象" />
+      <img id="heroImg" src="/assets/xiaoman-male.webp" alt="小满形象" />
       <span class="portrait-glow"></span>
     </div>
     <span class="tag">个人项目 · 持续迭代中</span>
@@ -344,8 +344,8 @@
     const gender = Math.random() < 0.5 ? 'male' : 'female';
     const heroImg = document.getElementById('heroImg');
     const mascotImg = document.getElementById('mascotImg');
-    if (heroImg) heroImg.src = '/xiaoman/assets/xiaoman-' + gender + '.webp';
-    if (mascotImg) mascotImg.src = '/xiaoman/assets/mascot-' + gender + '.png';
+    if (heroImg) heroImg.src = '/assets/xiaoman-' + gender + '.webp';
+    if (mascotImg) mascotImg.src = '/assets/mascot-' + gender + '.png';
   }
 
   if (document.readyState === 'loading') {
@@ -363,7 +363,7 @@
     if (!box) return;
     box.innerHTML = stickerLabels.map((label, i) => {
       const no = String(i + 1).padStart(2, '0');
-      return '<figure><img src="/xiaoman/assets/stickers/' + gender + '-' + no
+      return '<figure><img src="/assets/stickers/' + gender + '-' + no
         + '.png" alt="' + label + '" loading="lazy"><figcaption>' + label + '</figcaption></figure>';
     }).join('');
   }
@@ -379,7 +379,7 @@
   <div class="mascot-bubble">我是小满～ 想了解我什么？</div>
   <div class="mascot-face" role="button" tabindex="0" aria-label="小满形象">
     <button class="mascot-close" aria-label="收起">×</button>
-    <img class="mascot-img" id="mascotImg" src="/xiaoman/assets/mascot-male.png" alt="小满" />
+    <img class="mascot-img" id="mascotImg" src="/assets/mascot-male.png" alt="小满" />
   </div>
 </div>
 </body>
