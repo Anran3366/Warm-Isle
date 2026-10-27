@@ -1351,3 +1351,10 @@
 - 影响：脚本 / 文档
 - 分支：main
 - 提交：待填
+
+## 2026-10-27 22:00
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：开源仓移除 site/（27 个文件，个人主页与官网源码），Gitee warm_isle 已推送 ddb6ca`n- 影响：开源仓
+- 分支：main
+- 提交：待填
