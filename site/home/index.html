@@ -147,9 +147,14 @@
 
   .reveal.in{opacity:1;transform:none}
 
-  footer{padding:50px 0 64px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:40px;
-    display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}
-  footer a{color:var(--deep);text-decoration:none}
+  footer{padding:44px 0 56px;color:#b8a59a;font-size:13px;border-top:1px solid rgba(236,220,211,.8);margin-top:48px;
+    display:flex;flex-direction:column;align-items:center;gap:12px;text-align:center}
+  footer a{color:var(--deep);text-decoration:none;transition:color .2s}
+  footer a:hover{color:var(--accent)}
+  .foot-meta{line-height:1.8}
+  .foot-links{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+  .foot-dot{color:#d8c6bc}
+  .foot-note{font-size:12px;color:#b8a59a;line-height:1.8}
 
   @media (max-width:640px){
     .hero{min-height:auto;padding:70px 0 40px}
@@ -303,8 +308,12 @@
   </section>
 
   <footer>
-    <span>© <span id="year"></span> 我的个人主页 · 个人项目展示，非商业用途<br/><span style="font-size:12px;color:#b8a59a">部分图像由 AI 生成。</span></span>
-    <a href="privacy.html">隐私说明</a>　|　<a href="https://web.mziran.cn/">暖屿 · 小满 项目介绍 →</a><br/><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">宁ICP备2026004264号-1</a>
+    <div class="foot-meta">© <span id="year"></span> 暖屿 · 小满 · 个人项目，非商业用途</div>
+    <div class="foot-links">
+      <a href="privacy.html">隐私说明</a><span class="foot-dot">·</span>
+      <a href="https://web.mziran.cn/">项目介绍 →</a>
+    </div>
+    <div class="foot-note">部分图像由 AI 生成 · <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">宁ICP备2026004264号-1</a></div>
   </footer>
 </main>
 
