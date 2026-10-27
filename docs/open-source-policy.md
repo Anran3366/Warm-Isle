@@ -36,6 +36,7 @@
 | 版权 | 小说/剧本文本、第三方表情包、受版权保护的素材 |
 | 内部 | `docs/HANDOFF.md`（含生产地址与运维细节）、`deploy/linux/.env*` 的真实值 |
 | 站点 | `site/`（个人主页、官网、形象图与表情包素材） |
+| 商业代码 | `saas/`、`ProvisionerClient`、`billing/`、多租户/客户管理/额度、`deploy/linux/provisioner/`、`docker-compose.saas.yml`、`docs/saas-*.md` |
 
 ## 4. 脱敏替换表（同步时必做）
 

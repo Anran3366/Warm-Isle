@@ -1358,3 +1358,11 @@
 - 变更：开源仓移除 site/（27 个文件，个人主页与官网源码），Gitee warm_isle 已推送 ddb6ca`n- 影响：开源仓
 - 分支：main
 - 提交：待填
+
+## 2026-10-27 22:15
+
+- 设备：WIN-20260808MQO · Windows 10 专业版 · Administrator · DSH Agent
+- 变更：新增「SaaS 为商业代码，不得开源」规则；脱敏脚本排除 saas/、provisioner、billing、ProvisionerClient 与 SaaS 文档
+- 影响：规则 / 脚本
+- 分支：main
+- 提交：待填

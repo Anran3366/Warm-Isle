@@ -121,3 +121,19 @@
 - 内部文档（`docs/saas-plan.md`、`docs/HANDOFF.md`、`docs/qoder-prompt.md`）与真实密钥/数据一律不得进入开源仓；
 - 详细规则见 `docs/open-source-policy.md`；
 - 同步脚本：`bash scripts/sanitize-oss.sh /tmp/oss` → 人工检查 → **所有者确认** → 手动 push（每次都是新快照 + 单提交，可 force）。
+
+## 商业代码（SaaS，强制）
+
+- SaaS 相关代码、配置、部署文件与商业文档属于**商业代码**，不得进入开源仓。
+- 范围包括但不限于：
+  - `saas/` 目录
+  - `ProvisionerClient`
+  - `src/main/java/com/qqbot/billing/`
+  - 多租户登录、客户管理、额度/计费
+  - `deploy/linux/provisioner/`
+  - `deploy/linux/docker-compose.saas.yml`
+  - `docs/saas-*.md`
+- 开源快照只从 `main` 生成，并且必须排除以上内容。
+- 合并 SaaS 到 `main` 前，必须先把 SaaS 代码隔离到独立目录/模块（如 `saas/`），并在 `scripts/sanitize-oss.sh` 中显式排除。
+- 任何会话都不得把 SaaS 代码推送到开源仓；违反视为严重事故。
+
