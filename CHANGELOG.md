@@ -1471,7 +1471,7 @@
 - 变更：记忆系统 v2 P1——新增 memories / episodes 表；facts 幂等迁移进 memories（facts 只读保留）；新增 MemoryRecall 检索（关键词+二元组，score=相关度×0.5+重要度×0.3+新鲜度×0.2，top 8~12、≤1200 字，置信度 <0.6 不注入）；PromptBuilder 改为注入【关于对方】【你们之间】【最近发生】，仅在 memories 为空时回退旧事实卡；聊天抽取双写 memories；新增 /api/memories 管理接口与检索调试接口；隐私删除覆盖 memories/episodes
 - 影响：后端 / 提示词
 - 分支：main
-- 提交：待填
+- 提交：928971f
 
 ## 2026-10-28 12:06
 
@@ -1479,7 +1479,7 @@
 - 变更：记忆系统 v2 P2——新增 NightlyMemoryService（00:05 与知识库同窗口）：昨天消息 → episode（episodes 表）→ 抽取候选记忆，可行动性=0.4×能否关心+0.25×情绪+0.2×时效+0.15×稳定性，≥0.7 写入并排 follow_up，0.4~0.7 只写入，<0.4 丢弃；冲突合并（同 subject+key 旧记录 archived+superseded_by）、过期归档、90 天衰减；可用内存 <500MB 跳过本轮；新增 FollowUpPlanner（加班/面试/生病/吵架/冷战/约定 → follow_up_at）；后台可手动补跑 /api/memories/nightly，可看 /api/memories/episodes
 - 影响：后端 / 定时任务
 - 分支：main
-- 提交：待填
+- 提交：f772464
 
 ## 2026-10-28 12:09
 
@@ -1487,7 +1487,7 @@
 - 变更：记忆系统 v2 P3——新增 ProactiveRecallService 并接入 ProactiveService 的每分钟 tick：到点的 event/relation 记忆生成一条关心，独立额度（每天 2 条、关系类 1 条，不占早安/晚安），同一事件只发一次，2 小时内说过话不发，免打扰时段不发，用户当天提过该话题则 skipped，文案禁止出现「记忆/记录」（含 sanitize 兜底）；用户说「别问了」→ 全部待主动回忆置 skipped
 - 影响：后端 / 主动消息
 - 分支：main
-- 提交：待填
+- 提交：c0f8d5a
 
 ## 2026-10-28 12:25
 
@@ -1495,7 +1495,7 @@
 - 变更：文档同步记忆 v2——STATUS 补 memories/episodes 数据布局与 00:05 夜间整理任务，HANDOFF 补 P1–P3 已完成项与 P4 待办，memory-design 状态改为已实现 P1–P3
 - 影响：文档
 - 分支：main
-- 提交：待填
+- 提交：6ed4163
 - 备注：本机（Mac）SSH 到生产 110.42.203.207 被拒（主机密钥已变、原 `mac-to-qqbot-server` 公钥未在 authorized_keys 中），部署与线上验证待拿到访问权限后补做
 
 ## 2026-10-28 13:45
@@ -1504,5 +1504,5 @@
 - 变更：记忆 v2 上线并验证——服务器备份 `data/qqbot/backup/bots-20261028-1322` 后重建 qqbot；启动迁移 23 个用户写入 58 条记忆；手动试跑夜间整理（14 用户 / 27 条写入 / 4 条丢弃 / 14 个 episode）；P3 补充可注入文案与「记忆/记录」兜底，新增 25 个记忆相关单测（检索打分、分组、top-k/字数、迁移幂等、主动回忆门槛与状态流转）
 - 影响：后端 / 部署
 - 分支：main
-- 提交：待填
+- 提交：2d502fe
 - 备注：本机到服务器的原 SSH 公钥已失效（主机密钥变更），本次用密码登录完成部署；临时验证会话已从 global.db 删除
