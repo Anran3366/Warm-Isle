@@ -22,6 +22,9 @@ import java.util.Map;
 /**
  * 记忆抽取：把一段对话交给模型，抽成 事实卡 + 当日摘要 写入 SQLite。
  *
+ * <p>记忆 v2 起同时双写 memories（facts 只读保留，双写一周后再切），
+ * 这样新抽取的内容当天就能被 {@link MemoryRecall} 检索到，不必等夜间整理。
+ *
  * 触发方式：
  * 1. 每天 12:00:05 定时跑（谷价起点）
  * 2. 启动时补跑：上次抽取超过 36 小时
@@ -40,6 +43,7 @@ public class MemoryExtractor {
 
     private final MessageStore messages;
     private final FactStore facts;
+    private final MemoryStore memories;
     private final SummaryStore summaries;
     private final SettingStore settings;
     private final DeepSeekClient llm;
@@ -47,11 +51,12 @@ public class MemoryExtractor {
     private final ObjectMapper mapper;
     private final BotProperties props;
 
-    public MemoryExtractor(MessageStore messages, FactStore facts, SummaryStore summaries,
-                           SettingStore settings, DeepSeekClient llm, UsageStore usage,
-                           ObjectMapper mapper, BotProperties props) {
+    public MemoryExtractor(MessageStore messages, FactStore facts, MemoryStore memories,
+                           SummaryStore summaries, SettingStore settings, DeepSeekClient llm,
+                           UsageStore usage, ObjectMapper mapper, BotProperties props) {
         this.messages = messages;
         this.facts = facts;
+        this.memories = memories;
         this.summaries = summaries;
         this.settings = settings;
         this.llm = llm;
@@ -155,6 +160,11 @@ public class MemoryExtractor {
             }
             try {
                 facts.upsert(qqId, category, factKey, value, confidence);
+                // 双写：facts 继续写（回滚依据），同时进 memories
+                memories.upsert(qqId, new MemoryStore.Draft(
+                        MemoryStore.mapFactType(category), "user", factKey, value, "chat",
+                        MemoryStore.mapFactImportance(category), confidence, 0,
+                        null, null, null));
                 count++;
             } catch (Exception e) {
                 log.warn("写入事实失败: {}", e.getMessage());

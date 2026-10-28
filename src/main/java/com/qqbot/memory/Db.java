@@ -53,6 +53,44 @@ public class Db {
             """,
             "CREATE INDEX IF NOT EXISTS idx_facts_qq ON facts(qq_id, status)",
             """
+            CREATE TABLE IF NOT EXISTS memories (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              type TEXT NOT NULL,
+              subject TEXT NOT NULL DEFAULT 'user',
+              key TEXT NOT NULL,
+              value TEXT NOT NULL,
+              source TEXT NOT NULL DEFAULT 'chat',
+              importance REAL NOT NULL DEFAULT 0.5,
+              confidence REAL NOT NULL DEFAULT 0.8,
+              emotion REAL NOT NULL DEFAULT 0,
+              first_seen TEXT,
+              last_confirmed TEXT,
+              expires_at TEXT,
+              follow_up_at TEXT,
+              follow_up_state TEXT NOT NULL DEFAULT 'none',
+              action_hint TEXT,
+              status TEXT NOT NULL DEFAULT 'active',
+              superseded_by INTEGER
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_memories_qq ON memories(qq_id, status)",
+            "CREATE INDEX IF NOT EXISTS idx_memories_type ON memories(qq_id, type, status)",
+            "CREATE INDEX IF NOT EXISTS idx_memories_follow ON memories(qq_id, follow_up_state, follow_up_at)",
+            """
+            CREATE TABLE IF NOT EXISTS episodes (
+              id INTEGER PRIMARY KEY AUTOINCREMENT,
+              qq_id INTEGER NOT NULL,
+              day TEXT NOT NULL,
+              summary TEXT NOT NULL,
+              events TEXT,
+              emotion REAL NOT NULL DEFAULT 0,
+              msg_count INTEGER NOT NULL DEFAULT 0,
+              created_at TEXT NOT NULL
+            )
+            """,
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_episodes_qq_day ON episodes(qq_id, day)",
+            """
             CREATE TABLE IF NOT EXISTS summaries (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               qq_id INTEGER NOT NULL,

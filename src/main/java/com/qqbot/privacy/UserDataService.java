@@ -18,7 +18,9 @@ public class UserDataService {
     private static final String[] TABLES = {
             "messages", "facts", "followups", "user_mood", "emotional_memory",
             "summaries", "onboarding", "friend_profile", "proactive_state",
-            "proactive_log", "meme_card", "chat_review"
+            "proactive_log", "meme_card", "chat_review",
+            // 记忆 v2
+            "memories", "episodes"
     };
 
     private final Db db;

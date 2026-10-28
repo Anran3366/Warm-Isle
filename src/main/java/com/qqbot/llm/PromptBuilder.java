@@ -18,7 +18,10 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * 组装 prompt：人设（数据库 active 人设，缺失时回退 .env）→ 事实卡画像 → 最近对话 → 当前消息。
+ * 组装 prompt：人设（数据库 active 人设，缺失时回退 .env）→ 检索到的记忆 → 最近对话 → 当前消息。
+ *
+ * <p>记忆 v2 起不再把全部事实卡塞进 prompt，而是按当前这句话检索 top 8~12 条
+ * （见 {@link com.qqbot.memory.MemoryRecall}）；memories 为空时才回退旧的事实卡。
  * 同时记录最近一次实际使用的各段内容，供 /api/prompt/preview 展示。
  */
 @Component
@@ -31,10 +34,12 @@ public class PromptBuilder {
     private final BotProperties props;
     private final FactStore facts;
     private final PersonaStore personas;
+    private final com.qqbot.memory.MemoryRecall memoryRecall;
 
     private volatile LastPrompt last;
 
-    public record LastPrompt(String persona, String factsBlock, String history,
+    /** factsBlock 是回退用的旧事实卡；正常聊天时为空，memories 才是实际注入的内容 */
+    public record LastPrompt(String persona, String factsBlock, String memories, String history,
                              String user, int totalTokens) {
     }
 
@@ -49,10 +54,12 @@ public class PromptBuilder {
                          com.qqbot.chat.LifeEventService lifeEvents,
                          com.qqbot.knowledge.KnowledgeStyleService styles,
                          com.qqbot.knowledge.KnowledgeRetrievalService retrieval,
-                         com.qqbot.chat.MoodService moods) {
+                         com.qqbot.chat.MoodService moods,
+                         com.qqbot.memory.MemoryRecall memoryRecall) {
         this.props = props;
         this.facts = facts;
         this.personas = personas;
+        this.memoryRecall = memoryRecall;
         this.styles = styles;
         this.retrieval = retrieval;
         this.moods = moods;
@@ -70,7 +77,9 @@ public class PromptBuilder {
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText,
                                            long gapMinutes) {
         String personaText = personaText();
-        String factsBlock = profileBlock(userId);
+        // 记忆 v2：按这句话检索，而不是把全部事实塞进去
+        String memoryBlock = memoryBlock(userId, userText);
+        String factsBlock = memoryBlock.isEmpty() ? profileBlock(userId) : "";
         String styleBlock = styleBlock();
         String moodLine = moodLine(userId);
         String familiarityLine = "";
@@ -100,7 +109,9 @@ public class PromptBuilder {
                 + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)
                 + (adaptive.isEmpty() ? "" : "\n" + adaptive)
                 + (timeHint.isEmpty() ? "" : "\n" + timeHint)
-                + (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
+                + (memoryBlock.isEmpty()
+                        ? (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
+                        : "\n\n" + memoryBlock)
                 + "\n当前时间：" + LocalDateTime.now().format(TIME) + "，不要复述时间。";
 
         List<Map<String, String>> messages = new ArrayList<>();
@@ -138,14 +149,14 @@ public class PromptBuilder {
         }
         messages.add(Map.of("role", "user", "content", userText));
 
-        last = new LastPrompt(personaText, factsBlock, historyText.toString().trim(), userText,
+        last = new LastPrompt(personaText, factsBlock, memoryBlock, historyText.toString().trim(), userText,
                 (system.length() + historyText.length() + userText.length()) / 4);
         return messages;
     }
 
     /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */
     public LastPrompt preview() {
-        return last != null ? last : new LastPrompt("", "", "", "", 0);
+        return last != null ? last : new LastPrompt("", "", "", "", "", 0);
     }
 
     /** 表情包/语音这类「系统代发」的记录，不能直接进对话历史（模型会照抄） */
@@ -278,7 +289,17 @@ public class PromptBuilder {
         return props.getPersona().getPrompt();
     }
 
-    /** 把事实卡拼成画像，按类目分组、顺序稳定 */
+    /** 检索到的记忆（三块：关于对方 / 你们之间 / 最近发生） */
+    private String memoryBlock(long userId, String userText) {
+        try {
+            return memoryRecall.promptBlock(userId, userText);
+        } catch (Exception e) {
+            log.warn("检索记忆失败，回退事实卡: {}", e.getMessage());
+            return "";
+        }
+    }
+
+    /** 兜底：把事实卡拼成画像，按类目分组、顺序稳定（memories 为空时才会用到） */
     private String profileBlock(long userId) {
         List<Fact> list;
         try {

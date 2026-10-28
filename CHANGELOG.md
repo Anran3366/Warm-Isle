@@ -1464,3 +1464,11 @@
 - 影响：站点
 - 分支：main
 - 提交：待填
+
+## 2026-10-28 12:03
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆系统 v2 P1——新增 memories / episodes 表；facts 幂等迁移进 memories（facts 只读保留）；新增 MemoryRecall 检索（关键词+二元组，score=相关度×0.5+重要度×0.3+新鲜度×0.2，top 8~12、≤1200 字，置信度 <0.6 不注入）；PromptBuilder 改为注入【关于对方】【你们之间】【最近发生】，仅在 memories 为空时回退旧事实卡；聊天抽取双写 memories；新增 /api/memories 管理接口与检索调试接口；隐私删除覆盖 memories/episodes
+- 影响：后端 / 提示词
+- 分支：main
+- 提交：待填

@@ -130,7 +130,7 @@ public class PersonaController {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("persona", p.persona());
         body.put("facts", p.factsBlock());
-        body.put("memories", "");
+        body.put("memories", p.memories());
         body.put("history", p.history());
         body.put("user", p.user());
         body.put("totalTokens", p.totalTokens());
