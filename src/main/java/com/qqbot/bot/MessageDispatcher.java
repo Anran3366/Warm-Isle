@@ -286,18 +286,17 @@ public class MessageDispatcher {
                     }
                 }
                 String emojiIntent = null;
+                boolean wantsVoice = false;
                 if (reply != null) {
-                    java.util.regex.Matcher m = java.util.regex.Pattern
-                            .compile("\\[\\[表情[:：]([^\\]]{0,30})\\]\\]").matcher(reply);
-                    if (m.find()) {
-                        emojiIntent = m.group(1).trim();
-                        reply = m.replaceAll("").trim();
-                    }
+                    com.qqbot.chat.ReplyMarkers.Parsed parsed = com.qqbot.chat.ReplyMarkers.parse(reply);
+                    emojiIntent = parsed.emojiIntent();
+                    wantsVoice = parsed.wantsVoice();
+                    reply = parsed.text();
                 }
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = registry.get(botId);
                     if (client != null) {
-                        boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client);
+                        boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client, wantsVoice);
                         if (!voiceSent) {
                             var parts = composer.split(reply);
                             for (int i = 0; i < parts.size(); i++) {

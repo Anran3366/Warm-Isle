@@ -38,7 +38,9 @@ qqbot:
     daily-budget: ${DAILY_BUDGET:5.0}
   # 聊天语音：chat-probability 是随机发语音的概率；对方明确要语音时另有额度（见 ChatVoiceReplier）
   voice:
-    chat-probability: ${VOICE_CHAT_PROBABILITY:0.2}
+    chat-probability: ${VOICE_CHAT_PROBABILITY:0.2}      # 没被点名、模型也没标记时的日常概率
+    explicit-probability: ${VOICE_EXPLICIT_PROBABILITY:0.9}  # 对方点名要语音
+    mark-probability: ${VOICE_MARK_PROBABILITY:0.7}          # 模型加了 [[语音]]
     daily-limit: ${VOICE_DAILY_LIMIT:3}
   image:
     enabled: true

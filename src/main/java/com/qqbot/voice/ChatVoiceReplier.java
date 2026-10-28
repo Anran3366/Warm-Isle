@@ -51,10 +51,19 @@ public class ChatVoiceReplier {
         this.voiceFiles = voiceFiles;
     }
 
-    /**
-     * @return true 表示已经用语音发出（调用方就不要再发文字）
-     */
     public boolean maybeSend(long userId, String userText, String reply, OneBotClient client) {
+        return maybeSend(userId, userText, reply, client, false);
+    }
+
+    /**
+     * @param markedVoice 模型自己在回复末尾加了 [[语音]]，表达「我想发语音」
+     * @return true 表示已经用语音发出（调用方就不要再发文字）
+     *
+     * <p>发不发是概率问题，和真人一样：对方点名要 → 0.9；模型主动想发 → 0.7；
+     * 都没有 → 日常概率（夜间/情绪低落会加成）。掷不中就发文字，标记已经被剥掉。
+     */
+    public boolean maybeSend(long userId, String userText, String reply, OneBotClient client,
+                             boolean markedVoice) {
         try {
             if (client == null || !client.isConnected() || !voice.configured()) {
                 return false;
@@ -71,7 +80,10 @@ public class ChatVoiceReplier {
                 // 读失败就继续
             }
             boolean wantsVoice = wantsVoice(userId, userText);
-            if (!wantsVoice && !rollChance(userId)) {
+            double probability = probability(userId, wantsVoice, markedVoice);
+            if (ThreadLocalRandom.current().nextDouble() >= probability) {
+                log.debug("语音掷骰未中 userId={} p={} 点名={} 模型标记={}",
+                        userId, probability, wantsVoice, markedVoice);
                 return false;
             }
             if (!withinLimits(wantsVoice, userId)) {
@@ -139,20 +151,31 @@ public class ChatVoiceReplier {
         return sb.toString();
     }
 
-    /** 全天按配置概率用语音（0 表示从不主动用语音） */
-    private boolean rollChance(long userId) {
-        double probability = props.getVoice().getChatProbability();
+    /**
+     * 这一段话发成语音的概率。
+     * <ul>
+     *   <li>对方点名要语音：0.9（几乎必发，仍需过频控）</li>
+     *   <li>模型自己加了 [[语音]]：0.7（像人一样，想发也不一定每次都发）</li>
+     *   <li>都没有：日常概率，深夜/清晨/对方情绪低落时加成</li>
+     * </ul>
+     */
+    private double probability(long userId, boolean explicitRequest, boolean markedVoice) {
+        if (explicitRequest) {
+            return clamp01(props.getVoice().getExplicitProbability());
+        }
+        if (markedVoice) {
+            return clamp01(props.getVoice().getMarkProbability());
+        }
+        double probability = clamp01(props.getVoice().getChatProbability());
         if (probability <= 0) {
-            return false;
+            return 0;
         }
         int hour = java.time.LocalTime.now().getHour();
-        // 深夜更愿意发语音
         if (hour >= 22 || hour < 1) {
             probability = Math.min(1, probability * 1.8);
         } else if (hour < 7) {
             probability = Math.min(1, probability * 1.3);
         }
-        // 对方情绪低落时，更常用语音安慰
         try {
             if (moods.mood(userId) <= -0.3) {
                 probability = Math.min(1, probability * 1.5);
@@ -160,7 +183,11 @@ public class ChatVoiceReplier {
         } catch (Exception ignored) {
             // 心情读取失败不影响
         }
-        return ThreadLocalRandom.current().nextDouble() < probability;
+        return probability;
+    }
+
+    private static double clamp01(double v) {
+        return Math.max(0, Math.min(1, v));
     }
 
     /** 对方明确要语音（含上一两句里提过） */
@@ -229,7 +256,7 @@ public class ChatVoiceReplier {
             return 0;
         }
         try {
-            return Integer.parseInt(settings.get("voice.count", "0"));
+            return Integer.parseInt(settings.get("voice.count:" + userId, "0"));
         } catch (Exception e) {
             return 0;
         }

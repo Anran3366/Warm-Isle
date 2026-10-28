@@ -82,6 +82,28 @@ public class BotProperties {
         /** 每天最多主动发几条语音（0 表示当天不发） */
         private int dailyLimit = 3;
 
+        /** 对方点名要语音时，真的发成语音的概率 */
+        private double explicitProbability = 0.9;
+
+        /** 模型自己加了 [[语音]] 时，真的发成语音的概率 */
+        private double markProbability = 0.7;
+
+        public double getExplicitProbability() {
+            return explicitProbability;
+        }
+
+        public void setExplicitProbability(double explicitProbability) {
+            this.explicitProbability = explicitProbability;
+        }
+
+        public double getMarkProbability() {
+            return markProbability;
+        }
+
+        public void setMarkProbability(double markProbability) {
+            this.markProbability = markProbability;
+        }
+
         public double getChatProbability() {
             return chatProbability;
         }

@@ -1584,3 +1584,11 @@
 - 影响：提示词 / 聊天 / 语音
 - 分支：main
 - 提交：f71f742
+
+## 2026-10-28 16:00
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：语音改成「模型意图 + 概率」——新增 [[语音]] 标记（模型想发语音时写在末尾，系统剥掉并掷骰），概率表：对方点名 0.9 / 模型标记 0.7 / 日常 0.2（夜间等加成）；新增 ReplyMarkers 统一解析 [[表情:…]] 与 [[语音]]，标记不进正文也不进历史；修 ChatVoiceReplier.dailyCount 读错 key（voice.count 少了 :QQ，导致每日语音上限从未生效）；application.yml 暴露 VOICE_EXPLICIT_PROBABILITY / VOICE_MARK_PROBABILITY；补 ReplyMarkersTest 等 11 个测试
+- 影响：提示词 / 聊天 / 语音
+- 分支：main
+- 提交：待填

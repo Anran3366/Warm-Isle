@@ -236,8 +236,8 @@ public class ChatService {
         replyText = avoidRepeat(userId, replyText, prompt);
 
         try {
-            // 历史里不保留 [[表情:…]] 标记，避免模型模仿这种格式
-            String stored = replyText.replaceAll("\\[\\[表情[:：][^\\]]{0,30}\\]\\]", "").trim();
+            // 历史里不保留 [[表情:…]] / [[语音]] 标记，避免模型模仿这种格式
+            String stored = ReplyMarkers.strip(replyText).trim();
             messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", stored, "text");
             usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
@@ -293,7 +293,8 @@ public class ChatService {
         if (s == null) {
             return "";
         }
-        String out = s.replaceAll("^（(语音|表情包)[^）]*）", "")
+        String out = s.replaceAll("\\[\\[[^\\]]{0,40}\\]\\]", "")
+                .replaceAll("^（(语音|表情包)[^）]*）", "")
                 .replaceAll("^（我发了一张表情包：[^）]*）", "")
                 .replaceAll("[\\p{Punct}\\s，。！？、；：「」『』（）【】…—～]", "");
         return out.trim();
