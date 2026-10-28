@@ -1639,4 +1639,4 @@
 - 变更：清理闲置实例——停掉 `qqbot-official`（官方版独立项目）、`napcat` 与 `wsproxy`（账号 1 已改用 SnowLuma，NapCat 链路无账号使用，wsproxy 每 2 秒报 ECONNREFUSED），并 `disable --now napcat-watchdog.timer`（它会对闲置 napcat 每 5 分钟重启并尝试发二维码邮件）；数据全部保留，可用内存约 1.1G→1.6G；STATUS 新增「容器现状」与恢复命令，HANDOFF §3.2 补清理记录
 - 影响：部署 / 运维 / 文档
 - 分支：main
-- 提交：待填
+- 提交：5495149
