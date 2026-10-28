@@ -1631,4 +1631,4 @@
 - 变更：脱敏脚本加固——新增 SSH 用户名 `root@/ubuntu@` → `user@`、密钥别名 `mac-to-qqbot-server` → `deploy-key`、登录方式措辞替换；官方版计划文档改用 `docs/official-*.md` 通配排除。重新生成快照并推送 Gitee 开源仓（单提交快照，force push）
 - 影响：开源同步 / 脚本
 - 分支：main
-- 提交：待填
+- 提交：b6355f7（私有仓） / 43b8224（开源快照）

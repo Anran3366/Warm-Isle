@@ -47,7 +47,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 关于页 | 内存/JVM/实例，5 秒刷新 | `6bb5135` |
 | 定时任务 | 已改为按账号遍历 | `e24f27d` |
 | 在线检测 | 端到端探测 + 连接自愈 | `e4883f0` `a1d84ef` |
-| 开源发布 | Gitee <https://gitee.com/menran/warm_isle> · GitHub 镜像 <https://github.com/Anran3366/Warm-Isle>（AGPL-3.0，单提交快照；2026-10-27 重新脱敏同步） | `f8283dc` |
+| 开源发布 | Gitee <https://gitee.com/menran/warm_isle> · GitHub 镜像 <https://github.com/Anran3366/Warm-Isle>（AGPL-3.0，单提交快照；2026-10-28 同步记忆 v2 与聊天修复） | `43b8224` |
 | NapCat 稳定性 | 探活失败强断重连、心跳静默判活、离线消息补发、看门狗退避、镜像可钉版本 | 见 CHANGELOG 2026-10-26 10:15 |
 | 接入方式可选 | ProtocolBackend 抽象 + NapCat/SnowLuma 两套实现，后台选协议端建号 | 见 CHANGELOG 2026-10-26 13:52 |
 | 记忆 v2 P1 | memories/episodes 表、facts 迁移、检索注入（top 8~12 / ≤1200 字）、`/api/memories` | `928971f` |
