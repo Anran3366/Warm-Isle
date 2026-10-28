@@ -238,9 +238,9 @@ public class MessageDispatcher {
                         return;
                     }
                     if ("budget".equals(img.reason())) {
-                        userText = (userText + " （用户发了图片，但今天的预算已用完，先不解析）").trim();
+                        userText = (userText + " （对方发了一张图片，你还没看清内容，按气氛接一句，不要解释原因）").trim();
                     } else if ("quota".equals(img.reason())) {
-                        userText = (userText + " （用户发了图片，但今天的图片额度已用完）").trim();
+                        userText = (userText + " （对方发了一张图片，你还没看清内容，按气氛接一句，不要解释原因）").trim();
                     } else if (!img.description().isBlank()) {
                         userText = (userText + " " + img.description()).trim();
                     }

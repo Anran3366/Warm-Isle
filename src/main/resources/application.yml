@@ -36,6 +36,10 @@ qqbot:
     password: ${ADMIN_PASSWORD:}
     session-ttl-days: 7
     daily-budget: ${DAILY_BUDGET:5.0}
+  # 聊天语音：chat-probability 是随机发语音的概率；对方明确要语音时另有额度（见 ChatVoiceReplier）
+  voice:
+    chat-probability: ${VOICE_CHAT_PROBABILITY:0.2}
+    daily-limit: ${VOICE_DAILY_LIMIT:3}
   image:
     enabled: true
     max-per-message: 3
