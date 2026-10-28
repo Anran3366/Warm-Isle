@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 11:00
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆设计补充关系类主动回忆（吵架软化/约定提醒/长期冷淡低压力试探），确认加班跟进时间为次日 21:00–22:30
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-10-28 10:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
