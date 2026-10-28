@@ -47,13 +47,15 @@ public class ProactiveService {
     private final com.qqbot.bot.OneBotRegistry registry;
     private final EmojiPicker emojiPicker;
     private final EmojiService emojiService;
+    private final ProactiveRecallService recalls;
     private final Random random = ThreadLocalRandom.current();
 
     public ProactiveService(ProactiveStore store, FollowupStore followups,
                             EmotionalMemoryService emotional, MessageStore messages,
                             IntentDetector intents, ProactiveComposer composer, PushConfig config,
                             com.qqbot.bot.OneBotRegistry registry,
-                            EmojiPicker emojiPicker, EmojiService emojiService) {
+                            EmojiPicker emojiPicker, EmojiService emojiService,
+                            ProactiveRecallService recalls) {
         this.store = store;
         this.followups = followups;
         this.emotional = emotional;
@@ -64,6 +66,7 @@ public class ProactiveService {
         this.registry = registry;
         this.emojiPicker = emojiPicker;
         this.emojiService = emojiService;
+        this.recalls = recalls;
     }
 
     // ---------------- 调度 ----------------
@@ -110,6 +113,24 @@ public class ProactiveService {
         if (isDnd(st, now)) {
             return;
         }
+
+        // 0) 记忆到点的主动回忆：有自己的额度（每天 2 条，关系类 1 条），
+        //    不占用早安/晚安的 dailyLimit，所以放在额度判断之前
+        var recall = recalls.next(qqId, st, now);
+        if (recall.isPresent()) {
+            ProactiveRecallService.Recall r = recall.get();
+            boolean sent = sendBubbles(qqId, split(r.text()), r.channelType(), r.topic(), "text");
+            if (sent) {
+                recalls.markSent(r);
+                store.setMode(qqId, ProactiveMode.PING);
+                store.setNextEligible(qqId, null);
+                log.info("主动回忆已发送 qqId={} topic={} type={}", qqId, r.topic(), r.type());
+                return;
+            }
+            // 没发出去（协议端未连/内容重复）就跳过，不反复重试
+            recalls.markSkipped(r);
+        }
+
         if (store.todayCount(qqId) >= config.dailyLimit()) {
             return;
         }
@@ -328,15 +349,15 @@ public class ProactiveService {
         return set;
     }
 
-    private void sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
+    private boolean sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
         Long ctx = com.qqbot.bot.BotContext.get();
         OneBotClient client = ctx != null ? registry.get(ctx) : null;
         if (client == null || !client.isConnected()) {
             log.warn("NapCat 未连接，跳过主动消息 qqId={}", qqId);
-            return;
+            return false;
         }
         if (bubbles == null || bubbles.isEmpty()) {
-            return;
+            return false;
         }
         // 和上一条主动消息太像就不发了，避免重复
         String candidate = String.join("", bubbles).trim();
@@ -344,7 +365,7 @@ public class ProactiveService {
         if (lastProactive != null && !lastProactive.isBlank()
                 && similarity(lastProactive, candidate) >= 0.72) {
             log.info("主动消息与上次重复，跳过 qqId={}", qqId);
-            return;
+            return false;
         }
         StringBuilder all = new StringBuilder();
         for (int i = 0; i < bubbles.size(); i++) {
@@ -363,7 +384,7 @@ public class ProactiveService {
             }
         }
         if (all.length() == 0) {
-            return;
+            return false;
         }
         store.recordProactive(qqId, type, all.toString(), channel, hook, bubbles.size());
         try {
@@ -371,6 +392,7 @@ public class ProactiveService {
         } catch (Exception ignored) {
             // 记录失败不影响发送
         }
+        return true;
     }
 
     private String composeSafe(long qqId, String situation, String topic) {
@@ -434,6 +456,17 @@ public class ProactiveService {
 
     /** 用户说话：回到 CALM、清空未回复、识别「忙/洗澡/别发了」；返回给模型的情绪后缀 */
     public String onUserMessage(long qqId, String text) {
+        // 「别问了」→ 该用户所有待主动回忆全部跳过（设计稿第 4 节）
+        if (asksNoMoreQuestions(text)) {
+            try {
+                int skipped = recalls.skipAllPending(qqId);
+                if (skipped > 0) {
+                    log.info("用户说别问了，跳过 {} 条待主动回忆 qqId={}", skipped, qqId);
+                }
+            } catch (Exception e) {
+                log.warn("跳过待主动回忆失败: {}", e.getMessage());
+            }
+        }
         if (ProactivePlanner.asksStop(text)) {
             store.setDnd(qqId, LocalDateTime.now().plusYears(10));
             log.info("用户要求别打扰 qqId={}", qqId);
@@ -514,6 +547,16 @@ public class ProactiveService {
         sendBubbles(qqId, split(text), type.toLowerCase(), null, "text");
         store.setMode(qqId, ProactiveMode.PING);
         return text;
+    }
+
+    /** 「别问了 / 不想被问 / 别再问」这类明确拒绝追问的话 */
+    private boolean asksNoMoreQuestions(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        String t = text.replaceAll("\s", "");
+        return t.contains("别问了") || t.contains("别问啦") || t.contains("不想被问")
+                || t.contains("别再问") || t.contains("不要问了") || t.contains("问够了吗");
     }
 
     private boolean isQuiet(LocalDateTime now) {

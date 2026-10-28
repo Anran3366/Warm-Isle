@@ -1480,3 +1480,11 @@
 - 影响：后端 / 定时任务
 - 分支：main
 - 提交：待填
+
+## 2026-10-28 12:09
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆系统 v2 P3——新增 ProactiveRecallService 并接入 ProactiveService 的每分钟 tick：到点的 event/relation 记忆生成一条关心，独立额度（每天 2 条、关系类 1 条，不占早安/晚安），同一事件只发一次，2 小时内说过话不发，免打扰时段不发，用户当天提过该话题则 skipped，文案禁止出现「记忆/记录」（含 sanitize 兜底）；用户说「别问了」→ 全部待主动回忆置 skipped
+- 影响：后端 / 主动消息
+- 分支：main
+- 提交：待填
