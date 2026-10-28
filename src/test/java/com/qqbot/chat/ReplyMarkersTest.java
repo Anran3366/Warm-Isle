@@ -39,6 +39,19 @@ class ReplyMarkersTest {
     }
 
     @Test
+    void fakeMediaMarkerBecomesPlainText() {
+        ReplyMarkers.Parsed p = ReplyMarkers.parse("（我发了一张表情包：哼，不理你）");
+        assertEquals("哼，不理你", p.text());
+        assertFalse(p.text().contains("表情包"));
+    }
+
+    @Test
+    void inlineFakeMediaMarkerIsStripped() {
+        ReplyMarkers.Parsed p = ReplyMarkers.parse("好的呀（我发了一张表情包：一只猫）你说呢");
+        assertEquals("好的呀你说呢", p.text());
+    }
+
+    @Test
     void duplicateGuardIgnoresMarkers() {
         assertTrue(ChatService.isDuplicateReply("早点睡吧，别熬夜了[[语音]]", "早点睡吧，别熬夜了"));
     }

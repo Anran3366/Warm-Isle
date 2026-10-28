@@ -97,7 +97,8 @@ public class ChatEmojiReplier {
     private String emojiText(Emoji emoji) {
         String desc = emoji.description();
         if (desc != null && !desc.isBlank()) {
-            String clean = desc.replace("画面：", "").replace("文字：", "，文字：");
+            String clean = desc.replaceAll("^（?这是一张表情包[:：]?", "")
+                    .replace("画面：", "").replace("文字：", "，文字：").trim();
             return clean.length() > 40 ? clean.substring(0, 40) : clean;
         }
         return safe(emoji.emoTags());

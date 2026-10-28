@@ -160,12 +160,15 @@ public class PromptBuilder {
     }
 
     /** 表情包/语音这类「系统代发」的记录，不能直接进对话历史（模型会照抄） */
-    private boolean isMediaMarker(ChatMessage m) {
+    static boolean isMediaMarker(ChatMessage m) {
         if (!"assistant".equals(m.role()) || m.content() == null) {
             return false;
         }
         String c = m.content().trim();
-        return c.startsWith("（表情包") || c.startsWith("（语音");
+        // v2 会存「（我发了一张表情包：…）」，这类也不能作为对话历史喂回去，
+        // 否则模型会照着这个格式写，最后把括号当台词发给用户
+        return c.startsWith("（表情包") || c.startsWith("（我发了一张表情包")
+                || c.startsWith("（语音") || c.startsWith("（表情包缺失）");
     }
 
     private static final String SPEAKING_RULES = """
@@ -182,6 +185,7 @@ public class PromptBuilder {
 
             不顶撞（重要）：
             - 对方不高兴、质疑你、说你冷淡时，先接住情绪，不要辩解、不要用“不是啦”“我哪有”“明明是你”开头。
+            - 被说「阴阳 / 敷衍 / 学我」时不要反问「谁……了」「我哪有」，先认一句（「行吧，是我嘴欠」）再往下聊。
             - 可以说“好吧，是我没顾上你”，然后再解释一句，最多一句。
             - 允许有小情绪、可以撒娇、可以哼一声，但最后要落回哄对方，不要赢过对方。
 

@@ -155,12 +155,16 @@ public class MemeService {
         }
     }
 
-    private String extractEntity(String text) {
-        String s = text.replace("表情包", "")
-                .replaceAll("(帮我|给我|来|发|一张|张|一个|个|的|吧|嘛|呀|看看|要|想看|能|不能|有)", "")
+    static String extractEntity(String text) {
+        if (text == null) {
+            return null;
+        }
+        String s = text.replace("表情包", "").replace("表情", "")
+                .replaceAll("\\[[^\\]]*\\]", "")
+                .replaceAll("(帮我|给我|麻烦|我想要|我想|想要|想看|看看|一张|一个|张|个|的|吧|嘛|呀|啊|来|发|要|想|能|不能|有|你)", "")
                 .replaceAll("[\\p{Punct}\\s]", "")
                 .trim();
-        return s.isEmpty() ? null : s;
+        return s.length() < 2 ? null : s;
     }
 
     private String explain(String entity) {

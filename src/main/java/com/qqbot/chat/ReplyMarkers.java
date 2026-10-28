@@ -13,6 +13,12 @@ public final class ReplyMarkers {
 
     /** [[表情:想抱抱]] */
     private static final Pattern EMOJI = Pattern.compile("\\[\\[表情[:：]([^\\]]{0,30})\\]\\]");
+    /** 模型可能照抄历史格式，把「（我发了一张表情包：…）」当台词写出来 */
+    private static final Pattern FAKE_MEDIA =
+            Pattern.compile("^（(?:我发了一张表情包|表情包)[:：]?([^）]{0,60})）$");
+    private static final Pattern FAKE_MEDIA_INLINE =
+            Pattern.compile("（(?:我发了一张表情包|表情包)[:：]?[^）]{0,60}）");
+
     /** [[语音]] 或 [[语音:想哄哄你]] */
     private static final Pattern VOICE = Pattern.compile("\\[\\[语音(?:[:：]([^\\]]{0,30}))?\\]\\]");
 
@@ -32,10 +38,19 @@ public final class ReplyMarkers {
         if (reply == null) {
             return new Parsed("", null, null, false);
         }
-        String text = reply;
+        String text = reply == null ? "" : reply.trim();
         String emojiIntent = null;
         String voiceHint = null;
         boolean wantsVoice = false;
+
+        // 整句就是一个伪媒体标记 → 取括号里的内容当正文，别把括号发给用户
+        Matcher fake = FAKE_MEDIA.matcher(text);
+        if (fake.matches()) {
+            String inner = fake.group(1).trim();
+            text = inner.isEmpty() ? "嗯" : inner;
+        } else {
+            text = FAKE_MEDIA_INLINE.matcher(text).replaceAll("").trim();
+        }
 
         Matcher em = EMOJI.matcher(text);
         if (em.find()) {
