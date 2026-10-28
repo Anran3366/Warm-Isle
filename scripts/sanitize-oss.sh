@@ -44,7 +44,7 @@ echo "▸ 删除内部文档、站点源码与商业代码…"
 # 内部文档 / 私有配置
 rm -rf "$OUT/docs/saas-plan.md" "$OUT/docs/saas-status.md" "$OUT/docs/HANDOFF.md" \
        "$OUT/docs/UNFINISHED.md" "$OUT/docs/qoder-prompt.md" \
-       "$OUT/docs/official-bot-plan.md"
+       "$OUT"/docs/official-*.md
 rm -f  "$OUT/PLAN.md" "$OUT/AGENTS.md" "$OUT/watermark_removed.png"
 rm -f  "$OUT/deploy/linux/.env" "$OUT/.env"
 # 站点源码（个人主页 + 官网）不进入开源仓
@@ -131,6 +131,11 @@ replace_all 'menran/ai_companion' 'menran/warm_isle' || true
 replace_all 'ai_companion' 'warm_isle' || true
 replace_all 'git@gitee\.com:' 'https://gitee.com/' || true
 replace_all 'sk-[A-Za-z0-9]{20,}' 'sk-REDACTED' || true
+# 运维细节：SSH 用户名、密钥别名、登录方式
+replace_all '(root|ubuntu)@' 'user@' || true
+replace_all 'mac-to-qqbot-server' 'deploy-key' || true
+replace_all '`ubuntu`' '`user`' || true
+replace_all '用密码登录' '用初始凭据登录' || true
 
 echo "▸ 自检：仍可能敏感的片段"
 grep -rnE "110\.42\.203\.207|1526792601|444119999|VM-0-17-ubuntu|/opt/qqbot-src|bot\.mziran\.cn|sk-[A-Za-z0-9]{20,}" . 2>/dev/null | head -10 || true
