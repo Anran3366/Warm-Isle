@@ -183,7 +183,7 @@ docker compose up -d --build --force-recreate qqbot →
 | 数据 | `deploy/linux/data/qqbot/{global.db,shared.db,bots/}` |
 | 部署 | `deploy/linux/docker-compose.yml`；**`qqbot-autodeploy.timer` 实测为 inactive（2026-10-28）**，目前需手动 `build-jar.sh` → scp jar → `docker compose up -d --build --force-recreate --no-deps qqbot` |
 | 分支 | `main` 随时可构建、可部署 |
-| 登录方式 | 服务器主机密钥变更后，原 `mac-to-qqbot-server` 公钥已失效；当前用密码登录（凭据问所有者），建议恢复公钥并轮换密码 |
+| 登录方式 | 公钥已于 2026-10-28 装回：`ssh -i .ssh/qqbot_server ubuntu@110.42.203.207`（私钥在工作区 `.ssh/`，主机密钥见 `.ssh/known_hosts_dsh`）；`ubuntu` 可免密 sudo。密码登录仍开着，建议轮换（曾出现在聊天记录里） |
 
 ## 5. 新会话开场提示（可直接复制）
 

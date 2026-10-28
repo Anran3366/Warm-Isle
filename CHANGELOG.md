@@ -1536,3 +1536,11 @@
 - 影响：文档
 - 分支：main
 - 提交：61c063c
+
+## 2026-10-28 15:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：把工作区公钥 `mac-to-qqbot-server` 重新装回服务器 `ubuntu` 的 authorized_keys（主机重装后丢失），免密登录与免密 sudo 恢复；HANDOFF 环境事实同步登录方式。密码未写入任何文件，建议轮换
+- 影响：部署 / 文档
+- 分支：main
+- 提交：待填
