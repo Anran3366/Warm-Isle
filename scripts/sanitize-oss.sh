@@ -43,7 +43,8 @@ fi
 echo "▸ 删除内部文档、站点源码与商业代码…"
 # 内部文档 / 私有配置
 rm -rf "$OUT/docs/saas-plan.md" "$OUT/docs/saas-status.md" "$OUT/docs/HANDOFF.md" \
-       "$OUT/docs/UNFINISHED.md" "$OUT/docs/qoder-prompt.md"
+       "$OUT/docs/UNFINISHED.md" "$OUT/docs/qoder-prompt.md" \
+       "$OUT/docs/official-bot-plan.md"
 rm -f  "$OUT/PLAN.md" "$OUT/AGENTS.md" "$OUT/watermark_removed.png"
 rm -f  "$OUT/deploy/linux/.env" "$OUT/.env"
 # 站点源码（个人主页 + 官网）不进入开源仓

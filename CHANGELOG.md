@@ -1616,3 +1616,11 @@
 - 影响：提示词 / 记忆 / 文档
 - 分支：main
 - 提交：929c808
+
+## 2026-10-28 17:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：文档收尾并准备开源快照——HANDOFF 新增 §3.2「聊天体验修复」（8 个问题的根因/修复/提交），STATUS 补语音概率策略；sanitize-oss.sh 增加排除 `docs/official-bot-plan.md`（官方版独立项目的内部计划，含真实域名与仓库安排）
+- 影响：文档 / 开源同步
+- 分支：main
+- 提交：待填
