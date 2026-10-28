@@ -120,24 +120,18 @@ public class MemeService {
             return false;
         }
         try {
-            String knowledge = explain(entity);
             byte[] image = findImage(userId, entity);
-            String replyMarker;
             if (image != null) {
                 client.sendPrivateImage(userId, image);
-                if (knowledge != null && !knowledge.isBlank()) {
-                    client.sendPrivate(userId, "（" + knowledge + "）");
-                }
-                replyMarker = "（我发了一张表情包：" + entity + "）";
-            } else {
-                String fallback = knowledge == null || knowledge.isBlank()
-                        ? "这个梗我记下了，图还没找到，等我翻翻"
-                        : "我知道，" + knowledge + "。不过图我还没找到，先记着";
-                client.sendPrivate(userId, fallback);
-                replyMarker = fallback;
+                // 找到图就直接给，别解释这个梗是什么——真人只会说「找到啦，给你」
+                String line = pickLine(entity);
+                client.sendPrivate(userId, line);
+                recordExchange(userId, text, "（我发了一张表情包：" + entity + "）", line);
+                return true;
             }
-            // 表情包快速通道以前只发不落库，后台聊天记录里看不到这一问一答
-            recordExchange(userId, text, replyMarker);
+            String fallback = "这个我还没找到图，等我翻翻再给你";
+            client.sendPrivate(userId, fallback);
+            recordExchange(userId, text, fallback, null);
             return true;
         } catch (Exception e) {
             log.warn("表情包搜索失败: {}", e.getMessage());
@@ -146,13 +140,35 @@ public class MemeService {
     }
 
     /** 落库并触发 SSE（BotContext 由调用方设置）；失败不影响发送 */
-    private void recordExchange(long userId, String text, String reply) {
+    private void recordExchange(long userId, String text, String reply, String spokenLine) {
         try {
             messages.add(userId, "user", text, "text");
             messages.add(userId, "assistant", reply, "meme");
+            if (spokenLine != null && !spokenLine.isBlank()) {
+                // 用户实际看到的是一句话 + 一张图，历史里也要有这句话
+                messages.add(userId, "assistant", spokenLine, "text");
+            }
         } catch (Exception e) {
             log.warn("表情包对话落库失败: {}", e.getMessage());
         }
+    }
+
+    /**
+     * 找到图之后随口说的一句。
+     * 不解释梗、不报菜名式描述画面，真人只会说「找到啦，给你」。
+     */
+    static String pickLine(String entity) {
+        String e = entity == null ? "" : entity.trim();
+        String[] pool = {
+                "找到啦，给你！",
+                "喏，" + e + "的图，给你",
+                "给你找了张" + e + "，喜欢吗？",
+                "刚翻到的" + e + "，拿去吧",
+                "这张" + e + "我觉得挺像你的哈哈",
+        };
+        int i = java.util.concurrent.ThreadLocalRandom.current().nextInt(pool.length);
+        String line = pool[i];
+        return line.length() > 30 ? line.substring(0, 30) : line;
     }
 
     static String extractEntity(String text) {
