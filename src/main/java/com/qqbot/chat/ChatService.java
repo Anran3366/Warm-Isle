@@ -10,6 +10,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -122,7 +123,22 @@ public class ChatService {
      * @param userKind 用户消息类型：text / image
      */
     public String reply(long userId, String userText, String suffix, String userKind) {
+        long gapMinutes = -1;
+        try {
+            String lastAt = messages.lastCreatedAt(userId);
+            if (lastAt != null && !lastAt.isBlank()) {
+                java.time.LocalDateTime prev = java.time.LocalDateTime.parse(lastAt,
+                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+                gapMinutes = java.time.Duration.between(prev, java.time.LocalDateTime.now()).toMinutes();
+            }
+        } catch (Exception ignored) {
+            // 解析失败按未知处理
+        }
         int limit = Math.max(1, props.getLlm().getHistoryRounds() * 2);
+        // 隔了很久没聊：只带少量上下文，避免把旧话题当成现在
+        if (gapMinutes > 360) {
+            limit = Math.min(limit, 6);
+        }
         List<ChatMessage> history;
         try {
             history = messages.recent(userId, limit);
@@ -131,7 +147,7 @@ public class ChatService {
             history = List.of();
         }
 
-        List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText);
+        List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes);
         LlmResult result;
         try {
             result = llm.chat(prompt);
@@ -157,6 +173,22 @@ public class ChatService {
             return null;
         }
         String replyText = result.content();
+        // 与上一条回复过于相似时重写一次，避免复读
+        if (looksRepeated(userId, replyText)) {
+            try {
+                List<Map<String, String>> retry = new ArrayList<>(prompt);
+                retry.add(Map.of("role", "system", "content",
+                        "你刚才已经说过几乎一样的话，这次换个说法，不要重复上一句的措辞。"));
+                LlmResult again = llm.chat(retry);
+                if (again.content() != null && !again.content().isBlank()
+                        && !looksRepeated(userId, again.content())) {
+                    replyText = again.content();
+                    result = again;
+                }
+            } catch (Exception ignored) {
+                // 重写失败就用原回复
+            }
+        }
         if (suffix != null && !suffix.isBlank()) {
             replyText = replyText + "\n" + suffix;
         }
@@ -187,6 +219,33 @@ public class ChatService {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
         }
         return replyText;
+    }
+
+    /** 与最近一条回复高度相似（包含关系或重合度高）即视为复读 */
+    private boolean looksRepeated(long userId, String text) {
+        try {
+            String last = messages.lastAssistantText(userId);
+            if (last == null || text == null) {
+                return false;
+            }
+            String a = text.replaceAll("[\\s，。！？~～…、,.!?]", "");
+            String b = last.replaceAll("[\\s，。！？~～…、,.!?]", "");
+            if (a.isEmpty() || b.isEmpty()) {
+                return false;
+            }
+            if (a.equals(b) || b.contains(a) || a.contains(b)) {
+                return true;
+            }
+            int common = 0;
+            for (int i = 0; i < a.length(); i++) {
+                if (b.indexOf(a.charAt(i)) >= 0) {
+                    common++;
+                }
+            }
+            return common * 100 / Math.max(a.length(), b.length()) > 80;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     /** 记录一轮对话（话题拦截等不走模型时用） */

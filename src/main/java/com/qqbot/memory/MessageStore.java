@@ -93,6 +93,32 @@ public class MessageStore {
         }
     }
 
+    /** 最近一条机器人回复内容（用于去重） */
+    public String lastAssistantText(long qqId) {
+        String sql = "SELECT content FROM messages WHERE qq_id=? AND role='assistant' ORDER BY id DESC LIMIT 1";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** 最后一条消息时间（yyyy-MM-dd HH:mm:ss），没有返回 null */
+    public String lastCreatedAt(long qqId) {
+        String sql = "SELECT created_at FROM messages WHERE qq_id=? ORDER BY id DESC LIMIT 1";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getString(1) : null;
+            }
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public List<ChatMessage> recent(long qqId, int limit) {
         String sql = "SELECT role, content FROM messages WHERE qq_id=?"
                 + " AND kind NOT IN ('voice-test','emoji-test') ORDER BY id DESC LIMIT ?";

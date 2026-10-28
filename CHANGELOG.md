@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 10:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修复时间观念与复读——① 距上条消息 >2 小时时提示词明确“这是新的一段对话”，>6 小时只带 6 条历史；② 回复与上一条高度相似时自动重写一次
+- 影响：后端 / 系统提示词
+- 提交：见本次提交
+
 ## 2026-10-28 09:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

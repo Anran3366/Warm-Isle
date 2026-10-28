@@ -61,6 +61,14 @@ public class PromptBuilder {
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
+        return build(userId, history, userText, -1);
+    }
+
+    /**
+     * @param gapMinutes 距上一条消息的分钟数；<0 表示未知（首次对话）
+     */
+    public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText,
+                                           long gapMinutes) {
         String personaText = personaText();
         String factsBlock = profileBlock(userId);
         String styleBlock = styleBlock();
@@ -83,6 +91,7 @@ public class PromptBuilder {
             // 生活小事失败忽略
         }
         String adaptive = adaptiveHint(userText);
+        String timeHint = timeGapHint(gapMinutes);
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n\n" + SPEAKING_RULES
@@ -90,6 +99,7 @@ public class PromptBuilder {
                 + (familiarityLine.isEmpty() ? "" : "\n" + familiarityLine)
                 + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)
                 + (adaptive.isEmpty() ? "" : "\n" + adaptive)
+                + (timeHint.isEmpty() ? "" : "\n" + timeHint)
                 + (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
                 + "\n当前时间：" + LocalDateTime.now().format(TIME) + "，不要复述时间。";
 
@@ -198,6 +208,24 @@ public class PromptBuilder {
     /** 系统提示词里的固定规则（后台只读展示用） */
     public static String staticRules() {
         return SPEAKING_RULES;
+    }
+
+    /** 时间间隔提示：超过 2 小时就视为新话题，别续演旧情绪 */
+    private String timeGapHint(long gapMinutes) {
+        if (gapMinutes < 0) {
+            return "";
+        }
+        if (gapMinutes < 120) {
+            return "";
+        }
+        String span;
+        if (gapMinutes < 60 * 24) {
+            span = (gapMinutes / 60) + " 小时";
+        } else {
+            span = (gapMinutes / 60 / 24) + " 天";
+        }
+        return "注意：距离你们上一次说话已经过去 " + span + "。除非对方主动提起，不要接着上次的话题往下演，"
+                + "也不要说「我刚想找你」「我一直在等你」这类假装连续的话；把它当成新的一段对话。";
     }
 
     /** 当前心情（无情绪状态时为空） */
