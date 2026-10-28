@@ -53,6 +53,12 @@ public class ChatEmojiReplier {
             }
             Emoji emoji = choose(userId, userText);
             if (emoji == null) {
+                String kw = EmojiPicker.requestKeyword(userText);
+                if (kw != null && client.isConnected()) {
+                    // 点名要的表情没有，就直说，别拿别的糊弄
+                    client.sendPrivate(userId, "我这儿没有「" + kw + "」的表情包，回头我找一张存进去");
+                    messages.add(userId, "assistant", "（表情包缺失）没有「" + kw + "」", "emoji");
+                }
                 settings.set("emoji.sinceLast", String.valueOf(since));
                 return;
             }

@@ -43,7 +43,38 @@ public class EmojiPicker {
         this.settings = settings;
     }
 
-    /** @return 选中的表情，或 null */
+    /** 用户是否明确点名要某个表情；返回关键词（如「雪山」），没有则 null */
+    public static String requestKeyword(String userText) {
+        if (userText == null || userText.isBlank()) {
+            return null;
+        }
+        int idx = userText.indexOf("表情");
+        if (idx <= 0) {
+            return null;
+        }
+        String head = userText.substring(0, idx);
+        // 取最后一个“发/来/给/要/想要…”之后的内容
+        int cut = 0;
+        for (String marker : new String[]{"想要", "想看", "发", "来", "给", "要", "整"}) {
+            int i = head.lastIndexOf(marker);
+            if (i >= 0) {
+                cut = Math.max(cut, i + marker.length());
+            }
+        }
+        String kw = head.substring(cut).trim();
+        kw = kw.replaceAll("^(一张|一个|个|张|这种|那种|的|个)", "");
+        kw = kw.replaceAll("[的了吧呀嘛]$", "");
+        kw = kw.trim();
+        if (kw.length() < 2 || kw.length() > 8) {
+            return null;
+        }
+        if (kw.matches("(好看|可爱|那种|这种|一张|一个)")) {
+            return null;
+        }
+        return kw;
+    }
+
+    /** @return 选中的表情，或 null（点名要的找不到时也返回 null） */
     public Emoji pick(String userText) {
         List<Emoji> all = store.usable(200);
         java.time.LocalTime now = java.time.LocalTime.now();
@@ -52,6 +83,25 @@ public class EmojiPicker {
             return null;
         }
         String lastId = settings.get("emoji.lastId", "");
+
+        // 点名要某个表情：只在库里按关键词找，找不到就返回 null（不要拿别的糊弄）
+        String keyword = requestKeyword(userText);
+        if (keyword != null) {
+            List<Emoji> hits = new ArrayList<>();
+            for (Emoji e : all) {
+                if (containsAny(e, List.of(keyword)) || textOf(e).contains(keyword)) {
+                    hits.add(e);
+                }
+            }
+            if (hits.isEmpty()) {
+                log.info("点名要的表情不在库里: {}", keyword);
+                return null;
+            }
+            Emoji chosen0 = hits.get(ThreadLocalRandom.current().nextInt(hits.size()));
+            settings.set("emoji.lastId", String.valueOf(chosen0.id()));
+            log.info("按点名选中表情 id={} keyword={}", chosen0.id(), keyword);
+            return chosen0;
+        }
 
         List<Emoji> matched = new ArrayList<>();
         if (userText != null) {
