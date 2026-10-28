@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 10:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增《记忆系统设计 v2》docs/memory-design.md——记忆与知识库合并、可行动性打分的记/不记规则（加班记、香菜不记）、主动回忆（follow_up_at + 主动消息）、被动检索与分期计划
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-10-28 10:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
