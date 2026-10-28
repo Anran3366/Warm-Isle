@@ -68,6 +68,45 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 
 > ⚠️ 以上状态以 `git log` 与 `docs/STATUS.md` 为准；若与代码不一致，改文档而不是改记忆。
 
+## 3.5 部署注意（踩过坑，务必遵守）
+
+### 必须用 build-jar.sh，不要只跑 mvn package
+
+```bash
+bash deploy/linux/build-jar.sh     # 前端 → static → 后端，一条龙
+```
+
+原因：`src/main/resources/static/*` 在 `.gitignore` 里，前端产物是构建时生成的。
+
+只跑 `mvn package` 会打出一个**后端是新的、前端是旧的** jar——2026-10-28 就因此让后台「添加账号」
+少了「接入方式（NapCat / SnowLuma）」选项，排查了半天，实际代码一直在 main 上。
+
+### 部署后自检前端是否真的更新
+
+```bash
+# 找一个只存在于新版本的字符串，验证线上 chunk 里有它
+curl -s http://<host>/assets/<新 chunk 名>.js | grep -c "接入方式"
+```
+
+### npm 报权限错误时
+
+```bash
+NPM_CONFIG_CACHE=/tmp/npmcache npm ci
+NPM_CONFIG_CACHE=/tmp/npmcache npm run build
+```
+
+（`~/.npm` 可能被 root 占用，换一个 cache 目录即可）
+
+### 部署顺序
+
+```
+git pull --rebase → bash deploy/linux/build-jar.sh → scp jar → 
+docker compose up -d --build --force-recreate qqbot → 
+验证 /api/ping + 关键页面 → push
+```
+
+不要「先构建、后 rebase」，否则会部署旧树产物。
+
 ## 4. 环境事实（详见 AGENTS.md）
 
 | 项 | 值 |

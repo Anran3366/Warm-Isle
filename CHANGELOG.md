@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 11:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：HANDOFF 增加「部署注意」——必须用 build-jar.sh（否则前后端版本错位）、部署后自检前端字符串、npm cache 权限处理、部署顺序
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-10-28 11:00
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
