@@ -73,7 +73,54 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | NapCat 版本钉死到 digest | **待运维执行**（需服务器上跑 `docker inspect` 取值后写进 `.env` 的 `NAPCAT_IMAGE`） | `docs/runbook.md` §12 |
 | 掉线根因确认 | 待取服务器日志（`dmesg` OOM / `docker logs napcat`） | `docs/runbook.md` §12 |
 
+### 3.1 记忆 v2 交接（2026-10-28）
+
+> 设计稿见 `docs/memory-design.md`（末尾 §11 是实现状态清单）。P1–P3 已上线，服务器 HEAD 已对齐。
+
+**已完成**
+
+| 阶段 | 内容 | 提交 |
+|---|---|---|
+| P1 | `memories`/`episodes` 表；facts 幂等迁移 + 聊天抽取双写；`MemoryRecall` 检索（关键词+二元组，0.5/0.3/0.2 加权，top 8~12、≤1200 字、置信度<0.6 不注入）；PromptBuilder 注入【关于对方】【你们之间】【最近发生】；`/api/memories*` 接口；隐私删除覆盖新表 | `928971f` |
+| P2 | 00:05 `NightlyMemoryService`：episode + 可行动性打分（0.4/0.25/0.2/0.15，≥0.7 排主动回忆）、冲突合并、过期归档、90 天衰减、内存<500MB 暂停 | `f772464` |
+| P3 | `ProactiveRecallService` 接入每分钟 tick：加班/面试/生病/吵架/冷战/约定六类时间规则；每天 2 条（关系类 1 条）、同事件一次、2 小时静默、当天提过则跳过、「别问了」全跳过、禁词走兜底 | `c0f8d5a` |
+| 测试 | 25 个单测（检索打分/分组/上限/迁移幂等/主动回忆门槛与状态流转） | `2d502fe` |
+| 部署 | 备份 `data/qqbot/backup/bots-20261028-1322` → 迁移 23 用户 58 条 → 试跑夜间整理 14 用户/27 条/14 episode | 见 CHANGELOG 2026-10-28 13:45 |
+
+**线上数据（2026-10-28 14:00 前后）**：`active=80`（profile 39 / event 18 / relation 23）、`archived=3`、`expired=2`、`episodes=14`、同 key 重复 active = 0、待主动回忆 = 0。
+
+**未完成 / 已知问题**
+
+| 项 | 说明 | 入口 |
+|---|---|---|
+| 主动消息免打扰全天静默 | `push.quiet.from=00:30`、`push.quiet.to=23:59`，tick 直接返回 → 今天线上 0 条主动消息，记忆主动回忆也发不出去。要跑通验收 3，先在后台改回 `23:30–08:00` | 主动消息页 |
+| 阈值 0.7 偏严 | 试跑最高 0.68，暂无 follow_up。观察几天再决定调权重还是降到 0.65 | `NightlyMemoryService` |
+| P4 知识库「设定」→ world 记忆 | 未做 | `KnowledgeController` |
+| P5 向量检索 | 未做（可选） | — |
+| facts 停写 | 仍是双写；按设计「双写一周再切」，最早 11-04 再评估 | `MemoryExtractor` |
+| 记忆管理前端页 | 只有 API；后台记忆页仍展示 facts。`PersonaView` 的 prompt 预览已能看「记忆」分段 | `web/src/views/MemoryView.vue` |
+| `world` 类型 | 表与检索支持，但没有写入来源（等 P4） | — |
+
+**验收 / 排查命令**（服务器上，先拿一个后台会话 cookie）
+
+```bash
+# 检索打分明细 + 实际注入块
+curl -s -b "qqbot_session=<token>" -H "X-Bot-Id: 1" \
+  "http://127.0.0.1:8080/api/memories/recall?q=加班&qqId=444119999"
+# 手动跑一次夜间整理（无视内存保护）
+curl -s -X POST -b "qqbot_session=<token>" -H "X-Bot-Id: 1" \
+  "http://127.0.0.1:8080/api/memories/nightly"
+# 数据核对
+sqlite3 deploy/linux/data/qqbot/bots/1.db \
+  "select type,status,count(*) from memories group by 1,2;"
+sqlite3 deploy/linux/data/qqbot/bots/1.db \
+  "select qq_id,type,key from memories where follow_up_state='pending';"
+```
+
+**回滚**：代码 `git revert` 或回到 `e372554`；数据恢复用 `backup/bots-20261028-1322`；facts 表未删，可随时重新迁移（`MemoryBootstrap` 幂等）。
+
 > ⚠️ 以上状态以 `git log` 与 `docs/STATUS.md` 为准；若与代码不一致，改文档而不是改记忆。
+
 
 ## 3.5 部署注意（踩过坑，务必遵守）
 
@@ -134,8 +181,9 @@ docker compose up -d --build --force-recreate qqbot →
 | 后台 | <http://110.42.203.207>（Caddy 80 → qqbot:8080） |
 | 代码 | 服务器 `/opt/qqbot-src` |
 | 数据 | `deploy/linux/data/qqbot/{global.db,shared.db,bots/}` |
-| 部署 | `deploy/linux/docker-compose.yml`；每 5 分钟自动部署 |
+| 部署 | `deploy/linux/docker-compose.yml`；**`qqbot-autodeploy.timer` 实测为 inactive（2026-10-28）**，目前需手动 `build-jar.sh` → scp jar → `docker compose up -d --build --force-recreate --no-deps qqbot` |
 | 分支 | `main` 随时可构建、可部署 |
+| 登录方式 | 服务器主机密钥变更后，原 `mac-to-qqbot-server` 公钥已失效；当前用密码登录（凭据问所有者），建议恢复公钥并轮换密码 |
 
 ## 5. 新会话开场提示（可直接复制）
 

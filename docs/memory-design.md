@@ -245,3 +245,38 @@ system:
 | 过度记忆感 | 后台可查看全部记忆；支持「这个别记」 |
 | 成本 | 整理在夜间谷价；检索本地计算不花 token |
 | 迁移风险 | facts 表保留只读，双写一周再切 |
+
+---
+
+## 11. 实现状态（2026-10-28）
+
+> P1–P3 已上线（提交 `928971f` / `f772464` / `c0f8d5a` / `2d502fe`），线上验证见 `docs/HANDOFF.md` §3.1。
+
+| 设计项 | 实现 | 位置 | 状态 |
+|---|---|---|---|
+| `memories` 表（4 类） | 建表 + `Memory` record | `memory/Db.java`、`memory/Memory.java` | ✅ |
+| 从 facts 迁移、facts 只读 | 启动幂等迁移 + 聊天抽取双写 | `memory/MemoryStore#migrateFromFacts`、`memory/MemoryBootstrap` | ✅（停写未做） |
+| `recall()` 打分 | 关键词+二元组；0.5/0.3/0.2；top 8~12；≤1200 字；置信度<0.6 不注入；无命中回退最近 1~2 条事件 | `memory/MemoryRecall.java` | ✅ |
+| prompt 三块注入 | 【关于对方】【你们之间】【最近发生】；memories 为空回退旧事实卡 | `llm/PromptBuilder.java` | ✅ |
+| 夜间整理（00:05） | episode + 候选抽取 + 打分 + 维护；内存<500MB 暂停 | `memory/NightlyMemoryService.java` | ✅ |
+| 可行动性打分 | `0.4×care + 0.25×|emotion| + 0.2×timeliness + 0.15×stability` | 同上 | ✅ |
+| 冲突合并 / 过期 / 90 天衰减 | `upsert` 归档 + `superseded_by`；`maintain()` | `memory/MemoryStore.java` | ✅ |
+| 主动回忆时间规则 | 加班/面试/生病/吵架/冷战/约定六类 | `memory/FollowUpPlanner.java` | ✅ |
+| 接入主动消息 + 约束 | 独立额度 2 条/天（关系类 1）；同事件一次；2 小时静默；当天提过→skipped；「别问了」→全跳过；禁词走兜底 | `proactive/ProactiveRecallService.java` | ✅ |
+| 知识库「设定」→ world（P4） | — | `knowledge/` | ❌ 未做 |
+| 向量检索（P5） | — | — | ❌ 未做 |
+| 记忆管理前端页 | 只有 API；`PersonaView` 预览已显示「记忆」分段 | `web/src/views/*` | ❌ 未做 |
+
+### 与设计稿的有意偏离
+
+1. **主动回忆额度独立于 `push.dailyLimit`**（设计稿说「可另配」）：不挤占早安/晚安额度。
+2. **超过 3 天的 follow_up 不再补发**：避免翻旧账，直接置 `skipped`。
+3. **文案带兜底**：模型输出含「记忆/记录」时不用改写后的半句，直接换确定性兜底句。
+4. **`kind` 由模型给出，缺失时按关键词兜底**（加班/面试/生病/吵架/冷战/约定）。
+5. **00:05 与知识库解析同窗口**：Spring 默认单线程调度器，两个任务顺序执行，不会同时压内存。
+
+### 上线时的实际观察
+
+- 迁移 23 个用户、58 条记忆；夜间整理试跑 14 个用户，写入 27 条、丢弃 4 条、生成 14 个 episode。
+- 可行动性最高 0.68（未到 0.7），所以当天没有 follow_up。阈值是否需要下调待观察。
+- 线上主动消息被 `push.quiet=00:30–23:59` 全天静默挡住，主动回忆暂时发不出去（配置问题，不是代码问题）。

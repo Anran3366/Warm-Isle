@@ -1528,3 +1528,11 @@
 - 影响：文档
 - 分支：main
 - 提交：待填
+
+## 2026-10-28 14:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆 v2 交接文档全面同步——HANDOFF 新增「3.1 记忆 v2 交接」（已完成/线上数据/未完成/验收命令/回滚），STATUS 补 5 条已知限制，memory-design 新增 §11 实现状态清单（含与设计稿的有意偏离、上线观察），UNFINISHED 新增 §2.3 记忆 v2 剩余项；同时记录自动部署 timer 实测 inactive、服务器 SSH 公钥失效
+- 影响：文档
+- 分支：main
+- 提交：待填
