@@ -52,8 +52,7 @@ public class ChatService {
                 if (!"assistant".equals(m.role()) || m.content() == null) {
                     continue;
                 }
-                double sim = similarity(m.content(), text);
-                if (sim < 0.72) {
+                if (!isDuplicateReply(text, m.content()) && similarity(m.content(), text) < 0.72) {
                     continue;
                 }
                 List<Map<String, String>> again = new java.util.ArrayList<>(prompt);
@@ -61,7 +60,9 @@ public class ChatService {
                         "你刚才那句话和之前说过的重复了。换一种说法，意思可以接近，但不要用同样的句子。"));
                 var r = llm.chat(again, 1.15, 200);
                 String out = r.content() == null ? "" : r.content().trim();
-                if (!out.isBlank() && similarity(out, text) < sim) {
+                double before = similarity(m.content(), text);
+                if (!out.isBlank() && !isDuplicateReply(out, m.content())
+                        && similarity(out, text) < Math.max(0.6, before)) {
                     log.info("防重复改写: {} -> {}", abbreviate(text), abbreviate(out));
                     return out;
                 }
@@ -70,6 +71,32 @@ public class ChatService {
             log.warn("防重复检查失败: {}", e.getMessage());
         }
         return text;
+    }
+
+    /** 先归一化再算二元组相似度 */
+    static double bigramSimilarity(String a, String b) {
+        java.util.Set<String> sa = bigramsOf(a);
+        java.util.Set<String> sb = bigramsOf(b);
+        if (sa.isEmpty() || sb.isEmpty()) {
+            return 0;
+        }
+        java.util.Set<String> inter = new java.util.HashSet<>(sa);
+        inter.retainAll(sb);
+        java.util.Set<String> union = new java.util.HashSet<>(sa);
+        union.addAll(sb);
+        return union.isEmpty() ? 0 : (double) inter.size() / union.size();
+    }
+
+    private static java.util.Set<String> bigramsOf(String s) {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        if (s == null) {
+            return set;
+        }
+        String clean = s.replaceAll("[\\p{Punct}\\s]", "");
+        for (int i = 0; i + 1 < clean.length(); i++) {
+            set.add(clean.substring(i, i + 2));
+        }
+        return set;
     }
 
     /** 中文按两个字一组算相似度，0-1 */
@@ -221,12 +248,12 @@ public class ChatService {
         return replyText;
     }
 
-    /** 与最近 2 条回复相似度 >= 0.8 视为复读 */
+    /** 与最近 2 条回复太像就算复读（会先剥掉「（语音）」「（表情包…）」这类系统标记） */
     private boolean looksRepeated(long userId, String text) {
         try {
             java.util.List<String> last = messages.lastAssistantTexts(userId, 2);
             for (String prev : last) {
-                if (similarity(text, prev) >= 0.8) {
+                if (isDuplicateReply(text, prev)) {
                     return true;
                 }
             }
@@ -234,6 +261,42 @@ public class ChatService {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * 复读判定：先去掉「（语音）」「（我发了一张表情包：…）」这类前缀，
+     * 再做二元组相似度与包含判断。
+     *
+     * <p>只看相似度会漏掉「同一句换皮」：上一条是语音，历史里带「（语音）」前缀，
+     * 二元组被稀释到 0.7 以下就放过了（线上 id=1759/1761 就是这样重复的）。
+     */
+    static boolean isDuplicateReply(String candidate, String previous) {
+        String a = normalizeReply(candidate);
+        String b = normalizeReply(previous);
+        if (a.isEmpty() || b.isEmpty()) {
+            return false;
+        }
+        if (a.equals(b)) {
+            return true;
+        }
+        int shorter = Math.min(a.length(), b.length());
+        int longer = Math.max(a.length(), b.length());
+        if (shorter >= 4 && (a.contains(b) || b.contains(a))
+                && (double) shorter / longer >= 0.7) {
+            return true;
+        }
+        return bigramSimilarity(a, b) >= 0.8;
+    }
+
+    /** 去掉系统媒体标记与标点，只留可比较的正文 */
+    static String normalizeReply(String s) {
+        if (s == null) {
+            return "";
+        }
+        String out = s.replaceAll("^（(语音|表情包)[^）]*）", "")
+                .replaceAll("^（我发了一张表情包：[^）]*）", "")
+                .replaceAll("[\\p{Punct}\\s，。！？、；：「」『』（）【】…—～]", "");
+        return out.trim();
     }
 
     /** 记录一轮对话（话题拦截等不走模型时用） */
