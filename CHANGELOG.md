@@ -1472,3 +1472,11 @@
 - 影响：后端 / 提示词
 - 分支：main
 - 提交：待填
+
+## 2026-10-28 12:06
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆系统 v2 P2——新增 NightlyMemoryService（00:05 与知识库同窗口）：昨天消息 → episode（episodes 表）→ 抽取候选记忆，可行动性=0.4×能否关心+0.25×情绪+0.2×时效+0.15×稳定性，≥0.7 写入并排 follow_up，0.4~0.7 只写入，<0.4 丢弃；冲突合并（同 subject+key 旧记录 archived+superseded_by）、过期归档、90 天衰减；可用内存 <500MB 跳过本轮；新增 FollowUpPlanner（加班/面试/生病/吵架/冷战/约定 → follow_up_at）；后台可手动补跑 /api/memories/nightly，可看 /api/memories/episodes
+- 影响：后端 / 定时任务
+- 分支：main
+- 提交：待填

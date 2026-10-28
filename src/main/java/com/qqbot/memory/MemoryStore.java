@@ -326,6 +326,43 @@ public class MemoryStore {
         };
     }
 
+    // ---------------- episode（每日整理产物） ----------------
+
+    /** 写入/覆盖某天的 episode（一天一条） */
+    public void saveEpisode(long qqId, String day, String summary, String eventsJson,
+                            double emotion, int msgCount) {
+        String sql = "INSERT INTO episodes(qq_id, day, summary, events, emotion, msg_count, created_at) "
+                + "VALUES(?,?,?,?,?,?,?) "
+                + "ON CONFLICT(qq_id, day) DO UPDATE SET summary=excluded.summary, events=excluded.events, "
+                + "emotion=excluded.emotion, msg_count=excluded.msg_count, created_at=excluded.created_at";
+        update(sql, qqId, day, summary, eventsJson, Math.max(-1, Math.min(1, emotion)), msgCount, now());
+    }
+
+    public List<Map<String, Object>> recentEpisodes(long qqId, int limit) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String sql = "SELECT day, summary, events, emotion, msg_count, created_at FROM episodes "
+                + "WHERE qq_id=? ORDER BY day DESC LIMIT ?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> m = new LinkedHashMap<>();
+                    m.put("day", rs.getString("day"));
+                    m.put("summary", rs.getString("summary"));
+                    m.put("events", rs.getString("events"));
+                    m.put("emotion", rs.getDouble("emotion"));
+                    m.put("msgCount", rs.getInt("msg_count"));
+                    m.put("createdAt", rs.getString("created_at"));
+                    out.add(m);
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取 episode 失败: {}", e.getMessage());
+        }
+        return out;
+    }
+
     // ---------------- 读取 ----------------
 
     public List<Memory> active(long qqId) {

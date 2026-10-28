@@ -3,6 +3,7 @@ package com.qqbot.api;
 import com.qqbot.memory.Memory;
 import com.qqbot.memory.MemoryRecall;
 import com.qqbot.memory.MemoryStore;
+import com.qqbot.memory.NightlyMemoryService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,11 +31,14 @@ public class MemoryController {
 
     private final MemoryStore store;
     private final MemoryRecall recall;
+    private final NightlyMemoryService nightly;
     private final UserResolver users;
 
-    public MemoryController(MemoryStore store, MemoryRecall recall, UserResolver users) {
+    public MemoryController(MemoryStore store, MemoryRecall recall, NightlyMemoryService nightly,
+                            UserResolver users) {
         this.store = store;
         this.recall = recall;
+        this.nightly = nightly;
         this.users = users;
     }
 
@@ -75,6 +79,19 @@ public class MemoryController {
         body.put("items", recall.explain(uid, text == null ? "" : text, limit));
         body.put("block", recall.promptBlock(uid, text == null ? "" : text));
         return body;
+    }
+
+    /** 手动跑一次夜间整理（验收/补跑用；会忽略内存保护） */
+    @PostMapping("/memories/nightly")
+    public Map<String, Object> runNightly() {
+        return nightly.run(true);
+    }
+
+    /** 最近的 episode（每日整理产物） */
+    @GetMapping("/memories/episodes")
+    public List<Map<String, Object>> episodes(@RequestParam(required = false) Long qqId,
+                                              @RequestParam(defaultValue = "7") int limit) {
+        return store.recentEpisodes(users.resolve(qqId), limit);
     }
 
     @PutMapping("/memories/{id}")
