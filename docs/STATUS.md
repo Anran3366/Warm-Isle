@@ -1,6 +1,6 @@
 # 项目现状（STATUS）
 
-> 最后更新：2026-10-28 17:30
+> 最后更新：2026-10-28 17:45
 > 线上：mziran.cn（个人主页）/ web.mziran.cn（官网）/ bot.mziran.cn（后台）
 > 备案：宁ICP备2026004264号-1
 > 未完成事项：见 `docs/UNFINISHED.md`
@@ -75,7 +75,7 @@ data/
 | 夜间记忆整理 | 每天 00:05 | 昨天的消息 → episode + 记忆打分（≥0.65 排主动回忆）；内存 <500MB 暂停 |
 | 记忆抽取 | 每天 12:00 | 事实卡 + 摘要 |
 | 主动消息 | 每 1 分钟检查 | 按配置的时段与频率；**逐个机器人账号**在自己的上下文里判断与发送；含记忆到点的主动回忆 |
-| 看门狗 | 每 5 分钟 | 掉线重启 + 二维码邮件；手动下线时暂停 |
+| ~~看门狗~~ | 每 5 分钟 | **已停用（2026-10-28）**：账号 1 改用 SnowLuma，NapCat 实例空闲；`napcat-watchdog.timer` 已 disable |
 | 自动部署 | 每 5 分钟 | 仅代码变动才重建 |
 | 日志归档 | 每天 | 保留 30 天 |
 
@@ -92,3 +92,23 @@ data/
 - 记忆主动回忆受主动消息的免打扰时段约束：当前 `push.quiet` 为 00:30–07:00；解除静默的瞬间会补发积压的旧跟进（2026-10-28 实测 4 秒内给 6 个用户各发 1 条），属于既有逻辑；
 - 可行动性阈值已从 0.7 下调到 0.65（宁可多问一句）；误报率待观察；
 - `facts` 与 `memories` 目前双写，facts 只读保留，尚未停写。
+
+## 六、容器现状（2026-10-28）
+
+| 容器 | 状态 | 说明 |
+|---|---|---|
+| caddy / qqbot / imageguard / searxng / snowluma-1 | 运行中 | 账号 1「小满」走 `snowluma-1` |
+| napcat | 已停 | 旧 NapCat 协议端，当前无账号使用；数据保留 |
+| wsproxy | 已停 | 只服务 NapCat 账号；napcat 停后它会每 2 秒报 `ECONNREFUSED` |
+| qqbot-official | 已停 | 官方版独立项目（`/opt/warm_isle_official`），数据保留 |
+
+恢复 NapCat 接入：
+
+```bash
+cd /opt/qqbot-src/deploy/linux
+sudo docker compose up -d napcat wsproxy
+sudo systemctl enable --now napcat-watchdog.timer
+```
+
+> 注意：部署 qqbot 时必须带 `--no-deps`（`docker compose up -d --build --force-recreate --no-deps qqbot`），
+> 否则 compose 会按 `depends_on` 把 napcat 一起拉起来。

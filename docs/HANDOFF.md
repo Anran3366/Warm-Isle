@@ -96,6 +96,11 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 
 **仍待观察**：0.65 阈值是否过于频繁；模型是否还会写出括号动作描述（现在会当普通文字发）。
 
+**实例清理（2026-10-28）**：`napcat`、`wsproxy`、`qqbot-official` 已 `docker stop`（数据保留），
+`napcat-watchdog.timer` 已 disable——账号 1 走 SnowLuma，NapCat 链路整体空闲，
+看门狗每 5 分钟还会给闲置的 napcat 发二维码告警邮件。可用内存从 ~1.1G 回到 ~1.6G。
+恢复方法见 `docs/STATUS.md` §六。
+
 ### 3.1 记忆 v2 交接（2026-10-28）
 
 > 设计稿见 `docs/memory-design.md`（末尾 §11 是实现状态清单）。P1–P3 已上线，服务器 HEAD 已对齐。
