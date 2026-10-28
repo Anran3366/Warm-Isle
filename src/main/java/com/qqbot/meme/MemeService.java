@@ -8,6 +8,7 @@ import com.qqbot.emoji.EmojiTagger;
 import com.qqbot.image.ImageService;
 import com.qqbot.llm.DeepSeekClient;
 import com.qqbot.memory.Db;
+import com.qqbot.memory.MessageStore;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -42,9 +43,11 @@ public class MemeService {
     private final ImageService images;
     private final EmojiService emojis;
     private final EmojiTagger tagger;
+    private final MessageStore messages;
 
     public MemeService(SearxClient searx, DeepSeekClient llm, Db db, ObjectMapper mapper,
-                       ImageService images, EmojiService emojis, EmojiTagger tagger) {
+                       ImageService images, EmojiService emojis, EmojiTagger tagger,
+                       MessageStore messages) {
         this.searx = searx;
         this.llm = llm;
         this.db = db;
@@ -52,6 +55,7 @@ public class MemeService {
         this.images = images;
         this.emojis = emojis;
         this.tagger = tagger;
+        this.messages = messages;
     }
 
     @Scheduled(cron = "0 30 8 * * *")
@@ -118,20 +122,36 @@ public class MemeService {
         try {
             String knowledge = explain(entity);
             byte[] image = findImage(userId, entity);
+            String replyMarker;
             if (image != null) {
                 client.sendPrivateImage(userId, image);
                 if (knowledge != null && !knowledge.isBlank()) {
                     client.sendPrivate(userId, "（" + knowledge + "）");
                 }
+                replyMarker = "（我发了一张表情包：" + entity + "）";
             } else {
-                client.sendPrivate(userId, knowledge == null || knowledge.isBlank()
+                String fallback = knowledge == null || knowledge.isBlank()
                         ? "这个梗我记下了，图还没找到，等我翻翻"
-                        : "我知道，" + knowledge + "。不过图我还没找到，先记着");
+                        : "我知道，" + knowledge + "。不过图我还没找到，先记着";
+                client.sendPrivate(userId, fallback);
+                replyMarker = fallback;
             }
+            // 表情包快速通道以前只发不落库，后台聊天记录里看不到这一问一答
+            recordExchange(userId, text, replyMarker);
             return true;
         } catch (Exception e) {
             log.warn("表情包搜索失败: {}", e.getMessage());
             return false;
+        }
+    }
+
+    /** 落库并触发 SSE（BotContext 由调用方设置）；失败不影响发送 */
+    private void recordExchange(long userId, String text, String reply) {
+        try {
+            messages.add(userId, "user", text, "text");
+            messages.add(userId, "assistant", reply, "meme");
+        } catch (Exception e) {
+            log.warn("表情包对话落库失败: {}", e.getMessage());
         }
     }
 

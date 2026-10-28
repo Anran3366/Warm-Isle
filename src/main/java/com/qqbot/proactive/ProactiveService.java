@@ -171,7 +171,9 @@ public class ProactiveService {
         }
 
         // 3) 两次没回：退避，不是永久停
-        if (st.unansweredCount() >= 2) {
+        //    已经在退避就别每分钟重进一次（旧逻辑会反复重置 next_eligible，永远等不到复联）
+        if (st.unansweredCount() >= 2
+                && st.modeOr(ProactiveMode.CALM) != ProactiveMode.BACKOFF) {
             enterBackoff(qqId, st, now);
             return;
         }
