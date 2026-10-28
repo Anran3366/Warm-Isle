@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 13:40
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增《暖屿·小满官方版开发计划》——纯私聊 C2C、4 被动 + 1 主动、官方 API 适配、记忆 v2/知识库/表情/语音/主动消息/心情全量移植、独立部署 official.mziran.cn
+- 影响：文档 / 部署规划
+- 提交：见本次提交
+
 ## 2026-10-28 11:15
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
