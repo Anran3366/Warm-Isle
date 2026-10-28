@@ -25,7 +25,7 @@ import java.util.Map;
  * <p>流程（设计稿第 6 节）：
  * 昨天的消息 → 生成 episode → 抽取候选记忆并按可行动性打分
  * （0.4×能否关心 + 0.25×情绪 + 0.2×时效 + 0.15×稳定性）
- * → ≥0.7 写入并安排主动回忆，0.4~0.7 只写入，&lt;0.4 丢弃
+ * → ≥0.65 写入并安排主动回忆（宁可多问一句），0.4~0.65 只写入，&lt;0.4 丢弃
  * → 冲突合并（upsert 内部处理）→ 过期/90 天衰减（{@link MemoryStore#maintain}）。
  *
  * <p>内存保护：可用内存 &lt;500MB 直接跳过本轮，避免把协议端挤掉。
@@ -37,7 +37,11 @@ public class NightlyMemoryService {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     private static final String WATERMARK_PREFIX = "last_nightly_at:";
     private static final double ACTIONABLE_WRITE = 0.4;
-    private static final double ACTIONABLE_FOLLOW_UP = 0.7;
+    /**
+     * 排主动回忆的阈值。设计稿原定 0.7，但实测模型给的分普遍偏保守（最高 0.68），
+     * 导致「该关心」的事件永远排不出来。所有者选择「宁可多问一句」，下调到 0.65。
+     */
+    private static final double ACTIONABLE_FOLLOW_UP = 0.65;
     private static final int MIN_MESSAGES = 2;
     private static final int MAX_TRANSCRIPT_CHARS = 6000;
     private static final int EVENT_TTL_DAYS = 7;
