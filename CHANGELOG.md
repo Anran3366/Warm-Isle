@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 13:42
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：官方机器人版改为独立项目方案——独立私有仓 `warm_isle_official`、无历史快照、upstream 手动同步、不合并回 main；补充不合回 main 的风险、Caddy 共享处理与独立发布规则
+- 影响：文档 / 部署规划
+- 提交：见本次提交
+
 ## 2026-10-28 13:40
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

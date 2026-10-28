@@ -1,10 +1,11 @@
-# 暖屿 · 小满官方版（official.mziran.cn）开发计划
+# 暖屿 · 小满官方版（official.mziran.cn）独立项目开发计划
 
 > 版本：2026-10-28  
-> 分支：`feat/official-bot`  
+> 项目形态：**独立私有仓库** `warm_isle_official`，从 `ai_companion` 做快照，**不合并回 main**  
+> 开发分支：新仓 `main` + 短期 `feat/*`；旧仓 `feat/official-bot` 仅作计划存档  
 > 目标域名：`official.mziran.cn`  
 > 范围：QQ 官方机器人 **纯私聊 C2C**，不做群聊 / 频道 / QQ 空间 / 好友关系 / 拍一拍  
-> 原则：**保留 main 的 AI 算法与运营能力，替换 QQ 接入层，管理后台保持现有暖色风格。**
+> 原则：**保留 ai_companion 主仓的 AI 算法与运营能力，替换 QQ 接入层，管理后台保持现有暖色风格。**
 
 ---
 
@@ -13,7 +14,7 @@
 把下面这段直接发给新会话：
 
 ```text
-你负责「暖屿·小满官方版」开发。请先完整阅读：
+你负责「暖屿·小满官方版」独立项目开发。请先完整阅读：
 docs/official-bot-plan.md
 docs/qqbot-official-capabilities.md
 docs/memory-design.md
@@ -21,20 +22,55 @@ docs/HANDOFF.md
 docs/STATUS.md
 AGENTS.md
 
-工作目录必须使用独立克隆，不要在现有 main 工作区开发：
+这是一个独立私有仓库，不要合并回 ai_companion 的 main，也不要在现有 main 工作区开发。
 
-git clone git@gitee.com:menran/ai_companion.git ~/ai_companion-official
-cd ~/ai_companion-official
-git checkout feat/official-bot
-git pull --rebase origin feat/official-bot
+如果新仓库还没建：
+1. 在 Gitee 新建私有空仓 warm_isle_official；
+2. 从 ai_companion 最新 main 做无历史快照；
+3. 新仓 main 首次提交；
+4. 添加 upstream 指向 ai_companion。
 
-从 M0 开始执行。不要修改 main 的个人号版；不要接群聊/频道/Qzone/好友/拍一拍；
-所有记忆、知识库、表情包、主动消息、心情/关系算法必须从 main 原样移植，不能重写或省略。
-每完成一个里程碑就 commit + push，并更新 CHANGELOG.md / docs/HANDOFF.md。
+如果新仓库已建：
+git clone git@gitee.com:menran/warm_isle_official.git ~/warm_isle_official
+cd ~/warm_isle_official
+
+从 M0 开始执行。不要接群聊/频道/Qzone/好友/拍一拍；
+所有记忆、知识库、表情包、主动消息、心情/关系算法必须从 ai_companion 原样移植，不能重写或省略。
+每完成一个里程碑 commit + push，并更新 CHANGELOG.md / docs/HANDOFF.md。
 ```
 
-> 如果 `feat/official-bot` 不存在，从最新 `origin/main` 创建：
-> `git checkout -b feat/official-bot origin/main`
+### 0.1 首次建仓：无历史快照
+
+```bash
+# 1) 拉一份只读快照
+git clone --depth 1 git@gitee.com:menran/ai_companion.git /tmp/ai_companion-snapshot
+
+# 2) 导出快照到新仓库目录（只含被 git 跟踪的文件）
+mkdir -p ~/warm_isle_official
+git -C /tmp/ai_companion-snapshot archive HEAD | tar -x -C ~/warm_isle_official
+
+# 3) 新仓初始化
+cd ~/warm_isle_official
+git init -b main
+git add -A
+git commit -m "chore: fork from ai_companion snapshot"
+
+# 4) Gitee 新建私有仓后
+git remote add origin git@gitee.com:menran/warm_isle_official.git
+git remote add upstream git@gitee.com:menran/ai_companion.git
+git push -u origin main
+```
+
+> 只导出 git 跟踪文件，不会带出 `.env`、`data/`、日志、密钥。  
+> 新仓不要保留旧仓历史；需要同步哪些代码，用 `upstream` 手动挑选，详见 §2.2。
+
+### 0.2 旧分支处理
+
+`ai_companion` 里的 `feat/official-bot` 只保存了本计划，不再作为开发分支：
+
+- 不在这条分支上继续开发；
+- 不把它合并到 main；
+- 可以删除，或作为历史存档保留。
 
 ---
 
@@ -88,7 +124,7 @@ git pull --rebase origin feat/official-bot
 
 | 决策 | 方案 |
 |---|---|
-| 代码组织 | 同一仓库、新增官方通道；官方部署通过 `qqbot.channel=official` 启用 |
+| 代码组织 | **独立私有仓库** `warm_isle_official`，从 `ai_companion` 快照，不合并回 main |
 | 数据 | official 使用独立数据目录和 SQLite，不碰现有 `data/qqbot` |
 | 部署 | 独立容器 `qqbot-official` + 独立 Caddy 站点，不影响 8080 |
 | 身份 | openid → 内部数字用户 ID 映射；算法继续用内部 ID |
@@ -96,7 +132,62 @@ git pull --rebase origin feat/official-bot
 | 迁移 | 首期不做旧数据迁移；后续可选绑定码 |
 | 4+1 | 服务端决定通道；模型只决定内容拆几条 |
 | 管理后台 | 复用现有 Vue 布局与主题，新增官方账号页，隐藏不支持的页面 |
-| 分支 | `feat/official-bot`；验收前不合并 main、不自动部署 |
+| 版本 | 新仓 main；短期 `feat/*`；旧仓 `feat/official-bot` 仅存档 |
+| 上游 | `upstream` 指向 `ai_companion`，只手动同步核心代码，不自动 merge |
+
+### 2.1 为什么不合回 main
+
+| 合并回 main 的问题 | 说明 |
+|---|---|
+| 生产自动部署 | main 每 5 分钟自动部署个人号版；官方代码一合并就会进入生产，风险直接放大 |
+| 双通道运行 | main 要同时支持 NapCat 个人号和官方 WS/HTTP，feature flag、配置、测试矩阵翻倍 |
+| 身份模型 | 个人号是 `qq_id`，官方是 `openid`；合并后所有业务表都要兼容两套身份 |
+| UI 复杂度 | Qzone、好友申请、群聊/频道入口需要长期条件隐藏，后台容易越做越乱 |
+| 发布节奏 | 官方 API/审核/配额独立变化，不应该绑定个人号的发布节奏 |
+| 回滚 | 官方通道出问题不应导致个人号版一起回滚；独立项目可以单独回滚 |
+| 资源/配置 | 官方容器、Caddy、AppID、主动消息配额、数据库都是独立运维对象 |
+| 安全 | AppSecret、token、官方测试号不应进入个人号主仓的构建/日志链路 |
+| 合并冲突 | 两者会长期演进，长分支合并冲突会越来越大 |
+
+> 结论：**官方版作为独立项目更稳。** 代价是代码快照后会产生漂移，所以必须做上游同步和算法回归测试。
+
+### 2.2 独立项目的代价与对策
+
+| 风险 | 对策 |
+|---|---|
+| 记忆/知识库/表情/主动算法漂移 | 新仓保留同一套测试；每次从 upstream 同步核心文件时跑全量测试 |
+| 两套后台样式逐渐分叉 | 新仓直接复用 `theme.css`、布局和组件；每次 UI 变更做截图对比 |
+| 修复要在两边各做一次 | 建 `UPSTREAM-SYNC.md`，记录 upstream hash 和已同步模块 |
+| 两套部署/备份 | 独立 compose、独立数据目录、独立备份；共享 Caddy 和 imageguard |
+| 服务器资源 | official 不跑 NapCat，限 900m；共用 guard，观察 3.6G 内存 |
+| 未来可能抽公共 core | 首期不抽；等两边真正稳定后，再考虑 `warm-isle-core` Maven 模块或共享库 |
+
+### 2.3 上游同步规则
+
+```bash
+git fetch upstream
+git log --oneline upstream/main -10
+```
+
+只手动同步核心模块，不做 `git merge upstream/main`：
+
+- 记忆 v2：`memory/`、`NightlyMemoryService`、`MemoryRecall`
+- 人设 / Prompt：`PromptBuilder`、`PersonaStore`
+- 知识库：`knowledge/`
+- 表情 / 梗：`emoji/`、`meme/`
+- 语音：`voice/`
+- 主动消息：`proactive/`
+- 心情 / 关系：`MoodService`、`FamiliarityService`、`EmotionalMemoryService`
+- 图片 / 安全：`image/`、`guard/`
+- 复盘 / 成本 / 日志 / 隐私
+- 管理后台主题与通用组件
+
+每次同步必须：
+
+1. 记录 upstream commit hash；
+2. 跑 `mvn test` + 前端测试；
+3. 用固定样本做记忆/主动/表情/语音回归；
+4. 不把个人号专属模块（Qzone、好友、拍一拍、群发）带进来。
 
 ---
 
@@ -650,11 +741,18 @@ official.mziran.cn {
 
 > 域名未就绪前，用 SSH 隧道访问 `127.0.0.1:8090` 做 staging，不要提前改生产入口。
 
-### 10.4 分支部署
+### 10.4 独立项目部署
 
-- `feat/official-bot` **不接入自动部署**。
-- 验收通过后合并 main，再把 official service 纳入自动部署。
-- 合并前不改变 `bot.mziran.cn` 的任何行为。
+- `warm_isle_official` 使用自己的 `main` 和发布节奏。
+- 不合并回 `ai_companion` main。
+- 不接入个人号版的自动部署 timer。
+- 可以单独配置 `official-autodeploy.timer`，或先手动部署；出问题只回滚 official。
+- 共享 Caddy 是基础设施，必须处理一个现实问题：Caddyfile 在主仓且被容器挂载。
+  - **推荐 A**：在 `ai_companion` 的 Caddyfile 增加一段仅反向代理的 `official.mziran.cn` 配置；这是运维配置，不是官方业务代码合并。
+  - **备选 B**：主仓 Caddyfile 改成 `import /etc/caddy/sites/*.caddy`，official 站点由服务器独立 snippet 管理；改动更大，暂不推荐。
+  - 不要把 Caddyfile 整体搬到 official 仓，避免两个仓互相覆盖。
+- 不改变 `bot.mziran.cn` 的个人号版行为。
+- 新仓独立备份 `data/qqbot-official`，独立日志目录。
 
 ---
 
@@ -664,7 +762,7 @@ official.mziran.cn {
 
 | 里程碑 | 内容 | 验收 |
 |---|---|---|
-| M0 | 独立克隆、分支、文档、配置骨架 | `feat/official-bot` 可构建；不碰 main |
+| M0 | 新仓快照、upstream、AGENTS/README/HANDOFF/配置骨架 | 新仓 main 可构建；不碰 ai_companion main |
 | M1 | 官方账号 / Token / WS / 文本收发 / 后台账号页 | 测试机器人私聊 echo |
 | M2 | openid 身份映射、欢迎、聊天、人设、记忆 v2 | 私聊可记住用户；算法测试通过 |
 | M3 | 图片 / 表情 / 语音 / ASR / 媒体上传 | 私聊图片、表情、语音条 |
@@ -672,7 +770,7 @@ official.mziran.cn {
 | M5 | 知识库 / 心情 / 关系 / 复盘 / 成本 / 日志后台 | 全部页面可用，风格一致 |
 | M6 | 独立部署、official.mziran.cn、HTTPS | 域名可访问，与个人号隔离 |
 | M7 | 并发/重连/失败/安全/回归 | 全部测试 + 验收清单 |
-| M8 | 合并 main、自动部署、交接 | 生产稳定 |
+| M8 | 独立发布、自动部署（可选）、交接 | 生产稳定，个人号版无影响 |
 
 每个里程碑必须：
 
@@ -781,16 +879,17 @@ official.mziran.cn {
 
 ---
 
-## 15. 提交与合并规则
+## 15. 提交与发布规则
 
-- 分支：`feat/official-bot`
-- 基于最新 `origin/main`；每完成里程碑 `git pull --rebase origin feat/official-bot`
+- 主仓：新私有仓 `warm_isle_official` 的 `main`
+- 功能开发用短期分支：`feat/official-*`；完成后合并新仓 main
+- 永远不合并回 `ai_companion` main
+- `origin` = 新仓；`upstream` = `ai_companion`
 - 提交前缀：`feat(official):` / `fix(official):` / `docs(official):` / `test(official):`
-- 验收前不合并 main、不接自动部署
-- 不修改个人号版线上服务
-- 不同步开源仓（所有者手动）
 - 每次提交更新 `CHANGELOG.md`；会话结束更新 `docs/HANDOFF.md`
 - 任何 prompt 变更同步 `docs/prompt-changelog.md`
+- 不同步开源仓；开源仓仍由所有者手动处理
+- 不提交 `.env`、AppSecret、token、data、日志
 
 ---
 
@@ -798,10 +897,10 @@ official.mziran.cn {
 
 ```text
 开始 M0：
-1. 确认当前分支是 feat/official-bot，基线是 origin/main。
+1. 确认这是独立私有仓 warm_isle_official，origin 指向新仓，upstream 指向 ai_companion。
 2. 读 docs/official-bot-plan.md 与 docs/qqbot-official-capabilities.md。
-3. 先只做：分支/配置/新包骨架/官方账号表/Token 服务/WS 连接/文本 echo。
-4. 不要动 main 的个人号部署；不要实现群聊/频道/Qzone。
-5. M1 完成标准：测试官方测试号私聊 "ping" → 回复 "pong"。
+3. 先只做：新仓骨架/配置/新包/官方账号表/Token 服务/WS 连接/文本 echo。
+4. 不要动 ai_companion 的个人号部署；不要实现群聊/频道/Qzone。
+5. M1 完成标准：官方测试号私聊 "ping" → 回复 "pong"。
 6. 提交并汇报 commit hash。
 ```
