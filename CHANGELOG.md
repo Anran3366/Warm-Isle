@@ -1488,3 +1488,12 @@
 - 影响：后端 / 主动消息
 - 分支：main
 - 提交：待填
+
+## 2026-10-28 12:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：文档同步记忆 v2——STATUS 补 memories/episodes 数据布局与 00:05 夜间整理任务，HANDOFF 补 P1–P3 已完成项与 P4 待办，memory-design 状态改为已实现 P1–P3
+- 影响：文档
+- 分支：main
+- 提交：待填
+- 备注：本机（Mac）SSH 到生产 110.42.203.207 被拒（主机密钥已变、原 `mac-to-qqbot-server` 公钥未在 authorized_keys 中），部署与线上验证待拿到访问权限后补做

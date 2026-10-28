@@ -50,6 +50,9 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 开源发布 | Gitee <https://gitee.com/menran/warm_isle> · GitHub 镜像 <https://github.com/Anran3366/Warm-Isle>（AGPL-3.0，单提交快照；2026-10-27 重新脱敏同步） | `f8283dc` |
 | NapCat 稳定性 | 探活失败强断重连、心跳静默判活、离线消息补发、看门狗退避、镜像可钉版本 | 见 CHANGELOG 2026-10-26 10:15 |
 | 接入方式可选 | ProtocolBackend 抽象 + NapCat/SnowLuma 两套实现，后台选协议端建号 | 见 CHANGELOG 2026-10-26 13:52 |
+| 记忆 v2 P1 | memories/episodes 表、facts 迁移、检索注入（top 8~12 / ≤1200 字）、`/api/memories` | `928971f` |
+| 记忆 v2 P2 | 00:05 夜间整理：episode、可行动性打分、follow_up 规划、过期/衰减 | `f772464` |
+| 记忆 v2 P3 | 主动回忆接入主动消息（每天 2 条、关系类 1 条、同事件一次） | `c0f8d5a` |
 
 ### 进行中 / 待办
 
@@ -60,6 +63,8 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 每日备份 cron | 未做 | `docs/runbook.md` 有备份命令 |
 | 语音 4 小时冷却可配 | 未做 | 硬编码在 `ChatVoiceReplier` |
 | 第 3 个账号内存压力 | 观察中 | 关于页内存条 |
+| 记忆 v2 P4（知识库「设定」用途） | 未做，设计见 `docs/memory-design.md` §7 | `KnowledgeController` |
+| facts 双写一周后停写 | 未做，观察中 | `MemoryExtractor` |
 | GitHub 开源镜像 | ✅ 已通过 Gitee 镜像同步 | 每次 Gitee 更新后点一次镜像同步 |
 | Gitee 分支保护 | 待手动设置 | 管理 → 保护分支设置（分支名填 `main`） |
 | 开源仓后续同步 | 每次需所有者确认 | `scripts/sanitize-oss.sh` + 手动 push |
