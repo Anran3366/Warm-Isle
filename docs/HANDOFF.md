@@ -104,6 +104,18 @@ NPM_CONFIG_CACHE=/tmp/npmcache npm run build
 
 （`~/.npm` 可能被 root 占用，换一个 cache 目录即可）
 
+### 本机（Mac 会话）构建注意
+
+- `~/.m2` 与 `~/.npm` 在当前沙箱/权限下不可写，直接跑 `build-jar.sh` 会失败：
+  ```bash
+  NPM_CONFIG_CACHE=/tmp/npmcache \
+  MVN_EXTRA_ARGS="-Dmaven.repo.local=$PWD/.m2repo" \
+  bash deploy/linux/build-jar.sh
+  ```
+- 前端产物在 `src/main/resources/static/`（不入库），后端只跑 `mvn package` 会打出旧前端。
+- 本机到服务器的老公钥（`mac-to-qqbot-server`）已失效，主机密钥也变过；
+  临时用密码登录时用 `SSH_ASKPASS` 避免明文进 shell 历史。
+
 ### 部署顺序
 
 ```

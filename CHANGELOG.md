@@ -1506,3 +1506,11 @@
 - 分支：main
 - 提交：2d502fe
 - 备注：本机到服务器的原 SSH 公钥已失效（主机密钥变更），本次用密码登录完成部署；临时验证会话已从 global.db 删除
+
+## 2026-10-28 13:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：HANDOFF 补本机构建注意事项（npm/maven 缓存目录改写、build-jar.sh 必须、SSH 公钥失效说明）
+- 影响：文档
+- 分支：main
+- 提交：待填
