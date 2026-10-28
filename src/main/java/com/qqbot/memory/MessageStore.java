@@ -93,6 +93,24 @@ public class MessageStore {
         }
     }
 
+    /** 最近 N 条机器人回复（用于复读检测） */
+    public java.util.List<String> lastAssistantTexts(long qqId, int limit) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        String sql = "SELECT content FROM messages WHERE qq_id=? AND role='assistant' ORDER BY id DESC LIMIT ?";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setLong(1, qqId);
+            ps.setInt(2, Math.max(1, limit));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getString(1));
+                }
+            }
+        } catch (Exception e) {
+            // 读取失败按无历史处理
+        }
+        return out;
+    }
+
     /** 最近一条机器人回复内容（用于去重） */
     public String lastAssistantText(long qqId) {
         String sql = "SELECT content FROM messages WHERE qq_id=? AND role='assistant' ORDER BY id DESC LIMIT 1";

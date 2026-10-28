@@ -225,7 +225,7 @@ public class BotProperties {
         private String model = "deepseek-chat";
         private double temperature = 1.2;
         private int maxTokens = 400;
-        private int historyRounds = 20;
+        private int historyRounds = 10;
         /** 输入价格：元 / 百万 token */
         private double priceIn = 2.0;
         /** 输出价格：元 / 百万 token */

@@ -15,6 +15,13 @@
 
 ---
 
+## 2026-10-28 10:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：历史轮数默认 20 → 10（降低 token 与复读概率）；复读检测改为与最近 2 条机器人回复比较，相似度（二元组 Jaccard）≥ 0.8 自动重写一次
+- 影响：后端 / 配置 / 前端默认值
+- 提交：见本次提交
+
 ## 2026-10-28 10:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

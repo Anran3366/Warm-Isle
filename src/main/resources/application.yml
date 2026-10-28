@@ -23,7 +23,7 @@ qqbot:
     model: ${DEEPSEEK_MODEL:deepseek-chat}
     temperature: 1.0
     max-tokens: 300
-    history-rounds: 20
+    history-rounds: 10
   persona:
     name: ${BOT_NAME:小满}
   # 回复形态：像人发微信（拆条 + 打字延迟）

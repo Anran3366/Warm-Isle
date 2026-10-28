@@ -76,7 +76,7 @@ export const DEFAULT_SETTINGS: Settings = {
   model: 'deepseek-flash',
   temperature: 0.8,
   dailyBudget: 1.0,
-  contextRounds: 20,
+  contextRounds: 10,
   maxTokens: 400,
   vision: {
     enabled: true,

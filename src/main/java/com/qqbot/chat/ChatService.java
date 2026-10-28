@@ -221,28 +221,16 @@ public class ChatService {
         return replyText;
     }
 
-    /** 与最近一条回复高度相似（包含关系或重合度高）即视为复读 */
+    /** 与最近 2 条回复相似度 >= 0.8 视为复读 */
     private boolean looksRepeated(long userId, String text) {
         try {
-            String last = messages.lastAssistantText(userId);
-            if (last == null || text == null) {
-                return false;
-            }
-            String a = text.replaceAll("[\\s，。！？~～…、,.!?]", "");
-            String b = last.replaceAll("[\\s，。！？~～…、,.!?]", "");
-            if (a.isEmpty() || b.isEmpty()) {
-                return false;
-            }
-            if (a.equals(b) || b.contains(a) || a.contains(b)) {
-                return true;
-            }
-            int common = 0;
-            for (int i = 0; i < a.length(); i++) {
-                if (b.indexOf(a.charAt(i)) >= 0) {
-                    common++;
+            java.util.List<String> last = messages.lastAssistantTexts(userId, 2);
+            for (String prev : last) {
+                if (similarity(text, prev) >= 0.8) {
+                    return true;
                 }
             }
-            return common * 100 / Math.max(a.length(), b.length()) > 80;
+            return false;
         } catch (Exception e) {
             return false;
         }
