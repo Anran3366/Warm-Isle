@@ -65,6 +65,8 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 第 3 个账号内存压力 | 观察中 | 关于页内存条 |
 | 记忆 v2 P4（知识库「设定」用途） | 未做，设计见 `docs/memory-design.md` §7 | `KnowledgeController` |
 | facts 双写一周后停写 | 未做，观察中 | `MemoryExtractor` |
+| 主动消息免打扰时段 | **配置为 00:30–23:59，等于全天静默**（`push.quiet.*`），记忆主动回忆同样被压制；要验收「次日收到关心」需先在后台把免打扰改回 23:30–08:00 | 主动消息页 |
+| 可行动性阈值 0.7 偏严 | 夜间整理实测 14 个用户、27 条记忆，最高 0.68，暂无 follow_up；观察几天，若从不触发再调权重或阈值 | `NightlyMemoryService` |
 | GitHub 开源镜像 | ✅ 已通过 Gitee 镜像同步 | 每次 Gitee 更新后点一次镜像同步 |
 | Gitee 分支保护 | 待手动设置 | 管理 → 保护分支设置（分支名填 `main`） |
 | 开源仓后续同步 | 每次需所有者确认 | `scripts/sanitize-oss.sh` + 手动 push |

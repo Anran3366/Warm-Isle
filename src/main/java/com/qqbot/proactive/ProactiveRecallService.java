@@ -41,13 +41,25 @@ public class ProactiveRecallService {
     private static final int STALE_DAYS = 3;
     private static final String[] FORBIDDEN = {"记忆", "记录", "我记得", "记着"};
 
+    /** 文案生成（生产用 ProactiveComposer，测试可注入假实现） */
+    @FunctionalInterface
+    interface TextComposer {
+        String compose(long qqId, String situation, String topic);
+    }
+
     private final MemoryStore memories;
     private final MessageStore messages;
     private final ProactiveStore store;
-    private final ProactiveComposer composer;
+    private final TextComposer composer;
 
+    @org.springframework.beans.factory.annotation.Autowired
     public ProactiveRecallService(MemoryStore memories, MessageStore messages,
                                   ProactiveStore store, ProactiveComposer composer) {
+        this(memories, messages, store, composer::compose);
+    }
+
+    ProactiveRecallService(MemoryStore memories, MessageStore messages,
+                           ProactiveStore store, TextComposer composer) {
         this.memories = memories;
         this.messages = messages;
         this.store = store;
@@ -131,6 +143,10 @@ public class ProactiveRecallService {
         try {
             String text = composer.compose(qqId, situation, m.baseKey());
             if (text != null && !text.isBlank()) {
+                if (containsForbidden(text)) {
+                    // 宁可换成干净的兜底句，也不留「记忆/记录」字样
+                    return fallback(m);
+                }
                 return sanitize(text);
             }
         } catch (Exception e) {
