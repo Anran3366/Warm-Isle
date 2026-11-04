@@ -42,9 +42,9 @@
       </div>
       <div v-if="empty" class="empty-tip">
         <p>还没有记忆</p>
-        <span>聊几句，星球周围就会亮起来</span>
+        <span>聊几句，内核周围就会亮起来</span>
       </div>
-      <div class="hint">拖动旋转 · 滚轮缩放 · 点星星看详情 · 越靠近球面 = 记得越牢</div>
+      <div class="hint">拖动旋转 · 滚轮缩放 · 点星星看详情 · 越靠近内核 = 记得越牢</div>
 
       <transition name="slide">
         <aside v-if="selected" class="detail" :style="{ borderColor: colorOf(selected.type) }">
@@ -106,10 +106,12 @@ interface GraphResp {
   meta: { total: number; fading: number; pinned: number }
 }
 
-/** 球半径 / 最远的记忆离球面多远（强度 0 → 最远） */
-const R = 116
-const MAX_ORBIT = 210
-const CAMERA = 720
+/** 内核半径 / 最远的记忆离内核多远（强度 0 → 最远） */
+const CORE_R = 112
+const MAX_ORBIT = 215
+const CAMERA = 740
+/** 内核表面的粒子数：太少像点阵，太多像毛球 */
+const PARTICLE_COUNT = 900
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const search = ref('')
@@ -129,7 +131,6 @@ const meta = ref<{ total: number; fading: number; pinned: number }>({ total: 0, 
 const nodes = ref<GraphNode[]>([])
 const edges = ref<GraphEdge[]>([])
 
-/** 每颗星在球面上的方向 + 离球面的距离（强度决定） */
 interface Star extends GraphNode {
   ux: number
   uy: number
@@ -140,8 +141,11 @@ interface Star extends GraphNode {
 const stars = new Map<string, Star>()
 const screenPos = new Map<string, { x: number; y: number; r: number; z: number }>()
 
-let rotY = 0.4
-let rotX = -0.32
+/** 内核表面粒子：单位球上均匀撒点，带一点半径抖动，转起来像一层流动的壳 */
+let shell: { x: number; y: number; z: number; phase: number; size: number }[] = []
+
+let rotY = 0.3
+let rotX = -0.3
 let zoom = 1
 let dragging = false
 let moved = 0
@@ -161,8 +165,8 @@ function countOf(type: string) {
 }
 
 /**
- * 摆位：用 Fibonacci 球均匀撒方向；离球面的距离 = 强度。
- * 强度 1 → 贴着球面（10px），强度 0 → 飘到最外圈（210px）。
+ * 摆位：每条记忆按 Fibonacci 球取方向；离内核的距离 = 1 − strength。
+ * 强度 1 → 贴着内核（9px），强度 0 → 飘到最外圈（215px）。
  */
 function layout() {
   stars.clear()
@@ -174,7 +178,7 @@ function layout() {
     const r = Math.sqrt(Math.max(0, 1 - y * y))
     const phi = i * golden
     const s = Math.max(0, Math.min(1, node.strength))
-    const dist = 10 + Math.pow(1 - s, 1.35) * MAX_ORBIT
+    const dist = 9 + Math.pow(1 - s, 1.35) * MAX_ORBIT
     stars.set(node.id, {
       ...node,
       ux: Math.cos(phi) * r,
@@ -183,6 +187,23 @@ function layout() {
       dist
     })
   })
+}
+
+function buildShell() {
+  shell = []
+  const golden = Math.PI * (3 - Math.sqrt(5))
+  for (let i = 0; i < PARTICLE_COUNT; i++) {
+    const y = 1 - (i / (PARTICLE_COUNT - 1)) * 2
+    const r = Math.sqrt(Math.max(0, 1 - y * y))
+    const phi = i * golden
+    shell.push({
+      x: Math.cos(phi) * r,
+      y,
+      z: Math.sin(phi) * r,
+      phase: Math.random() * Math.PI * 2,
+      size: 0.55 + Math.random() * 0.9
+    })
+  }
 }
 
 function visible(n: GraphNode) {
@@ -202,9 +223,8 @@ function rot(x: number, y: number, z: number) {
   return { x: x1, y: y1, z: z2 }
 }
 
-/** 自适应：小窗口时整体缩小，保证最外圈的记忆也在画面里 */
 function fitScale() {
-  return Math.min(1, (Math.min(W, H) / 2 - 34) / (R + MAX_ORBIT))
+  return Math.min(1, (Math.min(W, H) / 2 - 40) / (CORE_R + MAX_ORBIT))
 }
 
 function project(p: { x: number; y: number; z: number }, cx: number, cy: number) {
@@ -223,9 +243,9 @@ function resize() {
   cv.height = H * dpr
   cv.style.width = `${W}px`
   cv.style.height = `${H}px`
-  dust = Array.from({ length: 260 }, () => ({
+  dust = Array.from({ length: 300 }, () => ({
     x: Math.random(), y: Math.random(), r: Math.random() * 1 + 0.2,
-    a: Math.random() * 0.5 + 0.06, p: Math.random() * 6.28
+    a: Math.random() * 0.5 + 0.05, p: Math.random() * 6.28
   }))
 }
 
@@ -242,17 +262,18 @@ function draw() {
 
   const cx = W / 2
   const cy = H / 2
+  const t = Date.now() / 1000
 
-  // 背景
-  const bg = ctx.createRadialGradient(cx, cy, 40, cx, cy, Math.max(W, H) * 0.72)
-  bg.addColorStop(0, '#101733')
-  bg.addColorStop(1, '#04060d')
+  if (autoRotate.value && !dragging) rotY += 0.0024
+
+  const bg = ctx.createRadialGradient(cx, cy, 60, cx, cy, Math.max(W, H) * 0.7)
+  bg.addColorStop(0, '#0a1226')
+  bg.addColorStop(1, '#03050b')
   ctx.fillStyle = bg
   ctx.fillRect(0, 0, W, H)
 
-  const t = Date.now() / 1000
   for (const d of dust) {
-    ctx.globalAlpha = d.a * (0.6 + 0.4 * Math.sin(t * 1.3 + d.p))
+    ctx.globalAlpha = d.a * (0.55 + 0.45 * Math.sin(t * 1.2 + d.p))
     ctx.fillStyle = '#cdd8ff'
     ctx.beginPath()
     ctx.arc(d.x * W, d.y * H, d.r, 0, Math.PI * 2)
@@ -260,47 +281,150 @@ function draw() {
   }
   ctx.globalAlpha = 1
 
-  if (autoRotate.value && !dragging) rotY += 0.0026
+  drawHud(ctx, cx, cy, t)
+  drawShell(ctx, cx, cy, t)
+  drawArcs(ctx, cx, cy, t)
+  drawNodes(ctx, cx, cy, t)
 
-  // 球体：径向渐变 + 经纬线
-  const sphereR = R * zoom * fitScale() * 1.02
-  const glow = ctx.createRadialGradient(cx - sphereR * 0.3, cy - sphereR * 0.35, sphereR * 0.1, cx, cy, sphereR * 1.25)
-  glow.addColorStop(0, 'rgba(96, 165, 250, 0.30)')
-  glow.addColorStop(0.55, 'rgba(37, 78, 140, 0.28)')
-  glow.addColorStop(1, 'rgba(6, 12, 24, 0)')
-  ctx.fillStyle = glow
-  ctx.beginPath()
-  ctx.arc(cx, cy, sphereR * 1.25, 0, Math.PI * 2)
-  ctx.fill()
+  raf = requestAnimationFrame(draw)
+}
 
-  const body = ctx.createRadialGradient(cx - sphereR * 0.35, cy - sphereR * 0.4, sphereR * 0.08, cx, cy, sphereR)
-  body.addColorStop(0, '#1b3556')
-  body.addColorStop(0.55, '#0e2038')
-  body.addColorStop(1, '#071019')
+/** 机械 HUD：外圈刻度、四角括号、状态文字 */
+function drawHud(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  const ringR = CORE_R * zoom * fitScale() * 1.42
+  ctx.save()
+  ctx.translate(cx, cy)
+  ctx.rotate(t * 0.05)
+  for (let i = 0; i < 96; i++) {
+    const a = (i / 96) * Math.PI * 2
+    const long = i % 8 === 0
+    const r1 = ringR
+    const r2 = ringR + (long ? 9 : 4)
+    ctx.strokeStyle = long ? 'rgba(126, 232, 250, 0.42)' : 'rgba(126, 232, 250, 0.16)'
+    ctx.lineWidth = long ? 1.2 : 0.8
+    ctx.beginPath()
+    ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1)
+    ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2)
+    ctx.stroke()
+  }
+  ctx.restore()
+
+  const pad = 18
+  const len = 26
+  ctx.strokeStyle = 'rgba(126, 232, 250, 0.28)'
+  ctx.lineWidth = 1.2
+  const corners = [
+    [pad, pad, 1, 1], [W - pad, pad, -1, 1],
+    [pad, H - pad, 1, -1], [W - pad, H - pad, -1, -1]
+  ]
+  for (const [x, y, sx, sy] of corners) {
+    ctx.beginPath()
+    ctx.moveTo(x + sx * len, y)
+    ctx.lineTo(x, y)
+    ctx.lineTo(x, y + sy * len)
+    ctx.stroke()
+  }
+
+  ctx.font = '11px ui-monospace, SFMono-Regular, Menlo, monospace'
+  ctx.textBaseline = 'top'
+  ctx.fillStyle = 'rgba(126, 232, 250, 0.55)'
+  ctx.fillText('MEMORY CORE', pad + 10, pad + 12)
+  ctx.fillStyle = 'rgba(160, 190, 220, 0.45)'
+  ctx.fillText(`NODES ${String(meta.value.total).padStart(3, '0')}`, pad + 10, pad + 30)
+  const avg = nodes.value.length
+    ? nodes.value.reduce((s, n) => s + n.strength, 0) / nodes.value.length
+    : 0
+  ctx.fillText(`SYNC ${(avg * 100).toFixed(1)}%`, pad + 10, pad + 46)
+  ctx.fillText(`ROT ${(((rotY * 180) / Math.PI) % 360).toFixed(1)}°`, pad + 10, pad + 62)
+}
+
+/** 内核：背面粒子 → 球体 → 正面粒子 → 扫描环 */
+function drawShell(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  const R = CORE_R
+  const back: { x: number; y: number; s: number; a: number }[] = []
+  const front: { x: number; y: number; s: number; a: number }[] = []
+
+  for (const p of shell) {
+    const wobble = 1 + Math.sin(t * 0.9 + p.phase) * 0.012
+    const q = rot(p.x * R * wobble, p.y * R * wobble, p.z * R * wobble)
+    const pr = project(q, cx, cy)
+    const depth = q.z / R
+    const twinkle = 0.7 + 0.3 * Math.sin(t * 2.1 + p.phase)
+    const alpha = (depth > 0 ? 0.12 : 0.55) * twinkle * (1 - Math.abs(depth) * 0.25)
+    const size = p.size * pr.s * (depth > 0 ? 0.85 : 1)
+    ;(depth > 0 ? back : front).push({ x: pr.x, y: pr.y, s: size, a: alpha })
+  }
+
+  for (const p of back) {
+    ctx.fillStyle = `rgba(96, 170, 220, ${Math.max(0, p.a)})`
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  const sphereR = R * zoom * fitScale() * 0.99
+  const body = ctx.createRadialGradient(cx - sphereR * 0.32, cy - sphereR * 0.36, sphereR * 0.05, cx, cy, sphereR)
+  body.addColorStop(0, 'rgba(22, 52, 84, 0.96)')
+  body.addColorStop(0.6, 'rgba(10, 24, 42, 0.97)')
+  body.addColorStop(1, 'rgba(5, 10, 18, 0.98)')
   ctx.fillStyle = body
   ctx.beginPath()
   ctx.arc(cx, cy, sphereR, 0, Math.PI * 2)
   ctx.fill()
-  ctx.strokeStyle = 'rgba(126, 232, 250, 0.55)'
+
+  ctx.strokeStyle = 'rgba(126, 232, 250, 0.5)'
   ctx.lineWidth = 1.2
   ctx.stroke()
 
-  drawGrid(ctx, cx, cy)
+  const rim = ctx.createRadialGradient(cx, cy, sphereR * 0.86, cx, cy, sphereR * 1.22)
+  rim.addColorStop(0, 'rgba(96, 165, 250, 0)')
+  rim.addColorStop(0.45, 'rgba(96, 165, 250, 0.12)')
+  rim.addColorStop(1, 'rgba(96, 165, 250, 0)')
+  ctx.fillStyle = rim
+  ctx.beginPath()
+  ctx.arc(cx, cy, sphereR * 1.22, 0, Math.PI * 2)
+  ctx.fill()
 
-  // 连线 + 节点，按深度排序（远的先画）
+  for (const p of front) {
+    ctx.fillStyle = `rgba(170, 235, 255, ${Math.max(0, p.a)})`
+    ctx.beginPath()
+    ctx.arc(p.x, p.y, p.s, 0, Math.PI * 2)
+    ctx.fill()
+  }
+
+  // 扫描环：绕赤道转的一圈光，只画前半圈
+  const scanStart = t * 0.35
+  let prev: { x: number; y: number; z: number } | null = null
+  for (let i = 0; i <= 180; i++) {
+    const a = scanStart + (i / 180) * Math.PI * 2
+    const q = rot(Math.cos(a) * R * 1.01, 0, Math.sin(a) * R * 1.01)
+    const pr = project(q, cx, cy)
+    if (prev && q.z < 0 && prev.z < 0) {
+      ctx.strokeStyle = `rgba(126, 232, 250, ${0.05 + 0.22 * (i / 180)})`
+      ctx.lineWidth = 1.4
+      ctx.beginPath()
+      ctx.moveTo(prev.x, prev.y)
+      ctx.lineTo(pr.x, pr.y)
+      ctx.stroke()
+    }
+    prev = { x: pr.x, y: pr.y, z: q.z }
+  }
+}
+
+/** 记忆连线：从内核表面弧出去，越远的越淡；强度高的带流动光点 */
+function drawArcs(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
   const list: { star: Star; p: { x: number; y: number; z: number }; a: { x: number; y: number; z: number } }[] = []
   for (const star of stars.values()) {
     if (!visible(star)) continue
-    const orbit = R + star.dist
+    const orbit = CORE_R + star.dist
     list.push({
       star,
       p: rot(star.ux * orbit, star.uy * orbit, star.uz * orbit),
-      a: rot(star.ux * R, star.uy * R, star.uz * R)
+      a: rot(star.ux * CORE_R, star.uy * CORE_R, star.uz * CORE_R)
     })
   }
   list.sort((m, n) => n.p.z - m.p.z)
 
-  screenPos.clear()
   for (const item of list) {
     const { star } = item
     const P = project(item.p, cx, cy)
@@ -309,41 +433,73 @@ function draw() {
     const s = Math.max(0.04, star.strength)
     const color = star.status !== 'active' ? '#5b6472' : colorOf(star.type)
 
-    // 连到球面的一条「刺」，越远越淡
-    ctx.strokeStyle = hexA(color, (back ? 0.10 : 0.30) * (0.25 + 0.75 * s))
-    ctx.lineWidth = Math.max(0.5, 1.1 * P.s)
+    const mx = (A.x + P.x) / 2
+    const my = (A.y + P.y) / 2
+    const ox = mx - cx
+    const oy = my - cy
+    const olen = Math.hypot(ox, oy) || 1
+    const bulge = Math.min(46, Math.hypot(P.x - A.x, P.y - A.y) * 0.22)
+    const cxp = mx + (ox / olen) * bulge
+    const cyp = my + (oy / olen) * bulge
+
+    ctx.strokeStyle = hexA(color, (back ? 0.07 : 0.24) * (0.2 + 0.8 * s))
+    ctx.lineWidth = Math.max(0.5, 0.9 * P.s)
     ctx.beginPath()
     ctx.moveTo(A.x, A.y)
-    ctx.lineTo(P.x, P.y)
+    ctx.quadraticCurveTo(cxp, cyp, P.x, P.y)
     ctx.stroke()
 
-    // 球面上的锚点
-    ctx.fillStyle = hexA(color, back ? 0.18 : 0.5)
+    if (!back && star.strength > 0.55) {
+      const u = (t * 0.35 + (star.id.charCodeAt(0) % 10) / 10) % 1
+      const v = 1 - u
+      const px = v * v * A.x + 2 * v * u * cxp + u * u * P.x
+      const py = v * v * A.y + 2 * v * u * cyp + u * u * P.y
+      ctx.fillStyle = hexA(color, 0.85)
+      ctx.beginPath()
+      ctx.arc(px, py, 1.6 * P.s, 0, Math.PI * 2)
+      ctx.fill()
+    }
+  }
+}
+
+function drawNodes(ctx: CanvasRenderingContext2D, cx: number, cy: number, t: number) {
+  screenPos.clear()
+  for (const star of stars.values()) {
+    if (!visible(star)) continue
+    const orbit = CORE_R + star.dist
+    const q = rot(star.ux * orbit, star.uy * orbit, star.uz * orbit)
+    const P = project(q, cx, cy)
+    const A = project(rot(star.ux * CORE_R, star.uy * CORE_R, star.uz * CORE_R), cx, cy)
+    const back = q.z > 0
+    const s = Math.max(0.04, star.strength)
+    const color = star.status !== 'active' ? '#5b6472' : colorOf(star.type)
+
+    ctx.fillStyle = hexA(color, back ? 0.16 : 0.5)
     ctx.beginPath()
-    ctx.arc(A.x, A.y, Math.max(0.8, 1.6 * P.s), 0, Math.PI * 2)
+    ctx.arc(A.x, A.y, Math.max(0.7, 1.4 * P.s), 0, Math.PI * 2)
     ctx.fill()
 
-    // 星体光晕
     const r = (2 + star.importance * 2.2) * P.s * (0.6 + 0.6 * s)
     const halo = ctx.createRadialGradient(P.x, P.y, 0, P.x, P.y, r * 5)
-    halo.addColorStop(0, hexA(color, (back ? 0.22 : 0.6) * s))
-    halo.addColorStop(0.35, hexA(color, (back ? 0.07 : 0.2) * s))
+    halo.addColorStop(0, hexA(color, (back ? 0.2 : 0.62) * s))
+    halo.addColorStop(0.35, hexA(color, (back ? 0.06 : 0.18) * s))
     halo.addColorStop(1, hexA(color, 0))
     ctx.fillStyle = halo
     ctx.beginPath()
     ctx.arc(P.x, P.y, r * 5, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = hexA(color, (back ? 0.3 : 0.5) + 0.5 * s)
+    ctx.fillStyle = hexA(color, (back ? 0.28 : 0.5) + 0.5 * s)
     ctx.beginPath()
     ctx.arc(P.x, P.y, r, 0, Math.PI * 2)
     ctx.fill()
 
     if (star.pinned) {
+      const pr = r + 3 + Math.sin(t * 3) * 1.2
       ctx.strokeStyle = 'rgba(255, 214, 102, 0.85)'
       ctx.lineWidth = 1.2
       ctx.beginPath()
-      ctx.arc(P.x, P.y, r + 3, 0, Math.PI * 2)
+      ctx.arc(P.x, P.y, pr, 0, Math.PI * 2)
       ctx.stroke()
     }
     if (selected.value?.id === star.id) {
@@ -354,50 +510,7 @@ function draw() {
       ctx.stroke()
     }
 
-    screenPos.set(star.id, { x: P.x, y: P.y, r: Math.max(6, r + 4), z: P.z })
-  }
-
-  raf = requestAnimationFrame(draw)
-}
-
-function drawGrid(ctx: CanvasRenderingContext2D, cx: number, cy: number) {
-  const step = 0.02
-  ctx.lineWidth = 0.7
-  // 纬线
-  for (let lat = -60; lat <= 60; lat += 30) {
-    const phi = (lat * Math.PI) / 180
-    let prev: { x: number; y: number; z: number } | null = null
-    for (let lon = 0; lon <= 360; lon += 3) {
-      const th = (lon * Math.PI) / 180
-      const p = rot(Math.cos(th) * Math.cos(phi) * R, Math.sin(phi) * R, Math.sin(th) * Math.cos(phi) * R)
-      const q = project(p, cx, cy)
-      if (prev && p.z < 0 && prev.z < 0) {
-        ctx.strokeStyle = 'rgba(126, 232, 250, 0.22)'
-        ctx.beginPath()
-        ctx.moveTo(prev.x, prev.y)
-        ctx.lineTo(q.x, q.y)
-        ctx.stroke()
-      }
-      prev = { ...q, z: p.z }
-    }
-  }
-  // 经线
-  for (let lon = 0; lon < 180; lon += 30) {
-    const th = (lon * Math.PI) / 180
-    let prev: { x: number; y: number; z: number } | null = null
-    for (let lat = -90; lat <= 90; lat += 3) {
-      const phi = (lat * Math.PI) / 180
-      const p = rot(Math.cos(th) * Math.cos(phi) * R, Math.sin(phi) * R, Math.sin(th) * Math.cos(phi) * R)
-      const q = project(p, cx, cy)
-      if (prev && p.z < 0 && prev.z < 0) {
-        ctx.strokeStyle = 'rgba(126, 232, 250, 0.16)'
-        ctx.beginPath()
-        ctx.moveTo(prev.x, prev.y)
-        ctx.lineTo(q.x, q.y)
-        ctx.stroke()
-      }
-      prev = { ...q, z: p.z }
-    }
+    screenPos.set(star.id, { x: P.x, y: P.y, r: Math.max(6, r + 4), z: q.z })
   }
 }
 
@@ -446,8 +559,8 @@ function onClick(e: MouseEvent) {
 }
 function resetView() {
   zoom = 1
-  rotY = 0.4
-  rotX = -0.32
+  rotY = 0.3
+  rotX = -0.3
 }
 function toggleLayer(type: string) {
   const next = new Set(hidden.value)
@@ -465,7 +578,7 @@ async function togglePin(n: GraphNode) {
     if (s) {
       s.pinned = n.pinned
       s.strength = n.strength
-      s.dist = 10 + Math.pow(1 - n.strength, 1.35) * MAX_ORBIT
+      s.dist = 9 + Math.pow(1 - n.strength, 1.35) * MAX_ORBIT
     }
     ElMessage.success(n.pinned ? '已钉住，这条不会再忘' : '已取消钉住')
   } catch (e) {
@@ -495,6 +608,7 @@ async function load() {
 }
 
 onMounted(() => {
+  buildShell()
   resize()
   load()
   draw()
@@ -515,7 +629,7 @@ onBeforeUnmount(() => {
 .stat b { color: #e6edf7; }
 .stat.fading b { color: #f0b45a; }
 .stat.pinned b { color: #ffd166; }
-.stage { position: relative; flex: 1; overflow: hidden; padding: 0; background: #04060d; min-height: 460px; }
+.stage { position: relative; flex: 1; overflow: hidden; padding: 0; background: #03050b; min-height: 460px; }
 .stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
 .stage canvas:active { cursor: grabbing; }
 .legend { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 6px; font-size: 12px; }

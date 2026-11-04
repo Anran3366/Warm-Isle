@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-04 17:32
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆星图视觉再改一版——内核改成 900 个发光粒子组成的自转球壳，加外圈 HUD 刻度、四角括号、
+  MEMORY CORE/NODES/SYNC/ROT 状态字、绕赤道的扫描环；记忆连线由直线改成向外鼓起的弧线，
+  强度 >0.55 的记忆有光点沿弧线往内核流动
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-11-04 17:28
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
