@@ -1690,4 +1690,4 @@
 - 变更：清理服务器 Docker 闲置资源——删除已停的 napcat / wsproxy 容器与镜像、无用的 maven 镜像，prune 构建缓存；磁盘 30G→25G（释放约 5G）。新增 `deploy/linux/prune.sh` 与 runbook §12，规定部署后/每周清理悬空镜像与构建缓存（保留 2G）
 - 影响：部署 / 运维 / 文档
 - 分支：main
-- 提交：待填
+- 提交：59b3b27
