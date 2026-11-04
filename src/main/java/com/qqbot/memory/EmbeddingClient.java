@@ -40,7 +40,11 @@ public class EmbeddingClient {
             base = "http://127.0.0.1:8081";
         }
         this.url = base.replaceAll("/+$", "") + "/embed";
-        this.http = HttpClient.newBuilder().connectTimeout(TIMEOUT).build();
+        // uvicorn 对 h2c 升级支持不完整，强制 HTTP/1.1
+        this.http = HttpClient.newBuilder()
+                .version(HttpClient.Version.HTTP_1_1)
+                .connectTimeout(TIMEOUT)
+                .build();
     }
 
     /** 批量向量化；失败返回空列表（调用方按无向量处理） */
@@ -70,10 +74,12 @@ public class EmbeddingClient {
         List<float[]> out = new ArrayList<>();
         try {
             String body = mapper.writeValueAsString(Map.of("texts", batch));
+            byte[] payload = body.getBytes(StandardCharsets.UTF_8);
             HttpRequest req = HttpRequest.newBuilder(URI.create(url))
                     .timeout(TIMEOUT)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8))
+                    .header("Content-Type", "application/json; charset=utf-8")
+                    .header("Accept", "application/json")
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(payload))
                     .build();
             HttpResponse<String> resp = http.send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (resp.statusCode() != 200) {
