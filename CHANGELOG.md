@@ -15,6 +15,14 @@
 
 ---
 
+## 2026-11-04 17:40
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：修正文档里过期的「push.quiet 全天静默」结论——实际 2026-10-28 已改为 00:30–07:00（后台可核对）；
+  冻结的旧结论导致会话误判生日/主动回忆发不出去，HANDOFF 与 memory-design 同步更新
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-11-04 17:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
