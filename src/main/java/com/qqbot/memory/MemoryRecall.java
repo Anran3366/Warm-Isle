@@ -42,12 +42,23 @@ public class MemoryRecall {
     /** 新鲜度半衰期（天） */
     private static final double FRESH_HALF_LIFE = 30.0;
 
+    /** 语义召回阈值：bge-small 的无关句通常在 0.3 左右，0.45 以上才当命中 */
+    private static final double VECTOR_MIN = 0.45;
+
     private final MemoryStore store;
+    private final MemoryVectorService vectors;
     /** 已做过 facts 迁移的 (账号:QQ)，懒迁移只跑一次 */
     private final Set<String> migrated = ConcurrentHashMap.newKeySet();
 
-    public MemoryRecall(MemoryStore store) {
+    /** 测试用：不接向量服务，只走关键词 */
+    MemoryRecall(MemoryStore store) {
+        this(store, null);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public MemoryRecall(MemoryStore store, MemoryVectorService vectors) {
         this.store = store;
+        this.vectors = vectors;
     }
 
     /** 检索结果：记忆 + 各分项，便于后台/日志核对 */
@@ -78,6 +89,21 @@ public class MemoryRecall {
         }
 
         Set<String> tokens = tokens(userText);
+        // 语义向量：失败/超时就是 null，自动退回纯关键词
+        Map<Long, float[]> vecMap = Map.of();
+        float[] queryVec = null;
+        if (vectors != null) {
+            try {
+                queryVec = vectors.queryVector(userText);
+                if (queryVec != null) {
+                    vecMap = vectors.vectorsOf(qqId);
+                }
+            } catch (Exception e) {
+                log.debug("向量召回不可用，退回关键词: {}", e.getMessage());
+                queryVec = null;
+                vecMap = Map.of();
+            }
+        }
         List<Scored> scored = new ArrayList<>();
         double bestRelevance = 0;
         for (Memory m : all) {
@@ -85,6 +111,11 @@ public class MemoryRecall {
                 continue;
             }
             double rel = relevance(tokens, m);
+            if (queryVec != null && !vecMap.isEmpty()) {
+                float[] mv = vecMap.get(m.id());
+                double cos = MemoryVectorService.cosine(queryVec, mv);
+                rel = blend(rel, cos);
+            }
             bestRelevance = Math.max(bestRelevance, rel);
             double fresh = freshness(m.lastConfirmed());
             double score = 0.5 * rel + 0.3 * clamp(m.importance()) + 0.2 * fresh;
@@ -229,6 +260,14 @@ public class MemoryRecall {
             }
         }
         return false;
+    }
+
+    /** 关键词相关度和语义相似度融合；余弦太低视为无贡献 */
+    static double blend(double keyword, double cosine) {
+        if (cosine < VECTOR_MIN) {
+            return keyword;
+        }
+        return Math.max(keyword, 0.5 * keyword + 0.5 * cosine);
     }
 
     /** 新鲜度：指数衰减，今天≈1，30 天≈0.5 */

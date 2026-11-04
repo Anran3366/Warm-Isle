@@ -78,6 +78,16 @@ public class Db {
             "CREATE INDEX IF NOT EXISTS idx_memories_type ON memories(qq_id, type, status)",
             "CREATE INDEX IF NOT EXISTS idx_memories_follow ON memories(qq_id, follow_up_state, follow_up_at)",
             """
+            CREATE TABLE IF NOT EXISTS memory_vectors (
+              memory_id INTEGER PRIMARY KEY,
+              qq_id INTEGER NOT NULL,
+              dim INTEGER NOT NULL,
+              vec BLOB NOT NULL,
+              updated_at TEXT NOT NULL
+            )
+            """,
+            "CREATE INDEX IF NOT EXISTS idx_memory_vectors_qq ON memory_vectors(qq_id)",
+            """
             CREATE TABLE IF NOT EXISTS episodes (
               id INTEGER PRIMARY KEY AUTOINCREMENT,
               qq_id INTEGER NOT NULL,

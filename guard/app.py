@@ -9,6 +9,7 @@ OCR 仍用 rapidocr（CPU，模型很小，几十毫秒）。
   GET  /health     -> 模型与 provider 状态
   POST /check      -> multipart file
   POST /check_json -> {"image_base64": "..."}
+  POST /embed      -> {"texts": ["..."]}  文本向量（bge-small-zh，512 维，已 L2 归一化）
 """
 
 import base64
@@ -40,6 +41,10 @@ CLIP_MODEL = os.environ.get("GUARD_CLIP_MODEL", "openai/clip-vit-base-patch32")
 NSFW_THRESHOLD = float(os.environ.get("GUARD_NSFW_THRESHOLD", "0.85"))
 CLIP_THRESHOLD = float(os.environ.get("GUARD_CLIP_THRESHOLD", "0.90"))
 OCR_ENABLED = os.environ.get("GUARD_OCR_ENABLED", "1") == "1"
+# 文本向量模型（bge-small-zh-v1.5 导出的 ONNX + tokenizer），放在 models/bge-zh/
+EMBED_DIR = os.environ.get("GUARD_EMBED_DIR", os.path.join(ONNX_DIR, "bge-zh"))
+EMBED_MAX_LEN = int(os.environ.get("GUARD_EMBED_MAX_LEN", "128"))
+EMBED_BATCH = int(os.environ.get("GUARD_EMBED_BATCH", "32"))
 USE_GPU = os.environ.get("GUARD_USE_GPU", "1") == "1"
 
 def _resolve_providers() -> list:
@@ -56,6 +61,10 @@ def _resolve_providers() -> list:
 
 
 PROVIDERS = _resolve_providers()
+
+class EmbedRequest(BaseModel):
+    texts: list[str]
+
 
 DOC_KEYWORDS = [
     "身份证", "居民身份证", "公民身份号码", "银行卡", "信用卡", "储蓄卡", "有效期",
@@ -194,6 +203,46 @@ def _check_ocr(img: Image.Image):
         detail["card_ratio"] = round(ratio, 3)
         return True, 0.6, detail
     return False, 0.0, detail
+
+
+def _embed():
+    """懒加载 bge-small-zh 的 ONNX 会话与 tokenizer。"""
+    st = _state.get("embed")
+    if st is not None:
+        return st
+    model_path = os.path.join(EMBED_DIR, "model.onnx")
+    if not os.path.exists(model_path):
+        raise FileNotFoundError(f"embedding 模型不存在: {model_path}")
+    sess = ort.InferenceSession(model_path, providers=["CPUExecutionProvider"])
+    from transformers import AutoTokenizer
+    tok = AutoTokenizer.from_pretrained(EMBED_DIR)
+    st = {"sess": sess, "tok": tok}
+    _state["embed"] = st
+    print(f"[embed] loaded {model_path}", flush=True)
+    return st
+
+
+@app.post("/embed")
+def embed(req: EmbedRequest):
+    texts = [str(t or "") for t in (req.texts or [])][:EMBED_BATCH]
+    if not texts:
+        return {"vectors": [], "dim": 0}
+    try:
+        st = _embed()
+    except Exception as e:
+        return JSONResponse({"code": "NO_EMBED_MODEL", "message": str(e)}, status_code=503)
+    tok, sess = st["tok"], st["sess"]
+    enc = tok(texts, padding=True, truncation=True, max_length=EMBED_MAX_LEN, return_tensors="np")
+    ids = enc["input_ids"].astype(np.int64)
+    mask = enc["attention_mask"].astype(np.int64)
+    types = enc.get("token_type_ids")
+    types = types.astype(np.int64) if types is not None else np.zeros_like(ids)
+    out = sess.run(None, {"input_ids": ids, "attention_mask": mask, "token_type_ids": types})[0]
+    vecs = out[:, 0, :]                       # CLS pooling（bge 的 1_Pooling 配置）
+    norm = np.linalg.norm(vecs, axis=1, keepdims=True)
+    vecs = vecs / np.clip(norm, 1e-8, None)
+    return {"vectors": vecs.astype(float).tolist(), "dim": int(vecs.shape[1]),
+            "model": "bge-small-zh-v1.5"}
 
 
 @app.get("/health")

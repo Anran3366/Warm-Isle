@@ -1657,3 +1657,12 @@
 - 分支：main
 - 提交：12bd080
 - 备注：处理接口限定 00:05–06:05，本次临时加 `KNOWLEDGE_ALLOW_ANYTIME=true` 重启处理后已还原
+
+## 2026-11-04 14:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：RAG 第一步——imageguard 增加 `POST /embed`（bge-small-zh-v1.5 ONNX，512 维、L2 归一化，CPU 推理）；Java 侧新增 `EmbeddingClient` / `MemoryVectorService`（启动 + 每 10 分钟对账式补向量）、`memory_vectors` 表，`MemoryRecall` 融合关键词与余弦（<0.45 视为噪声）；向量服务不可用自动退回关键词
+- 影响：后端 / 记忆检索 / guard
+- 分支：main
+- 提交：待填
+- 备注：模型 92MB 放在 `deploy/linux/data/guard/models/bge-zh/`（不入库）；向量计算在 Java 侧做（当前每账号 <500 条，cosine 约 1ms），暂未引入 sqlite-vec 扩展
