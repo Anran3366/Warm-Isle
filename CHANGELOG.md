@@ -15,6 +15,14 @@
 
 ---
 
+## 2026-11-04 17:28
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆星图 UI 重做为「自转星球」——canvas 里画一个带经纬线的球体，记忆按强度由近及远分布在球外，
+  球面到记忆拉一条连线；拖动旋转、滚轮缩放、点击看详情，弱记忆飘远并变暗
+- 影响：前端
+- 提交：见本次提交
+
 ## 2026-11-04 17:40
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
