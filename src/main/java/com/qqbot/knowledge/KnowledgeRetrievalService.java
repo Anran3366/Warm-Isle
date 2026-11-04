@@ -16,7 +16,7 @@ public class KnowledgeRetrievalService {
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeRetrievalService.class);
     private static final int TOP_K = 3;
-    private static final int MIN_SCORE = 6;
+    private static final int MIN_SCORE = 3;
     private static final int MAX_CHARS = 900;
 
     private final KnowledgeStore store;

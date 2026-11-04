@@ -335,12 +335,13 @@ public class KnowledgeStore {
             return out;
         }
         String[] terms = q.replaceAll("[\\p{Punct}\\s]+", " ").trim().split("\\s+");
-        StringBuilder where = new StringBuilder(" WHERE d.enabled=1");
+        // 只有「资料」类文档参与对话检索；台词/风格语料永远不进来
+        StringBuilder where = new StringBuilder(" WHERE d.enabled=1 AND d.parse_type='raw'");
         if (category != null && !category.isBlank() && !"all".equals(category)) {
             where.append(" AND d.category=?");
         }
         String sql = "SELECT c.id, c.doc_id, c.category, c.kind, c.text FROM knowledge_chunks c"
-                + " JOIN knowledge_docs d ON d.id=c.doc_id" + where + " LIMIT 2000";
+                + " JOIN knowledge_docs d ON d.id=c.doc_id" + where + " LIMIT 5000";
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             int idx = 1;
             if (category != null && !category.isBlank() && !"all".equals(category)) {
