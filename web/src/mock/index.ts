@@ -254,6 +254,21 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
         fading: strength < 0.35, recurMd: i === 0 ? '10-26' : null
       }
     })
+    const types = ['relation', 'profile', 'event', 'world']
+    const seeds = ['加班', '面试', '生日', '搬家', '猫', '咖啡', '失眠', '出差', '考研', '看海',
+      '妈妈', '感冒', '房租', '吉他', '跑步', '火锅', '加班到十点', '换了工作', '喜欢的歌', '周末']
+    for (let i = 0; i < 120; i++) {
+      const type = types[i % types.length]
+      const key = seeds[i % seeds.length] + (i > 19 ? '·' + (i + 1) : '')
+      const strength = Math.max(0.08, 0.95 - ((i * 37) % 88) / 100)
+      nodes.push({
+        id: 'demo-' + i, type, subject: 'user', key,
+        value: key + '这件事，她记得一些细节', importance: 0.3 + ((i * 17) % 60) / 100,
+        confidence: 0.8, emotion: 0, strength, pinned: i % 31 === 0,
+        status: 'active', recallCount: i % 7, firstSeen: day(-i), lastConfirmed: day(-(i % 20)),
+        fading: strength < 0.35, recurMd: null
+      })
+    }
     const edges = nodes.slice(1).map((n, i) => ({
       a: nodes[0].id, b: n.id, w: 0.3 + ((i * 7) % 50) / 100, kind: 'subject'
     }))
