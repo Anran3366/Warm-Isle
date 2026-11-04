@@ -1655,5 +1655,5 @@
 - 变更：重建知识库语料——清空旧的 all.txt（11320 条切片，备份 `backup/shared-20261104-1343.db`），用魔搭 `Moemuu/Muice-Dataset` 重新整理：过滤写作任务/AI 自指/直播梗/复读/超长句，只保留 620 条助手口吻短句（平均 23 字），以「我：…」单行格式上传为 `muice-style.txt`（parseType=style），入库 620 条 style、0 条 content；`style.rotation` 已轮换为新样本
 - 影响：知识库 / 提示词风格样本
 - 分支：main
-- 提交：待填
+- 提交：12bd080
 - 备注：处理接口限定 00:05–06:05，本次临时加 `KNOWLEDGE_ALLOW_ANYTIME=true` 重启处理后已还原
