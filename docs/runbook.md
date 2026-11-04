@@ -168,7 +168,19 @@ cd web && npm ci && npm run build
 
 不要再在本地注册 NSSM 服务或跑 NapCat——运行时统一在云端。
 
-## 12. NapCat 稳定性（掉线排查）
+## 12. 构建产物清理
+
+每次 `docker compose up --build` 都会产生新的镜像层与构建缓存，长期不清理会把磁盘吃满
+（2026-11-04 一次清出约 5G）。
+
+```bash
+bash deploy/linux/prune.sh     # 悬空镜像 + 构建缓存（保留 2G）
+```
+
+建议：每次部署后跑一次；或每周一次。注意不要用 `docker system prune -a --volumes`，
+它会删掉未使用的镜像和卷（napcat、snowluma 这类重新拉取要很久）。
+
+## 13. NapCat 稳定性（掉线排查）
 
 ### 先分清三种“断”
 
