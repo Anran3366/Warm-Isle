@@ -1673,5 +1673,5 @@
 - 变更：知识库补入 LCCC 语料——`AI-ModelScope/Slim-LCCC-zh`（10K 会话、15,413 条 gpt 回复），过滤后取 4,000 条 6~40 字短句，以「我：…」上传为 `lccc-style.txt`（parseType=style）；现共 4,620 条 style、0 条 content，风格样本已重新轮换
 - 影响：知识库 / 提示词风格样本
 - 分支：main
-- 提交：待填
+- 提交：49ad51b
 - 备注：处理接口仍限定 00:05–06:05，本次临时 `KNOWLEDGE_ALLOW_ANYTIME=true` 处理完已还原
