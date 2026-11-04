@@ -9,6 +9,7 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -34,6 +35,7 @@ public class ProactiveRecallService {
 
     static final String TYPE_EVENT = "recall";
     static final String TYPE_RELATION = "recall_relation";
+    static final String TYPE_ANNIVERSARY = "anniversary";
 
     private static final int DAILY_EVENT_MAX = 2;
     private static final int DAILY_RELATION_MAX = 1;
@@ -82,6 +84,14 @@ public class ProactiveRecallService {
             log.warn("读取待主动回忆失败 qqId={}: {}", qqId, e.getMessage());
             return Optional.empty();
         }
+        // 生日这类「不能忘」的周期记忆：当天优先发，不占日常额度，也不受 follow_up 状态影响
+        try {
+            for (Memory m : memories.anniversaries(qqId, now.toLocalDate())) {
+                return Optional.of(new Recall(m.id(), TYPE_ANNIVERSARY, "生日", birthdayText(), "anniversary"));
+            }
+        } catch (Exception e) {
+            log.warn("读取周期记忆失败 qqId={}: {}", qqId, e.getMessage());
+        }
         if (due.isEmpty()) {
             return Optional.empty();
         }
@@ -124,7 +134,17 @@ public class ProactiveRecallService {
     }
 
     public void markSent(Recall r) {
+        if (TYPE_ANNIVERSARY.equals(r.type())) {
+            // 记下今年已发过，同一天不再重复
+            memories.markAnniversary(r.memoryId(), LocalDate.now());
+            return;
+        }
         memories.markFollowUp(r.memoryId(), "done");
+    }
+
+    /** 生日祝福不用模型生成：这句话说错比说不好更糟，直接给一句稳的。 */
+    static String birthdayText() {
+        return "生日快乐呀，今天记得对自己好一点，蛋糕和愿望都要有。";
     }
 
     public void markSkipped(Recall r) {

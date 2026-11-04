@@ -61,7 +61,7 @@ public class MemoryRecall {
     }
 
     /** 检索结果：记忆 + 各分项，便于后台/日志核对 */
-    public record Scored(Memory memory, double relevance, double freshness, double score) {
+    public record Scored(Memory memory, double relevance, double strength, double score) {
     }
 
     // ---------------- 对外 ----------------
@@ -103,9 +103,15 @@ public class MemoryRecall {
                 vecMap = Map.of();
             }
         }
+        LocalDateTime nowT = LocalDateTime.now();
         List<Scored> scored = new ArrayList<>();
         for (Memory m : all) {
             if (m.confidence() < MIN_CONFIDENCE) {
+                continue;
+            }
+            // 已经忘得差不多了就不再注入：被召回也算一次「想起来」，但只回一点点
+            double strength = MemoryStrength.effective(m, nowT);
+            if (MemoryStrength.forgotten(strength)) {
                 continue;
             }
             double rel = relevance(tokens, m);
@@ -117,13 +123,12 @@ public class MemoryRecall {
             if (rel <= 0) {
                 continue; // 只收真命中，不再凑数
             }
-            double fresh = freshness(m.lastConfirmed());
-            double score = 0.5 * rel + 0.3 * clamp(m.importance()) + 0.2 * fresh;
+            double score = 0.45 * rel + 0.35 * strength + 0.20 * clamp(m.importance());
             // 旧的负面事件：还能被召回，但降权，避免它抢到话题主导权
             if (m.emotion() <= -0.35 && daysSince(m.lastConfirmed()) > 5) {
                 score *= 0.8;
             }
-            scored.add(new Scored(m, rel, fresh, score));
+            scored.add(new Scored(m, rel, strength, score));
         }
         if (scored.isEmpty()) {
             return List.of();
@@ -146,6 +151,8 @@ public class MemoryRecall {
             picked.add(s);
             chars += len;
         }
+        // 复习效应的被动版：这次真被想起来（会注入 prompt）的记忆，强度小幅回升
+        store.onRecalled(picked.stream().map(s -> s.memory().id()).toList(), nowT);
         return picked;
     }
 
@@ -206,7 +213,8 @@ public class MemoryRecall {
             m.put("confidence", mem.confidence());
             m.put("lastConfirmed", mem.lastConfirmed());
             m.put("relevance", round(s.relevance()));
-            m.put("freshness", round(s.freshness()));
+            m.put("strength", round(s.strength()));
+            m.put("freshness", round(freshness(mem.lastConfirmed())));
             m.put("score", round(s.score()));
             out.add(m);
         }

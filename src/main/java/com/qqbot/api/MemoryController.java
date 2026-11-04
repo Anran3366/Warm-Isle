@@ -1,8 +1,10 @@
 package com.qqbot.api;
 
 import com.qqbot.memory.Memory;
+import com.qqbot.memory.MemoryGraphService;
 import com.qqbot.memory.MemoryRecall;
 import com.qqbot.memory.MemoryStore;
+import com.qqbot.memory.MemoryStrength;
 import com.qqbot.memory.NightlyMemoryService;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -14,6 +16,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,13 +35,15 @@ public class MemoryController {
     private final MemoryStore store;
     private final MemoryRecall recall;
     private final NightlyMemoryService nightly;
+    private final MemoryGraphService graphService;
     private final UserResolver users;
 
     public MemoryController(MemoryStore store, MemoryRecall recall, NightlyMemoryService nightly,
-                            UserResolver users) {
+                            MemoryGraphService graphService, UserResolver users) {
         this.store = store;
         this.recall = recall;
         this.nightly = nightly;
+        this.graphService = graphService;
         this.users = users;
     }
 
@@ -61,6 +66,26 @@ public class MemoryController {
         body.put("total", store.count(uid, type, status, q));
         body.put("stats", new LinkedHashMap<String, Object>(store.stats(uid)));
         return body;
+    }
+
+    /** 记忆星图：节点（带当前强度）+ 派生边。前端画布唯一数据源。 */
+    @GetMapping("/memories/graph")
+    public Map<String, Object> graph(@RequestParam(required = false) Long qqId,
+                                     @RequestParam(defaultValue = "false") boolean includeArchived) {
+        return graphService.graph(users.resolve(qqId), includeArchived);
+    }
+
+    /** 钉住 / 取消钉住：生日这类不能被忘掉的事。 */
+    @PostMapping("/memories/{id}/pin")
+    public Map<String, Object> pin(@PathVariable long id,
+                                   @RequestBody(required = false) Map<String, Object> body) {
+        Memory m = store.byId(id);
+        if (m == null) {
+            return Map.of("code", "MEMORY_NOT_FOUND", "message", "记忆不存在");
+        }
+        boolean pinned = !(body != null && body.get("pinned") instanceof Boolean b && !b);
+        store.setPinned(id, pinned);
+        return Map.of("ok", true, "pinned", pinned);
     }
 
     @GetMapping("/memories/stats")
@@ -147,6 +172,12 @@ public class MemoryController {
         map.put("followUpState", m.followUpState());
         map.put("actionHint", m.actionHint());
         map.put("status", m.status());
+        double strength = m.pinned() ? 1.0 : MemoryStrength.effective(m, LocalDateTime.now());
+        map.put("strength", Math.round(strength * 1000) / 1000.0);
+        map.put("fading", !m.pinned() && MemoryStrength.fading(strength));
+        map.put("pinned", m.pinned());
+        map.put("recurMd", m.recurMd());
+        map.put("recallCount", m.recallCount());
         return map;
     }
 

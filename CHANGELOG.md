@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-04 17:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆遗忘重做成连续曲线——新增 `strength`（0~1）与 `MemoryStrength` 指数衰减（τ 按类型+重要度），
+  普通闲聊 4~5 天忘掉、pinned 永不衰减；「又被说一次」复习回满 1.0、被动召回只小幅回升；
+  生日自动钉住 `recur_md` 并在当天由主动消息祝贺；衰减从夜间整理里拆出（00:02 全量跑），
+  修掉「昨天没聊天就不衰减、沉默用户记忆不朽」的问题；新增 `/api/memories/graph` 与后台「记忆星图」页
+- 影响：后端 / 前端 / 文档
+- 提交：见本次提交
+
 ## 2026-10-28 13:42
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

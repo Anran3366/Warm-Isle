@@ -74,6 +74,29 @@ public class NightlyMemoryService {
     }
 
     /**
+     * 每天的「遗忘」独立跑，不看昨天有没有聊天。
+     *
+     * <p>旧实现把衰减塞在夜间整理末尾，而夜间整理在「消息不足 2 条」时直接 return，
+     * 导致越沉默的用户记忆越不朽——正好和遗忘相反。这里按记忆库里的用户全量推进。
+     */
+    @Scheduled(cron = "0 2 0 * * *", zone = "Asia/Shanghai")
+    public void decay() {
+        final LocalDateTime now = LocalDateTime.now();
+        accountRunner.forEach(botId -> {
+            for (Long qqId : memories.users()) {
+                try {
+                    int archived = memories.sweep(qqId, now);
+                    if (archived > 0) {
+                        log.info("记忆衰减归档 botId={} qqId={} 条数={}", botId, qqId, archived);
+                    }
+                } catch (Exception e) {
+                    log.error("记忆衰减失败 botId={} qqId={}", botId, qqId, e);
+                }
+            }
+        });
+    }
+
+    /**
      * @param force true 时忽略内存保护与「窗口内消息不足」，用于后台手动补跑
      */
     public synchronized Map<String, Object> run(boolean force) {

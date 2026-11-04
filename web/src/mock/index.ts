@@ -238,6 +238,40 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
   if (p === '/summaries') return w(summaries)
   if (p === '/messages') return w(pageOf(messages, path))
   if (p === '/memory/extract') return w({ ok: true, jobId: 'job-1' })
+  if (p === '/memories/graph') {
+    const typeOf: Record<string, string> = {
+      profile: 'profile', preference: 'profile', relationship: 'relation',
+      event: 'event', commitment: 'relation'
+    }
+    const nodes = facts.map((f, i) => {
+      const type = typeOf[f.category] ?? 'profile'
+      const strength = f.status === 'active' ? Math.min(1, 0.18 + ((i * 37) % 75) / 100) : 0.07
+      return {
+        id: f.id, type, subject: 'user', key: f.key, value: f.value,
+        importance: Math.min(1, 0.3 + ((i * 13) % 60) / 100), confidence: f.confidence,
+        emotion: 0, strength, pinned: i === 0, status: f.status === 'active' ? 'active' : 'archived',
+        recallCount: (i * 3) % 9, firstSeen: f.firstSeen, lastConfirmed: f.lastConfirmed,
+        fading: strength < 0.35, recurMd: i === 0 ? '10-26' : null
+      }
+    })
+    const edges = nodes.slice(1).map((n, i) => ({
+      a: nodes[0].id, b: n.id, w: 0.3 + ((i * 7) % 50) / 100, kind: 'subject'
+    }))
+    return w({
+      nodes, edges,
+      layers: [
+        { type: 'relation', label: '你们之间', color: '#ff8fb8', ring: 1.0 },
+        { type: 'profile', label: '关于对方', color: '#7ee8fa', ring: 1.7 },
+        { type: 'event', label: '最近发生', color: '#9dffc9', ring: 2.4 },
+        { type: 'world', label: '设定', color: '#c9a7ff', ring: 3.1 }
+      ],
+      meta: {
+        total: nodes.length, fading: nodes.filter(n => n.fading).length,
+        pinned: 1, byType: {}, edges: edges.length
+      }
+    })
+  }
+  if (/^\/memories\/[^/]+\/pin$/.test(p)) return w({ ok: true })
   if (p === '/emoji') return w(pageOf(emoji, path))
   if (p.startsWith('/emoji')) return w({ ok: true })
   if (p === '/voice/config') return w(voiceConfigWithClone())

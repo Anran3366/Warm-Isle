@@ -16,7 +16,8 @@ class MemoryRecallTest {
 
     private static Memory mem(String type, String key, String value, double importance, String confirmed) {
         return new Memory(1, 10001, type, "user", key, value, "chat", importance, 0.9,
-                0, confirmed, confirmed, null, null, "none", null, "active", null);
+                0, confirmed, confirmed, null, null, "none", null, "active", null,
+                1.0, confirmed, false, null, null, 0);
     }
 
     @Test

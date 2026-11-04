@@ -71,7 +71,13 @@ public class Db {
               follow_up_state TEXT NOT NULL DEFAULT 'none',
               action_hint TEXT,
               status TEXT NOT NULL DEFAULT 'active',
-              superseded_by INTEGER
+              superseded_by INTEGER,
+              strength REAL NOT NULL DEFAULT 1.0,
+              strength_at TEXT,
+              pinned INTEGER NOT NULL DEFAULT 0,
+              recur_md TEXT,
+              recur_last TEXT,
+              recall_count INTEGER NOT NULL DEFAULT 0
             )
             """,
             "CREATE INDEX IF NOT EXISTS idx_memories_qq ON memories(qq_id, status)",
@@ -396,7 +402,14 @@ public class Db {
             "ALTER TABLE emoji ADD COLUMN status TEXT NOT NULL DEFAULT 'approved'",
             "ALTER TABLE emoji ADD COLUMN sent_count INTEGER NOT NULL DEFAULT 0",
             "ALTER TABLE emoji ADD COLUMN last_sent_at TEXT",
-            "CREATE TABLE IF NOT EXISTS emoji_send_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emoji_id INTEGER NOT NULL, qq_id INTEGER NOT NULL, emotion TEXT, sent_at TEXT NOT NULL, replied_at TEXT)"
+            "CREATE TABLE IF NOT EXISTS emoji_send_log (id INTEGER PRIMARY KEY AUTOINCREMENT, emoji_id INTEGER NOT NULL, qq_id INTEGER NOT NULL, emotion TEXT, sent_at TEXT NOT NULL, replied_at TEXT)",
+            "ALTER TABLE memories ADD COLUMN strength REAL NOT NULL DEFAULT 1.0",
+            "ALTER TABLE memories ADD COLUMN strength_at TEXT",
+            "ALTER TABLE memories ADD COLUMN pinned INTEGER NOT NULL DEFAULT 0",
+            "ALTER TABLE memories ADD COLUMN recur_md TEXT",
+            "ALTER TABLE memories ADD COLUMN recur_last TEXT",
+            "ALTER TABLE memories ADD COLUMN recall_count INTEGER NOT NULL DEFAULT 0",
+            "UPDATE memories SET strength_at = COALESCE(last_confirmed, first_seen) WHERE strength_at IS NULL"
     };
 
     private final Path path;

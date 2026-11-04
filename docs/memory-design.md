@@ -188,10 +188,51 @@ memories (
    ↓ 3. 冲突合并：同 subject+key 新值 → 旧记录 archived + superseded_by
    ↓ 4. 计算 follow_up_at（§4）
    ↓ 5. 维护：expires_at 到期 → expired
-   ↓            90 天未确认且 importance<0.3 → archived
+   ↓            强度按遗忘曲线衰减，<0.15 → archived（pinned 不衰减）
 ```
 
 内存保护沿用现有规则（可用 <500MB 暂停）。
+
+### 6.1 记忆强度：连续遗忘 + 复习 + 周期日（2026-11-04）
+
+原来的实现是「90 天未确认 → 每晚 importance ×0.85，<0.3 归档」，两个问题：
+
+1. **它挂在夜间整理末尾**，而夜间整理在「昨天消息 < 2 条」时直接 return——越没人说话越不衰减，
+   彻底沉默的用户记忆永远 active，正好和遗忘相反；
+2. **它不是曲线是悬崖**：过 90 天后 0.85^8≈0.27，八九天内集体归档。
+
+现在换成每条记忆各自的指数衰减（`memory/MemoryStrength.java`）：
+
+```
+strength(t) = strength₀ · exp(−Δt / τ)
+τ = 类型底数 × (0.4 + 1.5 × importance)
+类型底数：event 2.2 · profile 2.4 · relation 5.0 · world 12.0（天）
+```
+
+| 状态 | 判定 | 表现 |
+|---|---|---|
+| 正常 | strength ≥ 0.35 | 正常注入 |
+| 快忘了 | 0.15 ≤ strength < 0.35 | 检索排位靠后，星图变灰 |
+| 忘了 | strength < 0.15 | 归档，不再注入 |
+
+校准基准：importance≈0.4 的 event 约 2.2 天减到 1/e、4 天出头跌破 0.15——
+「陌生人的一两句话，三五天就忘了」。
+
+**复习效应**：同 subject+key 又被说了一次（`upsert` 命中同值）→ strength 直接回 1.0，
+`recall_count+1`。「周一说的、周五只剩 0.2、周六再说一次」就是回满。
+被检索命中并注入 prompt（被动想起）只回 `+0.06×(1−s)`，避免「被搜到一次就永远满格」。
+
+**不能忘的事**：`pinned=1` 的记忆不衰减。文本里出现「生日/出生/诞辰」且能认出日期
+（`10月26日`、`10-26`、`3/5`）时自动钉住并记 `recur_md=MM-DD`；当天由
+`ProactiveRecallService` 优先发一条生日祝福（独立于 follow_up 状态、不占日常额度），
+`recur_last` 记下今年已发，同年不重复。
+
+**衰减独立调度**：`NightlyMemoryService.decay()` 每天 00:02 遍历 `memories` 里的所有用户，
+不看昨天有没有消息——这是和旧实现最关键的区别。
+
+**星图**：`GET /api/memories/graph` 返回节点（带实时 strength）与派生边
+（同 subject 锚点 / 同 baseKey / 向量余弦 ≥0.55 的近邻），后台「记忆星图」页用 canvas 画成星海，
+滚轮缩放、拖拽平移、点星看详情、可手动钉住。
 
 ---
 

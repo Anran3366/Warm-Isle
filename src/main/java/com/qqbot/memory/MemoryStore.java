@@ -32,7 +32,7 @@ public class MemoryStore {
 
     private static final String COLS = "id, qq_id, type, subject, key, value, source, importance, confidence, "
             + "emotion, first_seen, last_confirmed, expires_at, follow_up_at, follow_up_state, action_hint, "
-            + "status, superseded_by";
+            + "status, superseded_by, strength, strength_at, pinned, recur_md, recur_last, recall_count";
 
     private final Db db;
 
@@ -116,13 +116,26 @@ public class MemoryStore {
                 followUpAt = draft.followUpAt();
                 followUpState = "pending";
             }
+            // 复习效应：同一件事又被说了一次 → 强度直接回满（0.2 → 1.0），
+            // 生日这类周期日顺手续上，免得只认第一次。
+            String recurMd = existing.recurMd();
+            boolean pinned = existing.pinned();
+            if (!pinned && RecurringDate.looksBirthday(key, value)) {
+                String md = RecurringDate.monthDay(key, value);
+                if (md != null) {
+                    pinned = true;
+                    recurMd = md;
+                }
+            }
             String sql = "UPDATE memories SET last_confirmed=?, importance=?, confidence=?, emotion=?, "
                     + "expires_at=COALESCE(?, expires_at), follow_up_at=?, follow_up_state=?, "
-                    + "action_hint=COALESCE(?, action_hint) WHERE id=?";
+                    + "action_hint=COALESCE(?, action_hint), strength=?, strength_at=?, "
+                    + "recall_count=recall_count+1, pinned=?, recur_md=? WHERE id=?";
             update(sql, confirmed, Math.max(existing.importance(), importance),
                     Math.max(existing.confidence(), confidence), emotion, draft.expiresAt(),
                     followUpAt, followUpState == null ? "none" : followUpState,
-                    blankToNull(draft.actionHint()), existing.id());
+                    blankToNull(draft.actionHint()), MemoryStrength.afterRehearsal(), confirmed,
+                    pinned ? 1 : 0, blankToNull(recurMd), existing.id());
             return existing.id();
         }
 
@@ -145,9 +158,19 @@ public class MemoryStore {
                         double importance, double confidence, double emotion, String expiresAt,
                         String followUpAt, String followUpState, String actionHint) {
         String now = now();
+        boolean pinned = false;
+        String recurMd = null;
+        if (RecurringDate.looksBirthday(key, value)) {
+            String md = RecurringDate.monthDay(key, value);
+            if (md != null) {
+                pinned = true;
+                recurMd = md;
+            }
+        }
         String sql = "INSERT INTO memories(qq_id, type, subject, key, value, source, importance, confidence, "
-                + "emotion, first_seen, last_confirmed, expires_at, follow_up_at, follow_up_state, action_hint, status) "
-                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active')";
+                + "emotion, first_seen, last_confirmed, expires_at, follow_up_at, follow_up_state, action_hint, status, "
+                + "strength, strength_at, pinned, recur_md) "
+                + "VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,'active',1.0,?,?,?)";
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
             ps.setLong(1, qqId);
@@ -165,6 +188,9 @@ public class MemoryStore {
             ps.setString(13, blankToNull(followUpAt));
             ps.setString(14, followUpState == null ? "none" : followUpState);
             ps.setString(15, blankToNull(actionHint));
+            ps.setString(16, now);
+            ps.setInt(17, pinned ? 1 : 0);
+            ps.setString(18, blankToNull(recurMd));
             ps.executeUpdate();
             try (ResultSet rs = ps.getGeneratedKeys()) {
                 return rs.next() ? rs.getLong(1) : -1;
@@ -213,7 +239,10 @@ public class MemoryStore {
     }
 
     /**
-     * 夜间维护：到期 → expired；90 天未确认 → 重要度衰减，<0.3 归档。
+     * 夜间维护：到期 → expired；强度按遗忘曲线连续衰减，低于阈值 → archived。
+     *
+     * <p>旧实现是「90 天后每晚 ×0.85」，会在八九天内集体 cliff 掉；现在换成
+     * 每条记忆各自按 τ 指数衰减（见 {@link MemoryStrength}），pinned 的永不衰减。
      *
      * @return [过期数, 归档数]
      */
@@ -221,19 +250,97 @@ public class MemoryStore {
         String now = ts(nowT);
         int expired = update("UPDATE memories SET status='expired' WHERE qq_id=? AND status='active' "
                 + "AND expires_at IS NOT NULL AND expires_at<>'' AND expires_at < ?", qqId, now);
+        return new int[]{expired, sweep(qqId, nowT)};
+    }
+
+    /**
+     * 把所有 active 记忆的强度推进到 {@code nowT}，忘掉（&lt; FORGET）的归档。
+     *
+     * <p>必须独立于「昨天有没有聊天」执行：越是没人说话，越该忘。
+     *
+     * @return 本次归档条数
+     */
+    public int sweep(long qqId, LocalDateTime nowT) {
+        List<Memory> all = query("qq_id=? AND status='active'", qqId);
+        String at = ts(nowT);
         int archived = 0;
-        String oldBefore = ts(nowT.minusDays(90));
-        List<Memory> stale = query("qq_id=? AND status='active' AND last_confirmed < ?", qqId, oldBefore);
-        for (Memory m : stale) {
-            double decayed = Math.max(0.05, m.importance() * 0.85);
-            if (decayed < 0.3) {
-                update("UPDATE memories SET status='archived', importance=? WHERE id=?", decayed, m.id());
+        for (Memory m : all) {
+            if (m.pinned()) {
+                if (m.strength() < 1.0 || m.strengthAt() == null) {
+                    update("UPDATE memories SET strength=1.0, strength_at=? WHERE id=?", at, m.id());
+                }
+                continue;
+            }
+            double eff = MemoryStrength.effective(m, nowT);
+            if (MemoryStrength.forgotten(eff)) {
+                update("UPDATE memories SET status='archived', strength=?, strength_at=? WHERE id=?",
+                        eff, at, m.id());
                 archived++;
             } else {
-                update("UPDATE memories SET importance=? WHERE id=?", decayed, m.id());
+                update("UPDATE memories SET strength=?, strength_at=? WHERE id=?", eff, at, m.id());
             }
         }
-        return new int[]{expired, archived};
+        return archived;
+    }
+
+    /** 被检索命中、真注入了 prompt 的记忆：强度回一点点（测试效应），不是复习。 */
+    public void onRecalled(List<Long> ids, LocalDateTime nowT) {
+        if (ids == null || ids.isEmpty()) {
+            return;
+        }
+        String at = ts(nowT);
+        for (long id : ids) {
+            Memory m = byId(id);
+            if (m == null || m.pinned()) {
+                continue;
+            }
+            double eff = MemoryStrength.effective(m, nowT);
+            double bumped = MemoryStrength.onRecall(eff);
+            update("UPDATE memories SET strength=?, strength_at=?, recall_count=recall_count+1 WHERE id=?",
+                    bumped, at, id);
+        }
+    }
+
+    /** 后台手动钉住 / 取消钉住；钉住时强度回满。 */
+    public void setPinned(long id, boolean pinned) {
+        if (pinned) {
+            update("UPDATE memories SET pinned=1, strength=1.0, strength_at=? WHERE id=?", now(), id);
+        } else {
+            update("UPDATE memories SET pinned=0 WHERE id=?", id);
+        }
+    }
+
+    /** 记忆库里出现过的所有用户（衰减任务不能只看「昨天聊过天的」）。 */
+    public List<Long> users() {
+        List<Long> ids = new ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement("SELECT DISTINCT qq_id FROM memories ORDER BY qq_id");
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                ids.add(rs.getLong(1));
+            }
+        } catch (Exception e) {
+            log.warn("读取记忆用户失败: {}", e.getMessage());
+        }
+        return ids;
+    }
+
+    /** 今天该祝贺的周期记忆（生日等）：recur_md 是今天，且今年还没发过。 */
+    public List<Memory> anniversaries(long qqId, LocalDate today) {
+        String mmdd = String.format("%02d-%02d", today.getMonthValue(), today.getDayOfMonth());
+        List<Memory> out = new ArrayList<>();
+        for (Memory m : query("qq_id=? AND status='active' AND recur_md=? AND pinned=1", qqId, mmdd)) {
+            if (!today.toString().equals(m.recurLast())) {
+                out.add(m);
+            }
+        }
+        return out;
+    }
+
+    /** 记下「今年已经祝贺过」，避免同一天重复发。 */
+    public void markAnniversary(long id, LocalDate today) {
+        update("UPDATE memories SET recur_last=?, last_confirmed=?, strength=1.0, strength_at=? WHERE id=?",
+                today.toString(), now(), now(), id);
     }
 
     /**
@@ -369,6 +476,11 @@ public class MemoryStore {
         return query("qq_id=? AND status='active'", qqId);
     }
 
+    /** 全部记忆（含归档），星图「看完整体检」用。 */
+    public List<Memory> all(long qqId) {
+        return query("qq_id=? ORDER BY id", qqId);
+    }
+
     public List<Memory> topByType(long qqId, String type, int limit) {
         List<Memory> list = query("qq_id=? AND status='active' AND type=?", qqId, type);
         return list.size() <= limit ? list : new ArrayList<>(list.subList(0, limit));
@@ -491,7 +603,9 @@ public class MemoryStore {
                 rs.getString("source"), rs.getDouble("importance"), rs.getDouble("confidence"),
                 rs.getDouble("emotion"), rs.getString("first_seen"), rs.getString("last_confirmed"),
                 rs.getString("expires_at"), rs.getString("follow_up_at"), rs.getString("follow_up_state"),
-                rs.getString("action_hint"), rs.getString("status"), supersededBy);
+                rs.getString("action_hint"), rs.getString("status"), supersededBy,
+                rs.getDouble("strength"), rs.getString("strength_at"), rs.getInt("pinned") == 1,
+                rs.getString("recur_md"), rs.getString("recur_last"), rs.getInt("recall_count"));
     }
 
     private void trim(long qqId) {
@@ -499,8 +613,8 @@ public class MemoryStore {
             return;
         }
         update("UPDATE memories SET status='archived' WHERE id IN ("
-                + "SELECT id FROM memories WHERE qq_id=? AND status='active' "
-                + "ORDER BY importance ASC, last_confirmed ASC LIMIT 20)", qqId);
+                + "SELECT id FROM memories WHERE qq_id=? AND status='active' AND pinned=0 "
+                + "ORDER BY strength ASC, last_confirmed ASC LIMIT 20)", qqId);
     }
 
     private int update(String sql, Object... args) {
