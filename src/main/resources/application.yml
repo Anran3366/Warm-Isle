@@ -26,6 +26,9 @@ qqbot:
     history-rounds: 10
   persona:
     name: ${BOT_NAME:小满}
+  prompt:
+    # 动态拼装：人设按【】切片、规则按场景触发；false 回到全量注入
+    dynamic: ${PROMPT_DYNAMIC:true}
   # 回复形态：像人发微信（拆条 + 打字延迟）
   reply:
     max-chars: ${REPLY_MAX_CHARS:60}

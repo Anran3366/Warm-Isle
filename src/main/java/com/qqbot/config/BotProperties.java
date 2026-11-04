@@ -121,6 +121,30 @@ public class BotProperties {
         }
     }
 
+    /** 提示词拼装 */
+    public static class Prompt {
+        /** 动态拼装：人设/规则按场景切片，关掉就回到全量注入 */
+        private boolean dynamic = true;
+
+        public boolean isDynamic() {
+            return dynamic;
+        }
+
+        public void setDynamic(boolean dynamic) {
+            this.dynamic = dynamic;
+        }
+    }
+
+    private Prompt prompt = new Prompt();
+
+    public Prompt getPrompt() {
+        return prompt;
+    }
+
+    public void setPrompt(Prompt prompt) {
+        this.prompt = prompt;
+    }
+
     /** 回复形态（像人发微信） */
     public static class Reply {
         /** 单条最大字数，超过就拆条 */

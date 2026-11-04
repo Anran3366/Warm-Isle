@@ -48,6 +48,7 @@ public class PromptBuilder {
     private final com.qqbot.chat.MoodService moods;
     private final com.qqbot.chat.FamiliarityService familiarity;
     private final com.qqbot.chat.LifeEventService lifeEvents;
+    private final com.qqbot.memory.MessageStore messages;
 
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
                          com.qqbot.chat.FamiliarityService familiarity,
@@ -55,7 +56,8 @@ public class PromptBuilder {
                          com.qqbot.knowledge.KnowledgeStyleService styles,
                          com.qqbot.knowledge.KnowledgeRetrievalService retrieval,
                          com.qqbot.chat.MoodService moods,
-                         com.qqbot.memory.MemoryRecall memoryRecall) {
+                         com.qqbot.memory.MemoryRecall memoryRecall,
+                         com.qqbot.memory.MessageStore messages) {
         this.props = props;
         this.facts = facts;
         this.personas = personas;
@@ -65,6 +67,7 @@ public class PromptBuilder {
         this.moods = moods;
         this.familiarity = familiarity;
         this.lifeEvents = lifeEvents;
+        this.messages = messages;
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
@@ -81,10 +84,12 @@ public class PromptBuilder {
      */
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText,
                                            long gapMinutes, com.qqbot.chat.MediaPlanner.Plan mediaPlan) {
+        boolean dynamic = props.getPrompt().isDynamic();
         String personaText = personaText();
         // 记忆 v2：按这句话检索，而不是把全部事实塞进去
         String memoryBlock = memoryBlock(userId, userText);
-        String factsBlock = memoryBlock.isEmpty() ? profileBlock(userId) : "";
+        // 动态模式下不再用事实卡兜底：没命中就不注入画像
+        String factsBlock = (!dynamic && memoryBlock.isEmpty()) ? profileBlock(userId) : "";
         String styleBlock = styleBlock();
         String moodLine = moodLine(userId);
         String familiarityLine = "";
@@ -107,9 +112,20 @@ public class PromptBuilder {
         String adaptive = adaptiveHint(userText);
         String timeHint = timeGapHint(gapMinutes);
         String mediaHint = mediaHint(mediaPlan);
+
+        String rulesText = SPEAKING_RULES;
+        if (dynamic) {
+            PromptSections.Ctx ctx = new PromptSections.Ctx(userText, moodValue(userId),
+                    countUser(userId), !memoryBlock.isEmpty(),
+                    mediaPlan != null && (mediaPlan.wantsEmoji() || mediaPlan.wantsVoice()),
+                    userText != null && (userText.startsWith("【图片】") || userText.startsWith("【语音】")));
+            personaText = PromptSections.personaFor(personaText, ctx);
+            rulesText = PromptSections.rulesFor(SPEAKING_RULES, ctx);
+        }
+
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
-                + "\n\n" + SPEAKING_RULES
+                + "\n\n" + rulesText
                 + (moodLine.isEmpty() ? "" : "\n" + moodLine)
                 + (familiarityLine.isEmpty() ? "" : "\n" + familiarityLine)
                 + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)
@@ -159,6 +175,22 @@ public class PromptBuilder {
         last = new LastPrompt(personaText, factsBlock, memoryBlock, historyText.toString().trim(), userText,
                 (system.length() + historyText.length() + userText.length()) / 4);
         return messages;
+    }
+
+    private double moodValue(long userId) {
+        try {
+            return moods.mood(userId);
+        } catch (Exception e) {
+            return 0;
+        }
+    }
+
+    private int countUser(long userId) {
+        try {
+            return (int) messages.countUser(userId);
+        } catch (Exception e) {
+            return 999;
+        }
     }
 
     /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */

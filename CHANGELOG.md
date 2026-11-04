@@ -1699,3 +1699,11 @@
 - 影响：知识库 / 提示词 / 检索
 - 分支：main
 - 提交：e5c2a1b / e0d1d74
+
+## 2026-11-04 15:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：路径 2 落地——prompt 动态拼装：规则 6 块按场景注入（常驻说话方式+时间感）、人设按【】切片（常驻开头/性格/绝对不要/口头禅，约 378 字）、去掉 facts 兜底；开关 `PROMPT_DYNAMIC` 可回退全量；新增 `PromptSections` 与 7 个测试
+- 影响：提示词 / 成本
+- 分支：main
+- 提交：待填
