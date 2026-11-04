@@ -4,6 +4,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -20,22 +21,24 @@ public class KnowledgeRetrievalService {
     private static final int MAX_CHARS = 900;
 
     private final KnowledgeStore store;
+    private final com.qqbot.memory.EmbeddingClient embeddings;
 
-    public KnowledgeRetrievalService(KnowledgeStore store) {
+    public KnowledgeRetrievalService(KnowledgeStore store,
+                                     com.qqbot.memory.EmbeddingClient embeddings) {
         this.store = store;
+        this.embeddings = embeddings;
     }
 
     /**
      * @return 供 prompt 使用的参考资料块；无相关内容时返回空串
      */
     public String contextFor(String userText) {
-        if (userText == null || userText.isBlank() || userText.length() < 4) {
+        if (userText == null || userText.isBlank() || userText.length() < 2) {
             return "";
         }
         try {
             List<Map<String, Object>> hits = store.search(userText, null, TOP_K * 2);
-            StringBuilder sb = new StringBuilder();
-            int used = 0;
+            List<String> candidates = new ArrayList<>();
             for (Map<String, Object> hit : hits) {
                 if (!"content".equals(hit.get("kind"))) {
                     continue;
@@ -45,11 +48,23 @@ public class KnowledgeRetrievalService {
                     continue;
                 }
                 String text = String.valueOf(hit.get("text")).trim();
-                if (text.isEmpty()) {
-                    continue;
+                if (!text.isEmpty()) {
+                    candidates.add(text);
                 }
+            }
+            if (candidates.isEmpty()) {
+                return "";
+            }
+            // 语义重排：关键词只看字面，「宠物死了」会匹到「烦死了吧」，余弦能纠正
+            List<String> ranked = rerankByVector(userText, candidates);
+            StringBuilder sb = new StringBuilder();
+            int used = 0;
+            for (String text : ranked) {
                 if (sb.length() + text.length() > MAX_CHARS) {
                     text = text.substring(0, Math.max(0, MAX_CHARS - sb.length()));
+                }
+                if (text.isEmpty()) {
+                    continue;
                 }
                 sb.append("- ").append(text).append('\n');
                 if (++used >= TOP_K) {
@@ -64,6 +79,38 @@ public class KnowledgeRetrievalService {
         } catch (Exception e) {
             log.warn("知识检索失败: {}", e.getMessage());
             return "";
+        }
+    }
+
+    /** 用向量对关键词候选重排；向量服务不可用时保持原顺序 */
+    private List<String> rerankByVector(String query, List<String> candidates) {
+        try {
+            List<String> texts = new ArrayList<>();
+            texts.add(query);
+            texts.addAll(candidates);
+            List<float[]> vecs = embeddings.embed(texts);
+            if (vecs.size() != texts.size()) {
+                return candidates;
+            }
+            float[] q = vecs.get(0);
+            List<int[]> order = new ArrayList<>();
+            for (int i = 1; i < vecs.size(); i++) {
+                double cos = com.qqbot.memory.MemoryVectorService.cosine(q, vecs.get(i));
+                if (cos >= 0.40) {
+                    order.add(new int[]{i - 1, (int) Math.round(cos * 1000)});
+                }
+            }
+            if (order.isEmpty()) {
+                return candidates;
+            }
+            order.sort((a, b) -> Integer.compare(b[1], a[1]));
+            List<String> out = new ArrayList<>();
+            for (int[] o : order) {
+                out.add(candidates.get(o[0]));
+            }
+            return out;
+        } catch (Exception e) {
+            return candidates;
         }
     }
 }
