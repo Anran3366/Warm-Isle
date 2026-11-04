@@ -68,14 +68,19 @@ public class PromptBuilder {
     }
 
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText) {
-        return build(userId, history, userText, -1);
+        return build(userId, history, userText, -1, null);
+    }
+
+    public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText,
+                                           long gapMinutes) {
+        return build(userId, history, userText, gapMinutes, null);
     }
 
     /**
      * @param gapMinutes 距上一条消息的分钟数；<0 表示未知（首次对话）
      */
     public List<Map<String, String>> build(long userId, List<ChatMessage> history, String userText,
-                                           long gapMinutes) {
+                                           long gapMinutes, com.qqbot.chat.MediaPlanner.Plan mediaPlan) {
         String personaText = personaText();
         // 记忆 v2：按这句话检索，而不是把全部事实塞进去
         String memoryBlock = memoryBlock(userId, userText);
@@ -101,6 +106,7 @@ public class PromptBuilder {
         }
         String adaptive = adaptiveHint(userText);
         String timeHint = timeGapHint(gapMinutes);
+        String mediaHint = mediaHint(mediaPlan);
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n\n" + SPEAKING_RULES
@@ -109,6 +115,7 @@ public class PromptBuilder {
                 + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)
                 + (adaptive.isEmpty() ? "" : "\n" + adaptive)
                 + (timeHint.isEmpty() ? "" : "\n" + timeHint)
+                + (mediaHint.isEmpty() ? "" : "\n" + mediaHint)
                 + (memoryBlock.isEmpty()
                         ? (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
                         : "\n\n" + memoryBlock)
@@ -213,6 +220,25 @@ public class PromptBuilder {
     /** 系统提示词里的固定规则（后台只读展示用） */
     public static String staticRules() {
         return SPEAKING_RULES;
+    }
+
+    /**
+     * 媒体计划提示：让正文和「这条要配表情/发语音」保持一致，
+     * 避免出现「喏，挑了个最像我的」结果什么都没发。
+     */
+    private String mediaHint(com.qqbot.chat.MediaPlanner.Plan plan) {
+        if (plan == null) {
+            return "";
+        }
+        if (plan.wantsEmoji()) {
+            String intent = plan.intent() == null || plan.intent().isBlank() ? "随意" : plan.intent();
+            return "这条回复会附一张表情包（意图：" + intent + "）。正文照常写，最多一句带过，"
+                    + "不要描述这张图长什么样，也不要说「我发给你了」之后就停下。";
+        }
+        if (plan.wantsVoice()) {
+            return "这条会以语音发出去。正文照常写，别在文字里提「语音」两个字。";
+        }
+        return "";
     }
 
     /** 时间间隔提示：超过 2 小时就视为新话题，别续演旧情绪 */

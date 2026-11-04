@@ -52,7 +52,7 @@ public class ChatVoiceReplier {
     }
 
     public boolean maybeSend(long userId, String userText, String reply, OneBotClient client) {
-        return maybeSend(userId, userText, reply, client, false);
+        return maybeSend(userId, userText, reply, client, false, false);
     }
 
     /**
@@ -64,6 +64,14 @@ public class ChatVoiceReplier {
      */
     public boolean maybeSend(long userId, String userText, String reply, OneBotClient client,
                              boolean markedVoice) {
+        return maybeSend(userId, userText, reply, client, markedVoice, false);
+    }
+
+    /**
+     * @param forced 发送前的媒体计划已经决定发语音，跳过概率掷骰（频控仍然生效）
+     */
+    public boolean maybeSend(long userId, String userText, String reply, OneBotClient client,
+                             boolean markedVoice, boolean forced) {
         try {
             if (client == null || !client.isConnected() || !voice.configured()) {
                 return false;
@@ -80,7 +88,7 @@ public class ChatVoiceReplier {
                 // 读失败就继续
             }
             boolean wantsVoice = wantsVoice(userId, userText);
-            double probability = probability(userId, wantsVoice, markedVoice);
+            double probability = forced ? 1.0 : probability(userId, wantsVoice, markedVoice);
             if (ThreadLocalRandom.current().nextDouble() >= probability) {
                 log.debug("语音掷骰未中 userId={} p={} 点名={} 模型标记={}",
                         userId, probability, wantsVoice, markedVoice);

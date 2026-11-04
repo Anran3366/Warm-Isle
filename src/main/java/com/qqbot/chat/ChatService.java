@@ -150,6 +150,14 @@ public class ChatService {
      * @param userKind 用户消息类型：text / image
      */
     public String reply(long userId, String userText, String suffix, String userKind) {
+        return reply(userId, userText, suffix, userKind, null);
+    }
+
+    /**
+     * @param mediaPlan 发送前的媒体计划（emoji / voice / none），null 表示不预判
+     */
+    public String reply(long userId, String userText, String suffix, String userKind,
+                        MediaPlanner.Plan mediaPlan) {
         long gapMinutes = -1;
         try {
             String lastAt = messages.lastCreatedAt(userId);
@@ -174,7 +182,7 @@ public class ChatService {
             history = List.of();
         }
 
-        List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes);
+        List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes, mediaPlan);
         LlmResult result;
         try {
             result = llm.chat(prompt);

@@ -45,6 +45,7 @@ public class MessageDispatcher {
     private final com.qqbot.chat.MoodJudge moodJudge;
     private final com.qqbot.meme.MemeService memeService;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
+    private final com.qqbot.chat.MediaPlanner mediaPlanner;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
     private final com.qqbot.settings.AccessService access;
@@ -79,6 +80,7 @@ public class MessageDispatcher {
                              com.qqbot.emoji.ChatEmojiReplier emojiReplier,
                              com.qqbot.topic.TopicBlockService topicBlock,
                              com.qqbot.voice.ChatVoiceReplier chatVoice,
+                             com.qqbot.chat.MediaPlanner mediaPlanner,
                              com.qqbot.memory.FriendRequestStore friendRequests,
                              com.qqbot.profile.BotProfileService profileService,
                              com.qqbot.voice.AsrService asr,
@@ -108,6 +110,7 @@ public class MessageDispatcher {
         this.moodJudge = moodJudge;
         this.memeService = memeService;
         this.chatVoice = chatVoice;
+        this.mediaPlanner = mediaPlanner;
         this.props = props;
         this.whitelist = whitelist;
         this.access = access;
@@ -277,7 +280,10 @@ public class MessageDispatcher {
                 moods.observe(userId, userText);
                 moodJudge.judge(userId, userText);
                 emotional.observe(userId, userText);
-                String reply = chatService.reply(userId, userText, suffix, userKind);
+                // 先判断这条要不要带媒体，再让正文带着这个结论生成
+                com.qqbot.chat.MediaPlanner.Plan mediaPlan =
+                        mediaPlanner.plan(userId, userText);
+                String reply = chatService.reply(userId, userText, suffix, userKind, mediaPlan);
                 if (voicePath != null) {
                     try {
                         messages.setLastVoiceFile(userId, "user", voicePath);
@@ -287,16 +293,26 @@ public class MessageDispatcher {
                 }
                 String emojiIntent = null;
                 boolean wantsVoice = false;
+                boolean forcedVoice = false;
                 if (reply != null) {
                     com.qqbot.chat.ReplyMarkers.Parsed parsed = com.qqbot.chat.ReplyMarkers.parse(reply);
                     emojiIntent = parsed.emojiIntent();
                     wantsVoice = parsed.wantsVoice();
                     reply = parsed.text();
                 }
+                // 模型自己写的标记优先；没有标记才用媒体计划
+                if (emojiIntent == null && mediaPlan != null && mediaPlan.wantsEmoji()) {
+                    emojiIntent = mediaPlan.intent();
+                }
+                if (!wantsVoice && mediaPlan != null && mediaPlan.wantsVoice()) {
+                    wantsVoice = true;
+                    forcedVoice = true;
+                }
                 if (reply != null && !reply.isBlank()) {
                     OneBotClient client = registry.get(botId);
                     if (client != null) {
-                        boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client, wantsVoice);
+                        boolean voiceSent = chatVoice.maybeSend(userId, userText, reply, client,
+                                wantsVoice, forcedVoice);
                         if (!voiceSent) {
                             var parts = composer.split(reply);
                             for (int i = 0; i < parts.size(); i++) {
@@ -315,6 +331,9 @@ public class MessageDispatcher {
                             if (!emojiReplier.sendChosen(userId, emojiIntent, client)) {
                                 emojiReplier.maybeSend(userId, userText, client);
                             }
+                        } else if (mediaPlan != null && mediaPlan.wantsEmoji()) {
+                            // 计划里有表情但没给意图，走随机补一张
+                            emojiReplier.maybeSend(userId, userText, client);
                         } else if (!voiceSent) {
                             emojiReplier.maybeSend(userId, userText, client);
                         } else if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.35) {
