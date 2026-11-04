@@ -1666,3 +1666,12 @@
 - 分支：main
 - 提交：78ca75f / 19459f3
 - 备注：模型 92MB 放在 `deploy/linux/data/guard/models/bge-zh/`（不入库）；向量计算在 Java 侧做（当前每账号 <500 条，cosine 约 1ms），暂未引入 sqlite-vec 扩展
+
+## 2026-11-04 14:30
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：知识库补入 LCCC 语料——`AI-ModelScope/Slim-LCCC-zh`（10K 会话、15,413 条 gpt 回复），过滤后取 4,000 条 6~40 字短句，以「我：…」上传为 `lccc-style.txt`（parseType=style）；现共 4,620 条 style、0 条 content，风格样本已重新轮换
+- 影响：知识库 / 提示词风格样本
+- 分支：main
+- 提交：待填
+- 备注：处理接口仍限定 00:05–06:05，本次临时 `KNOWLEDGE_ALLOW_ANYTIME=true` 处理完已还原
