@@ -34,7 +34,6 @@ public class MemoryRecall {
     private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     private static final int MAX_ITEMS = 12;
-    private static final int MIN_ITEMS = 8;
     private static final int MAX_CHARS = 1200;
     private static final int MAX_LINE_CHARS = 90;
     /** 置信度 <0.6 的记忆不注入（设计稿第 10 节） */
@@ -105,7 +104,6 @@ public class MemoryRecall {
             }
         }
         List<Scored> scored = new ArrayList<>();
-        double bestRelevance = 0;
         for (Memory m : all) {
             if (m.confidence() < MIN_CONFIDENCE) {
                 continue;
@@ -116,9 +114,15 @@ public class MemoryRecall {
                 double cos = MemoryVectorService.cosine(queryVec, mv);
                 rel = blend(rel, cos);
             }
-            bestRelevance = Math.max(bestRelevance, rel);
+            if (rel <= 0) {
+                continue; // 只收真命中，不再凑数
+            }
             double fresh = freshness(m.lastConfirmed());
             double score = 0.5 * rel + 0.3 * clamp(m.importance()) + 0.2 * fresh;
+            // 旧的负面事件：还能被召回，但降权，避免它抢到话题主导权
+            if (m.emotion() <= -0.35 && daysSince(m.lastConfirmed()) > 5) {
+                score *= 0.8;
+            }
             scored.add(new Scored(m, rel, fresh, score));
         }
         if (scored.isEmpty()) {
@@ -126,15 +130,14 @@ public class MemoryRecall {
         }
         scored.sort(Comparator.comparingDouble(Scored::score).reversed());
 
-        if (bestRelevance <= 0) {
-            return noHitFallback(qqId, scored);
-        }
-
         List<Scored> picked = new ArrayList<>();
         int chars = 0;
         for (Scored s : scored) {
             if (picked.size() >= cap) {
                 break;
+            }
+            if (isNearDuplicate(s, picked)) {
+                continue; // 「情绪低落 / 情绪状态 / 近况」这种同一件事只留一条
             }
             int len = lineLength(s.memory());
             if (!picked.isEmpty() && chars + len > MAX_CHARS) {
@@ -142,23 +145,6 @@ public class MemoryRecall {
             }
             picked.add(s);
             chars += len;
-        }
-        // 命中太少时按分数补齐到 8 条，但同样受 1200 字限制
-        if (picked.size() < MIN_ITEMS) {
-            for (Scored s : scored) {
-                if (picked.size() >= MIN_ITEMS) {
-                    break;
-                }
-                if (picked.contains(s)) {
-                    continue;
-                }
-                int len = lineLength(s.memory());
-                if (chars + len > MAX_CHARS) {
-                    break;
-                }
-                picked.add(s);
-                chars += len;
-            }
         }
         return picked;
     }
@@ -202,7 +188,7 @@ public class MemoryRecall {
         if (sb.length() == 0) {
             return "";
         }
-        sb.append("以上是印象，自然带入对话，不要逐条复述，也不要说「根据我的记忆」。");
+        sb.append("以上只是背景：对方不提起，就别主动拿出来聊，尤其别翻旧矛盾；对方问起再自然接。");
         return sb.toString();
     }
 
@@ -262,6 +248,50 @@ public class MemoryRecall {
         return false;
     }
 
+    /** 值几乎一样的记忆只保留分数最高的一条 */
+    private static boolean isNearDuplicate(Scored candidate, List<Scored> picked) {
+        String a = candidate.memory().value();
+        if (a == null || a.isBlank()) {
+            return false;
+        }
+        java.util.Set<String> sa = bigramSet(a);
+        if (sa.isEmpty()) {
+            return false;
+        }
+        for (Scored p : picked) {
+            String b = p.memory().value();
+            if (b == null || b.isBlank()) {
+                continue;
+            }
+            java.util.Set<String> sb = bigramSet(b);
+            if (sb.isEmpty()) {
+                continue;
+            }
+            java.util.Set<String> inter = new java.util.HashSet<>(sa);
+            inter.retainAll(sb);
+            java.util.Set<String> union = new java.util.HashSet<>(sa);
+            union.addAll(sb);
+            if ((double) inter.size() / union.size() >= 0.6) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static java.util.Set<String> bigramSet(String s) {
+        java.util.Set<String> set = new java.util.HashSet<>();
+        String clean = s.replaceAll("[\\p{Punct}\\s，。！？、；：]", "");
+        for (int i = 0; i + 1 < clean.length(); i++) {
+            set.add(clean.substring(i, i + 2));
+        }
+        return set;
+    }
+
+    static long daysSince(String ts) {
+        LocalDateTime t = parse(ts);
+        return t == null ? 0 : Math.max(0, java.time.Duration.between(t, LocalDateTime.now()).toDays());
+    }
+
     /** 关键词相关度和语义相似度融合；余弦太低视为无贡献 */
     static double blend(double keyword, double cosine) {
         if (cosine < VECTOR_MIN) {
@@ -313,27 +343,6 @@ public class MemoryRecall {
     }
 
     // ---------------- 内部 ----------------
-
-    private List<Scored> noHitFallback(long qqId, List<Scored> scored) {
-        List<Scored> out = new ArrayList<>();
-        for (Memory m : store.recentEvents(qqId, 7, 2)) {
-            out.add(new Scored(m, 0, freshness(m.lastConfirmed()),
-                    0.5 * 0 + 0.3 * clamp(m.importance()) + 0.2 * freshness(m.lastConfirmed())));
-        }
-        if (!out.isEmpty()) {
-            return out;
-        }
-        // 连最近事件都没有：给几条最稳定的长期属性，别让模型完全不知道对方是谁
-        for (Scored s : scored) {
-            if (out.size() >= 3) {
-                break;
-            }
-            if ("profile".equals(s.memory().type()) || "relation".equals(s.memory().type())) {
-                out.add(s);
-            }
-        }
-        return out;
-    }
 
     private void ensureMigrated(long qqId) {
         Long botId = com.qqbot.bot.BotContext.get();

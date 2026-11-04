@@ -61,24 +61,22 @@ class MemoryRecallIntegrationTest {
         String block = recall.promptBlock(QQ, "昨天又加班到十点，累死了");
         assertTrue(block.contains("【最近发生】"), block);
         assertTrue(block.contains("加班到 22:00"), block);
-        // 命中时三块都应有内容（8 条补齐会把 profile/relation 拉进来）
-        assertTrue(block.contains("【关于对方】"), block);
-        assertTrue(block.contains("【你们之间】"), block);
-        // 提示词里明确要求别复述、别背书
-        assertTrue(block.contains("不要逐条复述"), block);
+        // 收敛后不再补足 8 条：没命中的 profile/relation 不会硬塞进来
+        assertFalse(block.contains("【关于对方】"), block);
+        assertFalse(block.contains("【你们之间】"), block);
+        // 记忆只是背景，禁止主动翻旧账
+        assertTrue(block.contains("以上只是背景"), block);
     }
 
     @Test
-    void noHitOnlyBringsRecentEvents() {
+    void noHitInjectsNothing() {
         store.upsert(QQ, new MemoryStore.Draft("profile", "user", "城市", "杭州", "chat",
                 0.8, 0.9, 0, null, null, null));
         store.upsert(QQ, new MemoryStore.Draft("event", "user", "面试", "昨天面试了", "chat",
                 0.8, 0.9, 0, null, null, null));
 
-        String block = recall.promptBlock(QQ, "嗯");
-        assertTrue(block.contains("【最近发生】"), block);
-        assertTrue(block.contains("面试"), block);
-        assertFalse(block.contains("【关于对方】"), block);
+        // 收敛后：完全没命中就不注入记忆块，不再拿“最近事件”垫底
+        assertEquals("", recall.promptBlock(QQ, "嗯"));
     }
 
     @Test
