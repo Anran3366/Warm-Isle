@@ -73,6 +73,17 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | NapCat 版本钉死到 digest | **待运维执行**（需服务器上跑 `docker inspect` 取值后写进 `.env` 的 `NAPCAT_IMAGE`） | `docs/runbook.md` §12 |
 | 掉线根因确认 | 待取服务器日志（`dmesg` OOM / `docker logs napcat`） | `docs/runbook.md` §12 |
 
+### 3.3 记忆语义召回（2026-11-04）
+
+- **embedding**：`imageguard` 增加 `POST /embed`，模型 `bge-small-zh-v1.5`（92MB ONNX，512 维，CLS + L2），放在
+  `deploy/linux/data/guard/models/bge-zh/`（不入库）；CPU 推理，短句约 10~20ms
+- **Java 侧**：`EmbeddingClient`（强制 HTTP/1.1，uvicorn 对 h2c 支持不完整）→ `MemoryVectorService`
+  （启动后 + 每 10 分钟对账式补向量，内容或重要度变了才重建）→ `memory_vectors` 表（BLOB）
+- **召回**：`MemoryRecall` 把关键词相关度与余弦融合，`cos < 0.45` 当噪声；
+  向量服务挂掉自动退回纯关键词
+- **实测**：136 条记忆全部建好向量；「累死了」能召回情绪/作息，「我没钱了」能召回余额那条
+- **注意**：语义召回会更容易带出旧的负面事件（侠缘那类），需要配合「不主动翻旧账」的规则或类型过滤
+
 ### 3.2 聊天体验修复（2026-10-28 下午）
 
 一次连续的线上排查，根因都与「它看到的世界和真实世界不一致」有关：

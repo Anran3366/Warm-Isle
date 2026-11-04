@@ -38,7 +38,7 @@ data/
 
 - 账号 id 从 1 自增；`1` 是默认账号，不可删除；
 - 每个账号的 `bots/<id>.db` 存：消息、事实卡（只读）、摘要、人设、白名单、心情、情感记忆、主动消息状态、用量，
-  以及 v2 的 `memories`（记忆）与 `episodes`（每日整理产物）。
+  以及 v2 的 `memories`（记忆）、`memory_vectors`（记忆语义向量，由 imageguard `/embed` 生成）与 `episodes`（每日整理产物）。
 
 ## 三、接口一览（详细见 docs/api-contract.md）
 
