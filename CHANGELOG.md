@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 09:25
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：生成开源快照 `/tmp/oss-check` 并核对——相对公有仓 `43b8224`（2026-10-28）新增 15 个文件、
+  修改 28 个（记忆强度/星图/向量召回/动态提示词/媒体规划/prune.sh），内部文档与 SaaS 代码均已排除，
+  脱敏自检无命中；HANDOFF 记下「待所有者确认后手动 push」
+- 影响：文档 / 开源发布
+- 提交：见本次提交
+
 ## 2026-11-05 09:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
