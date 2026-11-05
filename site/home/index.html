@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>暖屿 · 小满 | 独立开发者的 AI 陪伴机器人项目</title>
-<meta name="description" content="MenRan 的个人主页：记录 AI 陪伴机器人「暖屿 · 小满」的长期记忆、人设、语音、主动关心与自托管工程实践，以及独立开发项目与技术笔记。" />
+<meta name="description" content="MenRan 的个人主页：记录 AI 陪伴机器人「暖屿 · 小满」的长期记忆与遗忘曲线、记忆星图、人设、语音、主动关心与自托管工程实践，以及独立开发项目与技术笔记。" />
 <meta name="keywords" content="暖屿,小满,AI 陪伴机器人,QQ 机器人,DeepSeek,NapCat,个人主页,独立开发者,MenRan,Warm Isle" />
 <meta name="author" content="MenRan" />
 <meta name="robots" content="index,follow,max-image-preview:large" />
@@ -206,6 +206,9 @@
   /* ===== 静态兜底：不依赖动画与 JS，内容一定可见 ===== */
   .line span,.kicker,.lead,.cta{opacity:1!important;transform:none!important;animation:none!important}
   .reveal{opacity:1!important;transform:none!important}
+  .shot { margin: 28px 0 0; }
+  .shot img { width: 100%; height: auto; display: block; border-radius: 16px; border: 1px solid rgba(126,232,250,.16); }
+  .shot figcaption { margin-top: 12px; font-size: 13px; opacity: .72; line-height: 1.7; }
 </style>
   <link rel="icon" type="image/svg+xml" href="favicon.svg"/>
 </head>
@@ -279,11 +282,16 @@
     <h2>暖屿 · 小满 AI 陪伴</h2>
     <p class="sec-desc">一个跑在 QQ 上的陪伴型机器人：会记住你说过的话，有自己的语气和生活小事，会在合适的时候主动找你。</p>
     <div class="grid">
-      <div class="card tilt"><div class="spot"></div><h3>长期记忆</h3><p>从聊天里抽取事实，分用户保存，越聊越了解你。</p></div>
+      <div class="card tilt"><div class="spot"></div><h3>长期记忆</h3><p>从聊天里抽取事实，分用户保存；会像人一样慢慢忘，重新提起又会回满。</p></div>
+      <div class="card tilt"><div class="spot"></div><h3>记忆星图</h3><p>后台一片会转的记忆银河：越靠近中心记得越牢，快忘的飘到外沿、慢慢变暗。</p></div>
       <div class="card tilt"><div class="spot"></div><h3>人设与语气</h3><p>可切换人设，按关系熟悉度调整说话方式。</p></div>
       <div class="card tilt"><div class="spot"></div><h3>语音与表情</h3><p>能发语音、听语音，也会按时段挑合适的表情包。</p></div>
       <div class="card tilt"><div class="spot"></div><h3>主动关心</h3><p>沉默太久会来找你，但不会刷屏，也不会赶人走。</p></div>
     </div>
+    <figure class="shot">
+      <img src="assets/star-map.webp" alt="记忆星图：三旋臂星海，越靠近中心记忆越强" loading="lazy" width="1200" height="724">
+      <figcaption>后台「记忆星图」的截图：220 条记忆按强度铺成三旋臂，悬停可以只看一条关联链路。</figcaption>
+    </figure>
     <div class="cta"><a class="btn ghost" href="https://web.mziran.cn/">查看完整介绍 →</a></div>
   </section>
 
@@ -302,6 +310,7 @@
     <p class="sec-title">LOG</p>
     <h2>最近在做</h2>
     <div class="timeline">
+      <div class="tl"><time>2026 · 11</time><p>记忆开始会忘：按类型指数衰减，重新提起回满，生日钉住不忘；后台加了「记忆星图」，并把这轮代码同步到开源仓。</p></div>
       <div class="tl"><time>2026 · 10</time><p>接入每日复盘、关系与心情面板，让机器人自己总结聊天里的问题。</p></div>
       <div class="tl"><time>2026 · 09</time><p>完成多账号、人设共享库与图片安全预筛，机器人可以稳定长跑。</p></div>
       <div class="tl"><time>2026 · 08</time><p>从零搭起消息链路、记忆抽取与主动消息，让“陪伴”开始有连续性。</p></div>

@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 15:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：官网（web.mziran.cn）与个人主页（mziran.cn）更新记忆能力——新增「记忆星图」功能卡与展示区
+  （截图 `assets/star-map.webp`）、长期记忆文案改为“会忘也会复习”、FAQ 增加遗忘/查看记忆两问、
+  技术区加本地向量与遗忘曲线；个人主页新增星图卡与 2026·11 时间线、同步更新 meta 与 sitemap
+- 影响：站点 / 文档
+- 提交：见本次提交
+
 ## 2026-11-05 09:15
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
