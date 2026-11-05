@@ -189,6 +189,9 @@
   @media(max-width:640px){.hero{padding:76px 0 40px}.nav a{margin-left:14px;font-size:13px}}
   .shot { margin: 26px 0 0; }
   .shot img { width: 100%; height: auto; display: block; border-radius: 18px; border: 1px solid rgba(126,232,250,.18); }
+  .star-wrap { position: relative; width: 100%; aspect-ratio: 1200 / 724; border-radius: 18px; overflow: hidden;
+    border: 1px solid rgba(126,232,250,.18); background: #020308; }
+  .star-wrap canvas { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   .shot figcaption { margin-top: 12px; font-size: 13px; color: #8b98ab; line-height: 1.7; }
 </style>
   <link rel="icon" type="image/svg+xml" href="https://mziran.cn/favicon.svg"/>
@@ -258,8 +261,10 @@
     <h2>它的记忆长这样</h2>
     <p class="sec-desc">不是一张表格，是一片会转的星海。靠近中心的是它记得最牢的事，外沿发暗的是快忘掉的。</p>
     <figure class="shot">
-      <img src="assets/star-map.webp" alt="记忆星图：三旋臂的星海，越靠近中心记忆强度越高" loading="lazy" width="1200" height="724">
-      <figcaption>后台「记忆星图」：每条记忆按强度由内向外排布，强度高的更亮；鼠标悬停只亮一条关联链路。</figcaption>
+      <div class="star-wrap">
+        <canvas data-star-map width="1200" height="724" aria-label="记忆星图演示：220 条演示记忆按强度铺成三条旋臂"></canvas>
+      </div>
+      <figcaption>后台「记忆星图」的演示（假数据，220 条）：每条记忆按强度由内向外排布，强度高的更亮；鼠标悬停只亮一条关联链路，按住可以拖动旋转。</figcaption>
     </figure>
   </section>
 
@@ -420,5 +425,6 @@
     <img class="mascot-img" id="mascotImg" src="assets/mascot-male.png" alt="小满" />
   </div>
 </div>
+<script src="assets/star-map.js" defer></script>
 </body>
 </html>

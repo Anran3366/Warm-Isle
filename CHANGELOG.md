@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-05 15:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：官网与个人主页的星图从静态截图换成可交互 Canvas 演示——新增 `assets/star-map.js`（零依赖），
+  用假数据生成 220 条记忆 / 20 个用户（对齐后台数量：35 条快忘、2 条钉住，SYNC≈42%），
+  三旋臂、自转、悬停高亮一跳链路、按住拖动旋转；不可见时自动暂停，`prefers-reduced-motion` 只画一帧；
+  删掉原来那两张静态截图
+- 影响：站点
+- 提交：见本次提交
+
 ## 2026-11-05 15:35
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
