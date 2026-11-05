@@ -15,6 +15,14 @@
 
 ---
 
+## 2026-11-05 16:12
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：官网星图文案去掉写死的「220 条」，改为「条数实时取自后台」——接口实测返回 120 条 active
+  （另有 99 条 archived、4 条 expired，正是这轮遗忘曲线生效的结果）
+- 影响：站点
+- 提交：见本次提交
+
 ## 2026-11-05 16:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
