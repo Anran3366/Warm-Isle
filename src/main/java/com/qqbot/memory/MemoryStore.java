@@ -481,6 +481,31 @@ public class MemoryStore {
         return query("qq_id=? ORDER BY id", qqId);
     }
 
+    /** 这个账号下所有人的记忆（星图默认视角：不只当前用户）。 */
+    public List<Memory> allUsers(boolean includeArchived) {
+        return includeArchived ? query("1=1") : query("status='active'");
+    }
+
+    /** 记忆库里每个用户各多少条：星图的用户筛选下拉用。 */
+    public List<Map<String, Object>> userStats() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        String sql = "SELECT qq_id, COUNT(*) total, SUM(CASE WHEN status='active' THEN 1 ELSE 0 END) active "
+                + "FROM memories GROUP BY qq_id ORDER BY total DESC";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                Map<String, Object> row = new LinkedHashMap<>();
+                row.put("qqId", String.valueOf(rs.getLong(1)));
+                row.put("total", rs.getInt(2));
+                row.put("active", rs.getInt(3));
+                out.add(row);
+            }
+        } catch (Exception e) {
+            log.warn("读取记忆用户统计失败: {}", e.getMessage());
+        }
+        return out;
+    }
+
     public List<Memory> topByType(long qqId, String type, int limit) {
         List<Memory> list = query("qq_id=? AND status='active' AND type=?", qqId, type);
         return list.size() <= limit ? list : new ArrayList<>(list.subList(0, limit));

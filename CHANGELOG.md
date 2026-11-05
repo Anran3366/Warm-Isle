@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 08:55
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：记忆星图原来只画当前用户（`users.resolve(qqId)`），改成默认展示账号下所有聊过天的人：
+  新增 `graphAll`、`/api/memories/graph/users`、按人筛选下拉；节点带 qqId 与好友昵称，
+  连边按「qqId + subject / baseKey」分组，向量近邻也只在同一用户内找，避免跨人连边
+- 影响：后端 / 前端 / 文档
+- 提交：见本次提交
+
 ## 2026-11-04 17:38
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -238,16 +238,31 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
   if (p === '/summaries') return w(summaries)
   if (p === '/messages') return w(pageOf(messages, path))
   if (p === '/memory/extract') return w({ ok: true, jobId: 'job-1' })
+  if (p === '/memories/graph/users') {
+    return w([
+      { qqId: '444119999', name: '阿满', total: 25, active: 18 },
+      { qqId: '1590909643', name: '小鱼', total: 19, active: 15 },
+      { qqId: '254250421', name: '郑老师', total: 20, active: 12 },
+      { qqId: '1729465772', name: '红豆思无期', total: 29, active: 21 }
+    ])
+  }
   if (p === '/memories/graph') {
     const typeOf: Record<string, string> = {
       profile: 'profile', preference: 'profile', relationship: 'relation',
       event: 'event', commitment: 'relation'
     }
+    const people = [
+      { qqId: '444119999', name: '阿满' },
+      { qqId: '1590909643', name: '小鱼' },
+      { qqId: '254250421', name: '郑老师' },
+      { qqId: '1729465772', name: '红豆思无期' }
+    ]
     const nodes = facts.map((f, i) => {
       const type = typeOf[f.category] ?? 'profile'
       const strength = f.status === 'active' ? Math.min(1, 0.18 + ((i * 37) % 75) / 100) : 0.07
       return {
-        id: f.id, type, subject: 'user', key: f.key, value: f.value,
+        id: f.id, qqId: people[i % people.length].qqId, name: people[i % people.length].name,
+        type, subject: 'user', key: f.key, value: f.value,
         importance: Math.min(1, 0.3 + ((i * 13) % 60) / 100), confidence: f.confidence,
         emotion: 0, strength, pinned: i === 0, status: f.status === 'active' ? 'active' : 'archived',
         recallCount: (i * 3) % 9, firstSeen: f.firstSeen, lastConfirmed: f.lastConfirmed,
@@ -263,6 +278,7 @@ export function mockFor<T>(path: string, method: string, body?: unknown): T {
       const strength = Math.max(0.08, 0.95 - ((i * 37) % 88) / 100)
       nodes.push({
         id: 'demo-' + i, type, subject: 'user', key,
+        qqId: people[i % people.length].qqId, name: people[i % people.length].name,
         value: key + '这件事，她记得一些细节', importance: 0.3 + ((i * 17) % 60) / 100,
         confidence: 0.8, emotion: 0, strength, pinned: i % 31 === 0,
         status: 'active', recallCount: i % 7, firstSeen: day(-i), lastConfirmed: day(-(i % 20)),

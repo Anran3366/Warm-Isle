@@ -68,11 +68,26 @@ public class MemoryController {
         return body;
     }
 
-    /** 记忆星图：节点（带当前强度）+ 派生边。前端画布唯一数据源。 */
+    /**
+     * 记忆星图：节点（带当前强度）+ 派生边。前端画布唯一数据源。
+     *
+     * <p>默认 {@code all=true}：看这个账号下所有聊过天的人，而不只是当前登录/选中用户；
+     * 传 {@code qqId} 且 {@code all=false} 时只看那一个人。
+     */
     @GetMapping("/memories/graph")
     public Map<String, Object> graph(@RequestParam(required = false) Long qqId,
-                                     @RequestParam(defaultValue = "false") boolean includeArchived) {
+                                     @RequestParam(defaultValue = "false") boolean includeArchived,
+                                     @RequestParam(defaultValue = "true") boolean all) {
+        if (all || qqId == null) {
+            return graphService.graphAll(includeArchived);
+        }
         return graphService.graph(users.resolve(qqId), includeArchived);
+    }
+
+    /** 星图的「按人筛选」下拉：每个聊过天的人各有多少条记忆 */
+    @GetMapping("/memories/graph/users")
+    public List<Map<String, Object>> graphUsers() {
+        return graphService.users();
     }
 
     /** 钉住 / 取消钉住：生日这类不能被忘掉的事。 */

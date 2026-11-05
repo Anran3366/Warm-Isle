@@ -2,6 +2,15 @@
   <div class="star-page">
     <div class="toolbar card">
       <div class="left">
+        <el-select v-model="scope" size="default" class="user-select" @change="load">
+          <el-option label="所有人" value="all" />
+          <el-option
+            v-for="u in userOptions"
+            :key="u.qqId"
+            :label="`${u.name}（${u.active}）`"
+            :value="u.qqId"
+          />
+        </el-select>
         <el-input v-model="search" placeholder="搜记忆…" clearable size="default" class="search" />
         <el-checkbox v-model="includeArchived" @change="load">包含已忘记</el-checkbox>
       </div>
@@ -60,6 +69,7 @@
             <span>记忆强度 {{ (selected.strength * 100).toFixed(0) }}%</span>
           </div>
           <dl>
+            <dt>归属</dt><dd>{{ selected.name }}（{{ selected.qqId }}）</dd>
             <dt>重要度</dt><dd>{{ selected.importance.toFixed(2) }}</dd>
             <dt>被想起</dt><dd>{{ selected.recallCount }} 次</dd>
             <dt>最近确认</dt><dd>{{ selected.lastConfirmed || '—' }}</dd>
@@ -84,6 +94,8 @@ import { api } from '@/api/client'
 
 interface GraphNode {
   id: string
+  qqId: string
+  name: string
   type: string
   subject: string
   key: string
@@ -122,6 +134,8 @@ interface Star extends GraphNode {
 
 const canvas = ref<HTMLCanvasElement | null>(null)
 const search = ref('')
+const scope = ref('all')
+const userOptions = ref<{ qqId: string; name: string; total: number; active: number }[]>([])
 const includeArchived = ref(false)
 const loading = ref(false)
 const selected = ref<GraphNode | null>(null)
@@ -241,7 +255,7 @@ function visible(n: GraphNode) {
   if (hidden.value.has(n.type)) return false
   const q = search.value.trim().toLowerCase()
   if (!q) return true
-  return `${n.key} ${n.value}`.toLowerCase().includes(q)
+  return `${n.key} ${n.value} ${n.name ?? ''}`.toLowerCase().includes(q)
 }
 
 function rot(x: number, y: number, z: number) {
@@ -555,10 +569,19 @@ async function togglePin(n: GraphNode) {
   }
 }
 
+async function loadUsers() {
+  try {
+    userOptions.value = await api<{ qqId: string; name: string; total: number; active: number }[]>('/memories/graph/users')
+  } catch (e) {
+    userOptions.value = []
+  }
+}
+
 async function load() {
   loading.value = true
   try {
-    const data = await api<GraphResp>(`/memories/graph?includeArchived=${includeArchived.value}`)
+    const scopeQuery = scope.value === 'all' ? 'all=true' : `all=false&qqId=${scope.value}`
+    const data = await api<GraphResp>(`/memories/graph?${scopeQuery}&includeArchived=${includeArchived.value}`)
     nodes.value = data.nodes ?? []
     edges.value = data.edges ?? []
     if (data.layers?.length) layers.value = data.layers
@@ -578,6 +601,7 @@ async function load() {
 
 onMounted(() => {
   buildAmbient()
+  loadUsers()
   resize()
   load()
   draw()
@@ -593,7 +617,8 @@ onBeforeUnmount(() => {
 .star-page { display: flex; flex-direction: column; gap: 12px; height: calc(100vh - 120px); }
 .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; padding: 10px 14px; }
 .toolbar .left { display: flex; align-items: center; gap: 14px; }
-.search { width: 220px; }
+.search { width: 200px; }
+.user-select { width: 170px; }
 .stat { color: #8b98ab; font-size: 13px; margin-right: 6px; }
 .stat b { color: #e6edf7; }
 .stat.fading b { color: #f0b45a; }

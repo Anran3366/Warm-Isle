@@ -4,6 +4,9 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -17,15 +20,14 @@ import java.util.Set;
 /**
  * 记忆星图的数据层：把记忆摊成「点 + 边」。
  *
- * <p>借鉴 memory-star / meow-constellation 的思路，但不照抄它们的边算法：
- * 那边的边靠中文双字重叠（没有 embedding 时的替代品），这里优先用已有的
- * {@code memory_vectors} 余弦，结构关系（同 subject、同 key 主题）兜底。
+ * <p>两种视角：单个用户（{@link #graph}）和**整个账号下所有聊过天的人**（{@link #graphAll}，
+ * 后台默认）。节点带 qqId 和昵称，前端可以按人筛选。
  *
- * <p>边的三种来源：
+ * <p>边的三种来源（都只在同一个用户内部连，避免把两个陌生人的记忆连成一片）：
  * <ul>
  *   <li>subject：同一个人的记忆连到该人的「锚点」（最重要的一条），w 固定 0.45；</li>
- *   <li>vector：余弦 ≥0.55 的前 3 条，w=余弦；</li>
- *   <li>topic：baseKey 相同的不同记录（发生过两次同一件事），w 0.6。</li>
+ *   <li>baseKey：同一件事发生过两次，w 0.6；</li>
+ *   <li>vector：余弦 ≥0.55 的前 3 条，w=余弦。</li>
  * </ul>
  *
  * <p>只读不写，供 {@code GET /api/memories/graph} 使用。
@@ -35,35 +37,61 @@ public class MemoryGraphService {
 
     private static final Logger log = LoggerFactory.getLogger(MemoryGraphService.class);
 
-    /** 向量连边的阈值：低于这个值的两句话基本没关系，连起来只会糊成一团。 */
     private static final double VECTOR_MIN = 0.55;
     private static final int VECTOR_TOP = 3;
     private static final int SUBJECT_EDGE_MAX = 8;
 
     private final MemoryStore store;
     private final MemoryVectorService vectors;
+    private final Db db;
 
-    public MemoryGraphService(MemoryStore store, MemoryVectorService vectors) {
+    public MemoryGraphService(MemoryStore store, MemoryVectorService vectors, Db db) {
         this.store = store;
         this.vectors = vectors;
+        this.db = db;
     }
 
+    /** 单个用户 */
     public Map<String, Object> graph(long qqId, boolean includeArchived) {
-        List<Memory> memories = includeArchived ? store.all(qqId) : store.active(qqId);
+        List<Memory> list = includeArchived ? store.all(qqId) : store.active(qqId);
+        return build(list);
+    }
+
+    /** 这个账号下所有聊过天的人（后台默认视角） */
+    public Map<String, Object> graphAll(boolean includeArchived) {
+        return build(store.allUsers(includeArchived));
+    }
+
+    /** 星图顶部的「按人筛选」下拉：每人多少条 */
+    public List<Map<String, Object>> users() {
+        Map<Long, String> names = names();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Map<String, Object> row : store.userStats()) {
+            long qq = Long.parseLong(String.valueOf(row.get("qqId")));
+            row.put("name", names.getOrDefault(qq, String.valueOf(qq)));
+            out.add(row);
+        }
+        return out;
+    }
+
+    private Map<String, Object> build(List<Memory> memories) {
         LocalDateTime now = LocalDateTime.now();
+        Map<Long, String> names = names();
 
         List<Map<String, Object>> nodes = new ArrayList<>(memories.size());
         Map<Long, Double> strengthById = new HashMap<>();
         int fading = 0;
         Map<String, Integer> byType = new LinkedHashMap<>();
+        Set<Long> userIds = new HashSet<>();
         for (Memory m : memories) {
             double strength = m.pinned() ? 1.0 : MemoryStrength.effective(m, now);
             strengthById.put(m.id(), strength);
+            userIds.add(m.qqId());
             if (!m.pinned() && MemoryStrength.fading(strength) && "active".equals(m.status())) {
                 fading++;
             }
             byType.merge(m.type() == null ? "profile" : m.type(), 1, Integer::sum);
-            nodes.add(node(m, strength));
+            nodes.add(node(m, strength, names.getOrDefault(m.qqId(), String.valueOf(m.qqId()))));
         }
 
         List<Map<String, Object>> edges = edges(memories, strengthById);
@@ -72,6 +100,7 @@ public class MemoryGraphService {
         meta.put("total", memories.size());
         meta.put("fading", fading);
         meta.put("pinned", memories.stream().filter(Memory::pinned).count());
+        meta.put("users", userIds.size());
         meta.put("byType", byType);
         meta.put("edges", edges.size());
         meta.put("generatedAt", System.currentTimeMillis());
@@ -84,28 +113,50 @@ public class MemoryGraphService {
         return body;
     }
 
-    /** 前端图例：层 → 名字/颜色/环半径，保持和画布一致。 */
-    public static List<Map<String, Object>> layers() {
-        List<Map<String, Object>> out = new ArrayList<>();
-        out.add(layer("relation", "你们之间", "#ff8fb8", 1.0));
-        out.add(layer("profile", "关于对方", "#7ee8fa", 1.7));
-        out.add(layer("event", "最近发生", "#9dffc9", 2.4));
-        out.add(layer("world", "设定", "#c9a7ff", 3.1));
+    /** qqId → 展示名：优先备注，其次昵称，都没有就用 QQ 号 */
+    private Map<Long, String> names() {
+        Map<Long, String> out = new HashMap<>();
+        String sql = "SELECT qq_id, remark, nickname FROM friend_profile";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                String remark = rs.getString(2);
+                String nick = rs.getString(3);
+                String name = remark != null && !remark.isBlank() ? remark
+                        : (nick != null && !nick.isBlank() ? nick : null);
+                if (name != null) {
+                    out.put(rs.getLong(1), name);
+                }
+            }
+        } catch (Exception e) {
+            log.debug("读取好友昵称失败: {}", e.getMessage());
+        }
         return out;
     }
 
-    private static Map<String, Object> layer(String type, String label, String color, double ring) {
+    /** 前端图例：层 → 名字/颜色，保持和画布一致。 */
+    public static List<Map<String, Object>> layers() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        out.add(layer("relation", "你们之间", "#ff8fb8"));
+        out.add(layer("profile", "关于对方", "#7ee8fa"));
+        out.add(layer("event", "最近发生", "#9dffc9"));
+        out.add(layer("world", "设定", "#c9a7ff"));
+        return out;
+    }
+
+    private static Map<String, Object> layer(String type, String label, String color) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("type", type);
         m.put("label", label);
         m.put("color", color);
-        m.put("ring", ring);
         return m;
     }
 
-    private Map<String, Object> node(Memory m, double strength) {
+    private Map<String, Object> node(Memory m, double strength, String name) {
         Map<String, Object> n = new LinkedHashMap<>();
         n.put("id", String.valueOf(m.id()));
+        n.put("qqId", String.valueOf(m.qqId()));
+        n.put("name", name);
         n.put("type", m.type());
         n.put("subject", m.subject());
         n.put("key", m.baseKey());
@@ -127,15 +178,12 @@ public class MemoryGraphService {
     private List<Map<String, Object>> edges(List<Memory> memories, Map<Long, Double> strengthById) {
         List<Map<String, Object>> out = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        Map<Long, Memory> byId = new HashMap<>();
-        for (Memory m : memories) {
-            byId.put(m.id(), m);
-        }
 
-        // 1) 同 subject → 连到该 subject 的锚点（最重要 / 最强的一条）
+        // 1) 同一个人（qqId + subject）→ 连到锚点
         Map<String, List<Memory>> bySubject = new HashMap<>();
         for (Memory m : memories) {
-            bySubject.computeIfAbsent(m.subject() == null ? "user" : m.subject(), k -> new ArrayList<>()).add(m);
+            String key = m.qqId() + "|" + (m.subject() == null ? "user" : m.subject());
+            bySubject.computeIfAbsent(key, k -> new ArrayList<>()).add(m);
         }
         for (List<Memory> group : bySubject.values()) {
             if (group.size() < 2) {
@@ -159,11 +207,11 @@ public class MemoryGraphService {
             }
         }
 
-        // 2) baseKey 相同的记录：同一件事发生过不止一次
+        // 2) 同一个人、同一个 baseKey：同一件事发生过不止一次
         Map<String, List<Memory>> byKey = new HashMap<>();
         for (Memory m : memories) {
             if (m.baseKey() != null && !m.baseKey().isBlank()) {
-                byKey.computeIfAbsent(m.baseKey(), k -> new ArrayList<>()).add(m);
+                byKey.computeIfAbsent(m.qqId() + "|" + m.baseKey(), k -> new ArrayList<>()).add(m);
             }
         }
         for (List<Memory> group : byKey.values()) {
@@ -172,10 +220,10 @@ public class MemoryGraphService {
             }
         }
 
-        // 3) 向量近邻：语义相关但字面不同的记忆
+        // 3) 向量近邻（只在同一个用户内部找，避免把 A 的隐私连到 B）
         Map<Long, float[]> vecs;
         try {
-            vecs = vectors == null ? Map.of() : vectors.vectorsOf(memories.isEmpty() ? 0 : memories.get(0).qqId());
+            vecs = vectors == null ? Map.of() : vectors.vectorsAll();
         } catch (Exception e) {
             log.debug("向量不可用，星图只连结构边: {}", e.getMessage());
             vecs = Map.of();
@@ -188,7 +236,7 @@ public class MemoryGraphService {
                 }
                 List<double[]> scored = new ArrayList<>();
                 for (Memory other : memories) {
-                    if (other.id() == m.id()) {
+                    if (other.id() == m.id() || other.qqId() != m.qqId()) {
                         continue;
                     }
                     float[] b = vecs.get(other.id());

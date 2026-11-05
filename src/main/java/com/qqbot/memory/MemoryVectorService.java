@@ -116,6 +116,21 @@ public class MemoryVectorService {
     }
 
     /** 该用户全部记忆向量 */
+    /** 全部用户的向量：星图跨用户连边用。 */
+    public Map<Long, float[]> vectorsAll() {
+        Map<Long, float[]> out = new HashMap<>();
+        String sql = "SELECT memory_id, vec FROM memory_vectors";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                out.put(rs.getLong(1), decode(rs.getBytes(2)));
+            }
+        } catch (Exception e) {
+            log.debug("读取全量记忆向量失败: {}", e.getMessage());
+        }
+        return out;
+    }
+
     public Map<Long, float[]> vectorsOf(long qqId) {
         Map<Long, float[]> out = new HashMap<>();
         String sql = "SELECT memory_id, vec FROM memory_vectors WHERE qq_id=?";
