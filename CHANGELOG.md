@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 16:45
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：官网与个人主页的功能图标从 emoji 换成一整套内联 SVG 线性图标（layers/orbit/persona/mic/
+  smile/heart/clock/sparkle/clipboard/target/code/notebook），24×24 描边、颜色跟随主题暖色，
+  不依赖外部图库或字体；个人主页「在做的事/怎么做的/为什么记录」和官网九张功能卡同步替换
+- 影响：站点
+- 提交：见本次提交
+
 ## 2026-11-05 16:30
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

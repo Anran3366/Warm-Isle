@@ -92,8 +92,9 @@
   .card:hover{transform:translateY(-4px);box-shadow:0 16px 36px rgba(180,130,110,.14)}
   .card h3{margin:0 0 8px;font-size:16px}
   .card p{margin:0;color:var(--muted);font-size:14px;line-height:1.8}
-  .ico{width:40px;height:40px;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;font-size:19px;
+  .ico{width:40px;height:40px;border-radius:12px;margin-bottom:14px;display:grid;place-items:center;color:#c2603f;
     background:linear-gradient(135deg,#fdeee7,#fbe3ec)}
+  .ico svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
   .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px;margin-top:28px}
   .step{padding:20px;border-radius:16px;border:1px dashed #e8d3c7;background:rgba(255,255,255,.5)}
@@ -197,6 +198,57 @@
   <link rel="icon" type="image/svg+xml" href="https://mziran.cn/favicon.svg"/>
 </head>
 <body>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
+  <symbol id="i-layers" viewBox="0 0 24 24">
+    <path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="m3 13 9 5 9-5"/><path d="m3 17.5 9 5 9-5"/>
+  </symbol>
+  <symbol id="i-orbit" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="3"/>
+    <ellipse cx="12" cy="12" rx="10" ry="4.6" transform="rotate(-28 12 12)"/>
+    <circle cx="19.6" cy="7.4" r="1.1" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-persona" viewBox="0 0 24 24">
+    <circle cx="8.4" cy="8" r="3"/>
+    <path d="M3.4 19.4c0-2.8 2.2-5 5-5 .9 0 1.8.3 2.5.8"/>
+    <path d="M12.4 6.2h7.1a1.5 1.5 0 0 1 1.5 1.5v4a1.5 1.5 0 0 1-1.5 1.5h-2.3l-2.6 2.6v-2.6h-2.2a1.5 1.5 0 0 1-1.5-1.5v-4a1.5 1.5 0 0 1 1.5-1.5Z"/>
+  </symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24">
+    <rect x="9" y="3" width="6" height="11" rx="3"/>
+    <path d="M5 11a7 7 0 0 0 14 0"/><path d="M12 18v3"/><path d="M8.5 21h7"/>
+  </symbol>
+  <symbol id="i-smile" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M8.5 14.2a4.6 4.6 0 0 0 7 0"/>
+    <circle cx="9" cy="9.8" r=".9" fill="currentColor" stroke="none"/>
+    <circle cx="15" cy="9.8" r=".9" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24">
+    <path d="M12 20.2s-7.3-4.4-7.3-9.4A4.2 4.2 0 0 1 12 7.9a4.2 4.2 0 0 1 7.3 2.9c0 5-7.3 9.4-7.3 9.4Z"/>
+  </symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="9"/><path d="M12 7.2v5l3.2 2"/>
+  </symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24">
+    <path d="M11.5 3.5 13.3 9l5.5 1.8-5.5 1.8-1.8 5.5-1.8-5.5L4.2 10.8 9.7 9l1.8-5.5Z"/>
+    <circle cx="18.8" cy="18.6" r="1.2" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24">
+    <rect x="5" y="4.5" width="14" height="16.5" rx="2.2"/>
+    <path d="M9 4.5V3.2h6v1.3"/><path d="m9 13.4 2.1 2.1 4.3-4.3"/>
+  </symbol>
+  <symbol id="i-target" viewBox="0 0 24 24">
+    <circle cx="12" cy="12" r="8.2"/><circle cx="12" cy="12" r="4.2"/>
+    <circle cx="12" cy="12" r="1.1" fill="currentColor" stroke="none"/>
+  </symbol>
+  <symbol id="i-code" viewBox="0 0 24 24">
+    <path d="m8.2 7-4.4 5 4.4 5"/><path d="m15.8 7 4.4 5-4.4 5"/><path d="m13.4 4.8-2.8 14.4"/>
+  </symbol>
+  <symbol id="i-notebook" viewBox="0 0 24 24">
+    <path d="M6.5 3.2h10.3a2 2 0 0 1 2 2v13.6a2 2 0 0 1-2 2H6.5a2 2 0 0 1-2-2V5.2a2 2 0 0 1 2-2Z"/>
+    <path d="M8.6 3.2v17.6"/><path d="M11.6 8.4h4.6"/><path d="M11.6 12.2h4.6"/>
+  </symbol>
+</svg>
+
 <canvas id="bg"></canvas>
 <div class="blob a"></div><div class="blob b"></div>
 
@@ -244,15 +296,15 @@
     <h2>它能做什么</h2>
     <p class="sec-desc">围绕“像一个人”来设计，而不是围绕“回答问题”。</p>
     <div class="grid">
-      <div class="card"><div class="ico">🧠</div><h3>长期记忆</h3><p>从日常聊天里抽取关于你的事实，分用户保存。它会忘：随口提的一两周就淡了；你再说一次，印象立刻回满。</p></div>
-      <div class="card"><div class="ico">🌌</div><h3>记忆星图</h3><p>后台有一片会转的“记忆银河”，所有聊过天的人的记忆都在里面。记得越牢越靠近中心，快忘的会飘到外沿、慢慢变暗。</p></div>
-      <div class="card"><div class="ico">🎭</div><h3>人设与语气</h3><p>可以切换人设，按关系熟悉度调整说话方式：刚认识会客气，熟了会互怼。</p></div>
-      <div class="card"><div class="ico">🎙</div><h3>语音</h3><p>能发语音、也能听懂你发的语音，转成文字后继续聊。</p></div>
-      <div class="card"><div class="ico">😀</div><h3>表情包</h3><p>会按时段和语境挑表情，凌晨不会给你发“早安”，也不会重复刷同一张。</p></div>
-      <div class="card"><div class="ico">💌</div><h3>主动关心</h3><p>聊完一段时间会主动来找你，但不会刷屏；你回过消息，它就不会用“你怎么不理我”的话术。</p></div>
-      <div class="card"><div class="ico">🌙</div><h3>时间感</h3><p>知道现在是上午还是深夜，不会在下午说“大晚上”，也不会在你忙时催睡。</p></div>
-      <div class="card"><div class="ico">📚</div><h3>会学新梗</h3><p>每天从公开网页了解最近流行的梗，你说一个它没听过的，它会先弄懂再聊。</p></div>
-      <div class="card"><div class="ico">🧾</div><h3>每日复盘</h3><p>每天回顾前一天的聊天，找出聊得不好的地方，给改进建议。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-layers"/></svg></div><h3>长期记忆</h3><p>从日常聊天里抽取关于你的事实，分用户保存。它会忘：随口提的一两周就淡了；你再说一次，印象立刻回满。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-orbit"/></svg></div><h3>记忆星图</h3><p>后台有一片会转的“记忆银河”，所有聊过天的人的记忆都在里面。记得越牢越靠近中心，快忘的会飘到外沿、慢慢变暗。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-persona"/></svg></div><h3>人设与语气</h3><p>可以切换人设，按关系熟悉度调整说话方式：刚认识会客气，熟了会互怼。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></div><h3>语音</h3><p>能发语音、也能听懂你发的语音，转成文字后继续聊。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-smile"/></svg></div><h3>表情包</h3><p>会按时段和语境挑表情，凌晨不会给你发“早安”，也不会重复刷同一张。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-heart"/></svg></div><h3>主动关心</h3><p>聊完一段时间会主动来找你，但不会刷屏；你回过消息，它就不会用“你怎么不理我”的话术。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clock"/></svg></div><h3>时间感</h3><p>知道现在是上午还是深夜，不会在下午说“大晚上”，也不会在你忙时催睡。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-sparkle"/></svg></div><h3>会学新梗</h3><p>每天从公开网页了解最近流行的梗，你说一个它没听过的，它会先弄懂再聊。</p></div>
+      <div class="card"><div class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-clipboard"/></svg></div><h3>每日复盘</h3><p>每天回顾前一天的聊天，找出聊得不好的地方，给改进建议。</p></div>
     </div>
   </section>
 
