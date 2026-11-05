@@ -12,7 +12,7 @@
           />
         </el-select>
         <el-input v-model="search" placeholder="搜记忆…" clearable size="default" class="search" />
-        <el-checkbox v-model="includeArchived" @change="load">包含已忘记</el-checkbox>
+        <el-checkbox v-model="includeArchived" @change="load">显示已忘记</el-checkbox>
       </div>
       <div class="right">
         <span class="stat">记忆 <b>{{ meta.total ?? 0 }}</b></span>
@@ -125,8 +125,8 @@ const INNER_R = 22
 const GALAXY_R = 330
 const CAMERA = 900
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
-/** 旋臂数量：3 条，多了糊、少了像环 */
-const ARMS = 3
+/** 旋臂数量随记忆量增长（3→7），不设条数上限 */
+let arms = 3
 
 interface Dust { x: number; y: number; z: number; ph: number; sz: number }
 interface Star extends GraphNode {
@@ -140,7 +140,7 @@ const canvas = ref<HTMLCanvasElement | null>(null)
 const search = ref('')
 const scope = ref('all')
 const userOptions = ref<UserOption[]>([])
-const includeArchived = ref(false)
+const includeArchived = ref(true)
 const loading = ref(false)
 const selected = ref<GraphNode | null>(null)
 const hidden = ref<Set<string>>(new Set())
@@ -212,22 +212,24 @@ function hash(s: string) {
  */
 function layout() {
   stars.clear()
-  const list = nodes.value
+  // 按强度从强到弱排：最强的落在圆心，忘掉的排到最外圈；
+  // 半径只看排名（面积均匀），任意条数都能铺满整个盘面，不设上限。
+  const list = nodes.value.slice().sort((a, b) => b.strength - a.strength)
+  arms = Math.min(7, Math.max(3, Math.ceil(list.length / 90)))
+  const dustFactor = list.length > 1200 ? 0.3 : list.length > 600 ? 0.6 : 1
   list.forEach((node, i) => {
     const s = Math.max(0, Math.min(1, node.strength))
     const t = 1 - s
-    // 半径 = 强度项 + 排序项：光靠强度会让大量高强度的记忆全挤在圆心，
-    // 拼一个 sqrt(rank) 保证整片圆面铺得开，同时保持「越强越靠里」的倾向。
     const rank = (i + 0.5) / list.length
-    const rr = INNER_R + (0.55 * Math.sqrt(t) + 0.45 * Math.sqrt(rank))
-      * (GALAXY_R - INNER_R) * (0.9 + hash(node.id) * 0.2)
-    const arm = i % ARMS
-    const theta = arm * ((Math.PI * 2) / ARMS)
+    const rr = INNER_R + Math.sqrt(rank)
+      * (GALAXY_R - INNER_R) * (0.92 + hash(node.id) * 0.16)
+    const arm = i % arms
+    const theta = arm * ((Math.PI * 2) / arms)
       + Math.log(1 + rr / 60) * 2.6
       + (hash(node.id + 't') - 0.5) * 0.95
     const spread = 7 + 46 * t
     const y = (hash(node.id + 'y') - 0.5) * spread
-    const count = 5 + Math.round(node.importance * 9)
+    const count = Math.max(2, Math.round((5 + node.importance * 9) * dustFactor))
     const dust: Dust[] = []
     for (let d = 0; d < count; d++) {
       const a = hash(node.id + 'a' + d) * Math.PI * 2
@@ -269,9 +271,9 @@ function buildAmbient() {
     const t = Math.pow(rnd(), 0.62)
     const rr = INNER_R + t * (GALAXY_R - INNER_R) * 1.02
     const onArm = rnd() < 0.66
-    const arm = i % ARMS
+    const arm = i % arms
     const a = onArm
-      ? arm * ((Math.PI * 2) / ARMS) + Math.log(1 + rr / 60) * 2.6 + (rnd() - 0.5) * 0.85
+      ? arm * ((Math.PI * 2) / arms) + Math.log(1 + rr / 60) * 2.6 + (rnd() - 0.5) * 0.85
       : rnd() * Math.PI * 2
     ambient.push({
       r: rr,

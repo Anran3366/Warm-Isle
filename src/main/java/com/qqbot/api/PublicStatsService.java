@@ -50,20 +50,29 @@ public class PublicStatsService {
     }
 
     private Map<String, Object> collect() {
-        int[] total = {0};
+        int[] active = {0};
+        int[] all = {0};
         int[] fading = {0};
         int[] pinned = {0};
         int[] users = {0};
         Map<String, Integer> byType = new ConcurrentHashMap<>();
+        Map<String, Integer> byTypeAll = new ConcurrentHashMap<>();
 
         try {
             runner.forEach(botId -> {
-                List<Memory> list = store.allUsers(false);
-                total[0] += list.size();
+                // 含已归档/已过期：星图要把「形成过的每一条」都画出来，只是老的会变暗
+                List<Memory> list = store.allUsers(true);
+                all[0] += list.size();
                 users[0] += (int) list.stream().map(Memory::qqId).distinct().count();
                 LocalDateTime now = LocalDateTime.now();
                 for (Memory m : list) {
-                    byType.merge(m.type() == null ? "profile" : m.type(), 1, Integer::sum);
+                    String type = m.type() == null ? "profile" : m.type();
+                    byTypeAll.merge(type, 1, Integer::sum);
+                    if (!"active".equals(m.status())) {
+                        continue;
+                    }
+                    active[0]++;
+                    byType.merge(type, 1, Integer::sum);
                     if (m.pinned()) {
                         pinned[0]++;
                         continue;
@@ -78,11 +87,14 @@ public class PublicStatsService {
         }
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("total", total[0]);
+        body.put("total", active[0]);          // 还记着的
+        body.put("allTotal", all[0]);          // 形成过的（含已忘记）
+        body.put("archived", Math.max(0, all[0] - active[0]));
         body.put("users", users[0]);
         body.put("fading", fading[0]);
         body.put("pinned", pinned[0]);
         body.put("byType", new LinkedHashMap<>(byType));
+        body.put("byTypeAll", new LinkedHashMap<>(byTypeAll));
         body.put("updatedAt", System.currentTimeMillis());
         return body;
     }

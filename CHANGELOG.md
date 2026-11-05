@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-05 16:30
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：星图改为「不限制条数、全部记忆都显示」——半径改成只看强度排名（面积均匀），
+  强到弱从圆心排到外沿；旋臂随条数 3→7 自适应；后台默认显示已归档（灰色更暗）；
+  公开接口补 `allTotal / archived / byTypeAll`，官网演示按总数渲染并把已忘记的画成灰点，
+  HUD 增加 FORGOT 一行
+- 影响：后端 / 前端 / 站点 / 文档
+- 提交：见本次提交
+
 ## 2026-11-05 16:12
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

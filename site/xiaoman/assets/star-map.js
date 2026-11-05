@@ -11,6 +11,7 @@
     pinned: 2,
     byType: { relation: 58, profile: 101, event: 60, world: 1 },
     fading: 35,
+    archived: 0,
     statsUrl: 'https://bot.mziran.cn/api/public/memory-stats',
     colors: { relation: '#ff8fb8', profile: '#7ee8fa', event: '#9dffc9', world: '#c9a7ff' },
     arms: 3,
@@ -43,16 +44,21 @@
     var nodes = [];
     var types = ['relation', 'profile', 'event', 'world'];
     var idx = 0;
-    var fading = Math.max(0, Math.min(CFG.fading, CFG.total));
-    var pinned = Math.max(0, Math.min(CFG.pinned, CFG.total - fading));
+    var archived = Math.max(0, Math.min(CFG.archived, CFG.total));
+    var fading = Math.max(0, Math.min(CFG.fading, CFG.total - archived));
+    var pinned = Math.max(0, Math.min(CFG.pinned, CFG.total - archived - fading));
+    // 旋臂数随总条数增长，不设上限（3 → 7）
+    var armCount = Math.min(7, Math.max(3, Math.ceil(CFG.total / 90)));
     types.forEach(function (type) {
       var n = CFG.byType[type] || 0;
       for (var i = 0; i < n; i++) {
         var id = 'n' + (idx++);
-        // 强度分布对齐后台：fading 条「快忘了」、pinned 条钉住，其余正常
+        // 已忘记的排在最前（最暗、最靠外），其余按 快忘了 / 钉住 / 正常
         var strength;
-        if (idx <= fading) strength = 0.18 + rnd() * 0.15;
-        else if (idx <= fading + pinned) strength = 1.0;
+        var isArchived = idx <= archived;
+        if (isArchived) strength = 0.04 + rnd() * 0.06;
+        else if (idx <= archived + fading) strength = 0.18 + rnd() * 0.15;
+        else if (idx <= archived + fading + pinned) strength = 1.0;
         else strength = 0.34 + rnd() * 0.20;
         nodes.push({
           id: id,
@@ -60,6 +66,7 @@
           name: '用户 ' + (1 + (idx % CFG.users)),
           key: KEYS[idx % KEYS.length] + (idx > KEYS.length ? '·' + idx : ''),
           strength: Math.min(1, strength),
+          archived: isArchived,
           importance: 0.3 + rnd() * 0.7,
           pinned: idx < CFG.pinned,
           dust: []
@@ -67,14 +74,16 @@
       }
     });
 
+    // 强到弱排序：中心是最牢的，外圈是忘掉的；半径按排名，面积均匀铺满
+    nodes.sort(function (a, b) { return b.strength - a.strength; });
     var golden = Math.PI * (3 - Math.sqrt(5));
     nodes.forEach(function (n, i) {
       var t = 1 - n.strength;
       var rank = (i + 0.5) / nodes.length;
-      var rr = CFG.innerR + (0.55 * Math.sqrt(t) + 0.45 * Math.sqrt(rank))
-        * (CFG.galaxyR - CFG.innerR) * (0.9 + hash(n.id) * 0.2);
-      var arm = i % CFG.arms;
-      var theta = arm * ((Math.PI * 2) / CFG.arms)
+      var rr = CFG.innerR + Math.sqrt(rank)
+        * (CFG.galaxyR - CFG.innerR) * (0.92 + hash(n.id) * 0.16);
+      var arm = i % armCount;
+      var theta = arm * ((Math.PI * 2) / armCount)
         + Math.log(1 + rr / 60) * 2.6
         + (hash(n.id + 't') - 0.5) * 0.95;
       var spread = 7 + 46 * t;
@@ -251,7 +260,8 @@
       var cores = [];
       for (var n = 0; n < data.nodes.length; n++) {
         var node = data.nodes[n];
-        var color = CFG.colors[node.type];
+        var color = node.archived ? '#5b6472' : CFG.colors[node.type];
+        var dimArchived = node.archived ? 0.45 : 1;
         var inChain = !dimming || node.id === hovered || (data.adj[hovered] || []).indexOf(node.id) >= 0;
         var dim = inChain ? 1 : 0.16;
         for (var d = 0; d < node.dust.length; d++) {
@@ -260,7 +270,7 @@
           var dp = project(dq);
           var dd = 1 - Math.min(1, Math.abs(dq.z) / (CFG.galaxyR * 1.2));
           pts.push({ x: dp.x, y: dp.y, z: dq.z, r: du.sz * dp.s * 0.9,
-            a: (0.14 + 0.34 * node.strength) * dd * dim * (0.65 + 0.35 * Math.sin(t * 1.7 + du.ph)),
+            a: (0.14 + 0.34 * node.strength) * dd * dim * dimArchived * (0.65 + 0.35 * Math.sin(t * 1.7 + du.ph)),
             c: color });
         }
         var nq = rot(node.x, node.y, node.z);
@@ -279,14 +289,15 @@
       for (var y = 0; y < cores.length; y++) {
         var c = cores[y];
         var dim2 = c.inChain ? 1 : 0.18;
-        var col = CFG.colors[c.node.type];
+        var col = c.node.archived ? '#5b6472' : CFG.colors[c.node.type];
+        var dimArch = c.node.archived ? 0.55 : 1;
         var hal = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, c.r * 6);
-        hal.addColorStop(0, rgba(col, 0.48 * c.node.strength * dim2));
-        hal.addColorStop(0.3, rgba(col, 0.13 * c.node.strength * dim2));
+        hal.addColorStop(0, rgba(col, 0.48 * c.node.strength * dim2 * dimArch));
+        hal.addColorStop(0.3, rgba(col, 0.13 * c.node.strength * dim2 * dimArch));
         hal.addColorStop(1, rgba(col, 0));
         ctx.fillStyle = hal;
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r * 6, 0, 6.283); ctx.fill();
-        ctx.fillStyle = rgba(soften(col), (0.7 + 0.3 * c.node.strength) * dim2);
+        ctx.fillStyle = rgba(soften(col), (0.7 + 0.3 * c.node.strength) * dim2 * dimArch);
         ctx.beginPath(); ctx.arc(c.x, c.y, c.r, 0, 6.283); ctx.fill();
         if (c.node.pinned) {
           ctx.strokeStyle = 'rgba(255,214,102,' + (0.8 * dim2) + ')';
@@ -307,7 +318,7 @@
       var labelBoxes = [];
       for (var z = 0; z < cores.length && shown < 24; z++) {
         var cc = cores[z];
-        if (cc.z > 0 || cc.node.strength < 0.5) continue;
+        if (cc.z > 0 || cc.node.strength < 0.5 || cc.node.archived) continue;
         if (dimming && !cc.inChain) continue;
         var crowded = false;
         for (var lb = 0; lb < labelBoxes.length; lb++) {
@@ -327,10 +338,11 @@
       ctx.fillText('MEMORY SEA', 14, 12);
       ctx.fillStyle = 'rgba(160,190,220,0.42)';
       ctx.fillText('NODES ' + CFG.total, 14, 30);
-      ctx.fillText('USERS ' + CFG.users, 14, 46);
+      ctx.fillText('FORGOT ' + CFG.archived, 14, 46);
+      ctx.fillText('USERS ' + CFG.users, 14, 62);
       var avg = data.nodes.reduce(function (s, n) { return s + n.strength; }, 0) / data.nodes.length;
-      ctx.fillText('SYNC ' + (avg * 100).toFixed(1) + '%', 14, 62);
-      ctx.fillText('SPIN ' + ((((rotY * 180) / Math.PI) % 360).toFixed(1)) + '\u00B0', 14, 78);
+      ctx.fillText('SYNC ' + (avg * 100).toFixed(1) + '%', 14, 78);
+      ctx.fillText('SPIN ' + ((((rotY * 180) / Math.PI) % 360).toFixed(1)) + '\u00B0', 14, 94);
     }
 
     function loop(ts) {
@@ -392,17 +404,19 @@
         .then(function (r) { return r.ok ? r.json() : null; })
         .then(function (st) {
           if (!st || !st.total) return;
+          var source = st.byTypeAll || st.byType;
           var sum = 0;
           var byType = {};
-          if (st.byType) {
-            Object.keys(st.byType).forEach(function (k) {
-              var v = Number(st.byType[k]) || 0;
+          if (source) {
+            Object.keys(source).forEach(function (k) {
+              var v = Number(source[k]) || 0;
               if (v > 0) { byType[k] = v; sum += v; }
             });
           }
           if (!sum) return;
           CFG.byType = byType;
           CFG.total = sum;
+          CFG.archived = Number(st.archived) || Math.max(0, (Number(st.allTotal) || sum) - sum);
           CFG.users = Number(st.users) || CFG.users;
           CFG.fading = Number(st.fading) || 0;
           CFG.pinned = Number(st.pinned) || 0;
