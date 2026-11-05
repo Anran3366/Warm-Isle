@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 09:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：把记忆强度 / 星图这轮更新同步进文档——README 增加记忆遗忘与记忆星图两条能力说明、
+  STATUS 增加星图条目与两个接口、HANDOFF 增加星图 v2 行、memory-design 补充悬停高亮说明；
+  同时确认开源快照包含的代码范围（详见本次提交说明）
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-11-05 09:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
