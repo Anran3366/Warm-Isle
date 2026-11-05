@@ -71,7 +71,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 可行动性阈值 | 2026-10-28 已从 0.7 下调到 **0.65**（所有者选择「宁可多问一句」）；继续观察误报率，必要时再调权重 | `NightlyMemoryService` |
 | GitHub 开源镜像 | ✅ 已通过 Gitee 镜像同步 | 每次 Gitee 更新后点一次镜像同步 |
 | Gitee 分支保护 | 待手动设置 | 管理 → 保护分支设置（分支名填 `main`） |
-| 开源仓后续同步 | **2026-11-05 快照已生成待确认**（相对公有仓 `43b8224`：新增 15 个文件、修改 28 个，含记忆强度/星图/向量召回/动态提示词）；确认后由所有者手动 push | `bash scripts/sanitize-oss.sh /tmp/oss-check` |
+| 开源仓后续同步 | ✅ 2026-11-05 已由所有者确认并推送：Gitee `warm_isle` 快照 `ece442a`（单提交，315 个文件），含记忆强度/星图/向量召回/动态提示词；GitHub 镜像由 Gitee Push 镜像同步 | `bash scripts/sanitize-oss.sh ~/warm_isle-snapshot` |
 | NapCat 版本钉死到 digest | **待运维执行**（需服务器上跑 `docker inspect` 取值后写进 `.env` 的 `NAPCAT_IMAGE`） | `docs/runbook.md` §12 |
 | 掉线根因确认 | 待取服务器日志（`dmesg` OOM / `docker logs napcat`） | `docs/runbook.md` §12 |
 

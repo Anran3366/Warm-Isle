@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 09:15
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：按所有者确认，把脱敏快照推到开源仓 Gitee `warm_isle`——单提交 `ece442a`（315 files），
+  相对上一条 `43b8224` 新增 15 个文件、修改 28 个；快照在 `~/warm_isle-snapshot`，编译通过，
+  内部文档与 SaaS 代码均未包含；GitHub 镜像等 Gitee 推送镜像同步
+- 影响：开源发布
+- 提交：见本次提交
+
 ## 2026-11-05 09:25
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
