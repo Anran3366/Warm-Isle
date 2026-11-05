@@ -16,6 +16,7 @@
       </div>
       <div class="right">
         <span class="stat">记忆 <b>{{ meta.total ?? 0 }}</b></span>
+        <span class="stat">用户 <b>{{ meta.users ?? 0 }}</b></span>
         <span class="stat fading">快忘了 <b>{{ meta.fading ?? 0 }}</b></span>
         <span class="stat pinned">钉住 <b>{{ meta.pinned ?? 0 }}</b></span>
         <el-button size="small" @click="resetView">重置视角</el-button>
@@ -33,7 +34,7 @@
         @mousedown="onDown"
         @mousemove="onMove"
         @mouseup="onUp"
-        @mouseleave="onUp"
+        @mouseleave="onLeave"
         @click="onClick"
       />
       <div class="legend">
@@ -53,7 +54,7 @@
         <p>还没有记忆</p>
         <span>聊几句，这片星海就会亮起来</span>
       </div>
-      <div class="hint">拖动旋转 · 滚轮缩放 · 点星星看详情 · 越靠近中心 = 记得越牢</div>
+      <div class="hint">拖动旋转 · 滚轮缩放 · 悬停高亮整条链路 · 越靠近中心 = 记得越牢</div>
 
       <transition name="slide">
         <aside v-if="selected" class="detail" :style="{ borderColor: colorOf(selected.type) }">
@@ -115,14 +116,17 @@ interface GraphResp {
   nodes: GraphNode[]
   edges: GraphEdge[]
   layers: GraphLayer[]
-  meta: { total: number; fading: number; pinned: number }
+  meta: { total: number; fading: number; pinned: number; users?: number }
 }
+interface UserOption { qqId: string; name: string; total: number; active: number }
 
 /** 银河：最内圈 / 最外沿半径（强度决定落在哪一圈） */
-const INNER_R = 26
+const INNER_R = 22
 const GALAXY_R = 330
 const CAMERA = 900
 const GOLDEN = Math.PI * (3 - Math.sqrt(5))
+/** 旋臂数量：3 条，多了糊、少了像环 */
+const ARMS = 3
 
 interface Dust { x: number; y: number; z: number; ph: number; sz: number }
 interface Star extends GraphNode {
@@ -135,7 +139,7 @@ interface Star extends GraphNode {
 const canvas = ref<HTMLCanvasElement | null>(null)
 const search = ref('')
 const scope = ref('all')
-const userOptions = ref<{ qqId: string; name: string; total: number; active: number }[]>([])
+const userOptions = ref<UserOption[]>([])
 const includeArchived = ref(false)
 const loading = ref(false)
 const selected = ref<GraphNode | null>(null)
@@ -147,10 +151,12 @@ const layers = ref<GraphLayer[]>([
   { type: 'event', label: '最近发生', color: '#9dffc9' },
   { type: 'world', label: '设定', color: '#c9a7ff' }
 ])
-const meta = ref<{ total: number; fading: number; pinned: number }>({ total: 0, fading: 0, pinned: 0 })
+const meta = ref<{ total: number; fading: number; pinned: number; users?: number }>({ total: 0, fading: 0, pinned: 0 })
 
 const nodes = ref<GraphNode[]>([])
 const edges = ref<GraphEdge[]>([])
+/** 邻接表：悬停时用它点亮整条链路 */
+const adjacency = new Map<string, { id: string; w: number }[]>()
 
 const stars = new Map<string, Star>()
 const screenPos = new Map<string, { x: number; y: number; r: number; z: number }>()
@@ -162,6 +168,8 @@ let dragging = false
 let moved = 0
 let lastX = 0
 let lastY = 0
+let hovered: string | null = null
+let hoveredSet = new Set<string>()
 let raf = 0
 let dpr = 1
 let W = 0
@@ -178,22 +186,6 @@ function mulberry32(seed: number) {
     let t = Math.imul(a ^ (a >>> 15), 1 | a)
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
-  }
-}
-
-function buildAmbient() {
-  const rnd = mulberry32(20261104)
-  ambient = []
-  for (let i = 0; i < 1800; i++) {
-    const t = Math.pow(rnd(), 0.62)
-    const rr = INNER_R + t * GALAXY_R * 1.03
-    ambient.push({
-      r: rr,
-      a: i * GOLDEN + (rr / GALAXY_R) * 2.2 + (rnd() - 0.5) * 0.5,
-      y: (rnd() - 0.5) * (10 + 60 * t),
-      ph: rnd() * 6.28,
-      sz: 0.45 + rnd() * 1.1
-    })
   }
 }
 
@@ -214,9 +206,9 @@ function hash(s: string) {
 }
 
 /**
- * 摆位：一片压扁的旋涡星系。
- * 半径由强度决定（强 → 靠中心，弱 → 靠外沿）；角度用黄金角散开，再按半径拧出旋臂；
- * 厚度随半径变宽（中心薄、边缘散）；每颗记忆再撒一圈尘埃，整体才有「记忆海」的密度。
+ * 摆位：三条旋臂的压扁星系。
+ * 半径由强度决定（强 → 靠内，弱 → 靠外），用 0.55 次幂把中段拉开，避免全挤在中心；
+ * 角度 = 臂偏移 + 对数螺旋 + 抖动，半径和角度强耦合，转起来才看得出螺旋臂。
  */
 function layout() {
   stars.clear()
@@ -224,15 +216,22 @@ function layout() {
   list.forEach((node, i) => {
     const s = Math.max(0, Math.min(1, node.strength))
     const t = 1 - s
-    const rr = INNER_R + Math.pow(t, 0.85) * GALAXY_R
-    const theta = i * GOLDEN + (rr / GALAXY_R) * 2.2
-    const spread = 8 + 62 * t
-    const y = (hash(node.id) - 0.5) * spread
+    // 半径 = 强度项 + 排序项：光靠强度会让大量高强度的记忆全挤在圆心，
+    // 拼一个 sqrt(rank) 保证整片圆面铺得开，同时保持「越强越靠里」的倾向。
+    const rank = (i + 0.5) / list.length
+    const rr = INNER_R + (0.55 * Math.sqrt(t) + 0.45 * Math.sqrt(rank))
+      * (GALAXY_R - INNER_R) * (0.9 + hash(node.id) * 0.2)
+    const arm = i % ARMS
+    const theta = arm * ((Math.PI * 2) / ARMS)
+      + Math.log(1 + rr / 60) * 2.6
+      + (hash(node.id + 't') - 0.5) * 0.95
+    const spread = 7 + 46 * t
+    const y = (hash(node.id + 'y') - 0.5) * spread
     const count = 5 + Math.round(node.importance * 9)
     const dust: Dust[] = []
     for (let d = 0; d < count; d++) {
       const a = hash(node.id + 'a' + d) * Math.PI * 2
-      const rad = (0.3 + hash(node.id + 'r' + d)) * (14 + 26 * t)
+      const rad = (0.3 + hash(node.id + 'r' + d)) * (12 + 26 * t)
       dust.push({
         x: Math.cos(a) * rad,
         y: (hash(node.id + 'y' + d) - 0.5) * spread * 0.9,
@@ -249,6 +248,50 @@ function layout() {
       dust
     })
   })
+  rebuildAdjacency()
+}
+
+function rebuildAdjacency() {
+  adjacency.clear()
+  for (const e of edges.value) {
+    if (!adjacency.has(e.a)) adjacency.set(e.a, [])
+    if (!adjacency.has(e.b)) adjacency.set(e.b, [])
+    adjacency.get(e.a)!.push({ id: e.b, w: e.w })
+    adjacency.get(e.b)!.push({ id: e.a, w: e.w })
+  }
+}
+
+function buildAmbient() {
+  const rnd = mulberry32(20261104)
+  ambient = []
+  // 三分之二沿旋臂铺，三分之一均匀铺底，避免只剩三条细线
+  for (let i = 0; i < 2200; i++) {
+    const t = Math.pow(rnd(), 0.62)
+    const rr = INNER_R + t * (GALAXY_R - INNER_R) * 1.02
+    const onArm = rnd() < 0.66
+    const arm = i % ARMS
+    const a = onArm
+      ? arm * ((Math.PI * 2) / ARMS) + Math.log(1 + rr / 60) * 2.6 + (rnd() - 0.5) * 0.85
+      : rnd() * Math.PI * 2
+    ambient.push({
+      r: rr,
+      a,
+      y: (rnd() - 0.5) * (10 + 52 * t),
+      ph: rnd() * 6.28,
+      sz: 0.45 + rnd() * 1.1
+    })
+  }
+  // 核心：再加一小团密集的星尘，撑住中心的亮度
+  for (let i = 0; i < 420; i++) {
+    const rr = 8 + Math.pow(rnd(), 0.6) * 95
+    ambient.push({
+      r: rr,
+      a: rnd() * Math.PI * 2,
+      y: (rnd() - 0.5) * 26,
+      ph: rnd() * 6.28,
+      sz: 0.4 + rnd() * 0.9
+    })
+  }
 }
 
 function visible(n: GraphNode) {
@@ -294,6 +337,11 @@ function resize() {
   }))
 }
 
+function hexA(hex: string, a: number) {
+  const v = parseInt(hex.slice(1), 16)
+  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`
+}
+
 /** 把类型色往白里混，星海整体偏冷白，只有光晕保留一点类型色 */
 function soften(hex: string, t = 0.6) {
   if (hex.startsWith('rgb')) return hex
@@ -303,11 +351,6 @@ function soften(hex: string, t = 0.6) {
   const g = mix((v >> 8) & 255, 238)
   const b = mix(v & 255, 255)
   return '#' + [r, g, b].map(x => x.toString(16).padStart(2, '0')).join('')
-}
-
-function hexA(hex: string, a: number) {
-  const v = parseInt(hex.slice(1), 16)
-  return `rgba(${(v >> 16) & 255},${(v >> 8) & 255},${v & 255},${a})`
 }
 
 function draw() {
@@ -339,10 +382,10 @@ function draw() {
   ctx.globalAlpha = 1
 
   // 核心光晕
-  const coreR = 170 * zoom * fitScale()
+  const coreR = 150 * zoom * fitScale()
   const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, coreR)
-  core.addColorStop(0, 'rgba(255, 248, 228, 0.26)')
-  core.addColorStop(0.35, 'rgba(190, 210, 255, 0.11)')
+  core.addColorStop(0, 'rgba(255, 248, 228, 0.22)')
+  core.addColorStop(0.35, 'rgba(190, 210, 255, 0.09)')
   core.addColorStop(1, 'rgba(120, 160, 255, 0)')
   ctx.fillStyle = core
   ctx.beginPath()
@@ -350,6 +393,16 @@ function draw() {
   ctx.fill()
 
   drawHud(ctx)
+
+  // 悬停的链路集合：自己 + 一跳邻居
+  hoveredSet = new Set()
+  if (hovered) {
+    hoveredSet.add(hovered)
+    for (const nb of adjacency.get(hovered) ?? []) {
+      hoveredSet.add(nb.id)
+    }
+  }
+  const dimming = hoveredSet.size > 0
 
   const amb: { x: number; y: number; z: number; r: number; a: number }[] = []
   for (const p of ambient) {
@@ -359,7 +412,7 @@ function draw() {
     amb.push({
       x: P.x, y: P.y, z: q.z,
       r: p.sz * P.s,
-      a: depth * (0.14 + 0.16 * (0.6 + 0.4 * Math.sin(t * 1.3 + p.ph)))
+      a: depth * (dimming ? 0.03 : 0.14) * (0.6 + 0.4 * Math.sin(t * 1.3 + p.ph))
     })
   }
   amb.sort((a, b) => b.z - a.z)
@@ -370,6 +423,31 @@ function draw() {
     ctx.fill()
   }
 
+  // 悬停链路：先画线，避免被点盖住
+  if (hovered) {
+    const center = stars.get(hovered)
+    if (center) {
+      const c = rot(center.x, center.y, center.z)
+      const C = project(c, cx, cy)
+      for (const nb of adjacency.get(hovered) ?? []) {
+        const target = stars.get(nb.id)
+        if (!target) continue
+        const q = rot(target.x, target.y, target.z)
+        const P = project(q, cx, cy)
+        const grad = ctx.createLinearGradient(C.x, C.y, P.x, P.y)
+        const color = soften(colorOf(target.type), 0.3)
+        grad.addColorStop(0, hexA(color, 0.85))
+        grad.addColorStop(1, hexA(color, 0.25))
+        ctx.strokeStyle = grad
+        ctx.lineWidth = 0.9
+        ctx.beginPath()
+        ctx.moveTo(C.x, C.y)
+        ctx.lineTo(P.x, P.y)
+        ctx.stroke()
+      }
+    }
+  }
+
   const points: { x: number; y: number; z: number; r: number; a: number; color: string }[] = []
   const cores: { star: Star; x: number; y: number; z: number; r: number }[] = []
 
@@ -377,6 +455,8 @@ function draw() {
     if (!visible(star)) continue
     const s = Math.max(0.05, star.strength)
     const color = star.status !== 'active' ? '#5b6472' : colorOf(star.type)
+    const inChain = hoveredSet.has(star.id)
+    const dim = dimming && !inChain ? 0.16 : 1
 
     for (const d of star.dust) {
       const q = rot(star.x + d.x, star.y + d.y, star.z + d.z)
@@ -387,7 +467,7 @@ function draw() {
         y: P.y,
         z: q.z,
         r: d.sz * P.s * 0.9,
-        a: (0.20 + 0.42 * s) * depth * (0.65 + 0.35 * Math.sin(t * 1.7 + d.ph)),
+        a: (0.14 + 0.34 * s) * depth * dim * (0.65 + 0.35 * Math.sin(t * 1.7 + d.ph)),
         color
       })
     }
@@ -396,11 +476,11 @@ function draw() {
     const P = project(q, cx, cy)
     cores.push({
       star, x: P.x, y: P.y, z: q.z,
-      r: (1.6 + star.importance * 2.2) * P.s * (0.55 + 0.7 * s)
+      r: (1.6 + star.importance * 2.2) * P.s * (0.55 + 0.7 * s) * (inChain ? 1.25 : 1)
     })
   }
 
-  points.sort((a, b) => b.z - a.z)
+  // 底噪点
   for (const p of points) {
     ctx.fillStyle = hexA(p.color, p.a * 0.7)
     ctx.beginPath()
@@ -415,24 +495,26 @@ function draw() {
     const s = Math.max(0.05, star.strength)
     const back = c.z > 0
     const color = star.status !== 'active' ? '#5b6472' : colorOf(star.type)
+    const inChain = hoveredSet.has(star.id)
+    const dim = dimming && !inChain ? 0.18 : 1
     const r = c.r
 
     const halo = ctx.createRadialGradient(c.x, c.y, 0, c.x, c.y, r * 6)
-    halo.addColorStop(0, hexA(color, (back ? 0.16 : 0.48) * s))
-    halo.addColorStop(0.3, hexA(color, (back ? 0.05 : 0.13) * s))
+    halo.addColorStop(0, hexA(color, (back ? 0.16 : 0.48) * s * dim))
+    halo.addColorStop(0.3, hexA(color, (back ? 0.05 : 0.13) * s * dim))
     halo.addColorStop(1, hexA(color, 0))
     ctx.fillStyle = halo
     ctx.beginPath()
     ctx.arc(c.x, c.y, r * 6, 0, Math.PI * 2)
     ctx.fill()
 
-    ctx.fillStyle = hexA(soften(color), (back ? 0.4 : 0.7) + 0.3 * s)
+    ctx.fillStyle = hexA(soften(color), ((back ? 0.4 : 0.7) + 0.3 * s) * dim)
     ctx.beginPath()
     ctx.arc(c.x, c.y, r, 0, Math.PI * 2)
     ctx.fill()
 
     if (star.pinned) {
-      ctx.strokeStyle = 'rgba(255, 214, 102, 0.8)'
+      ctx.strokeStyle = `rgba(255, 214, 102, ${0.8 * dim})`
       ctx.lineWidth = 1
       ctx.beginPath()
       ctx.arc(c.x, c.y, r + 3 + Math.sin(t * 3) * 1.2, 0, Math.PI * 2)
@@ -445,26 +527,38 @@ function draw() {
       ctx.arc(c.x, c.y, r + 6, 0, Math.PI * 2)
       ctx.stroke()
     }
+    if (hovered === star.id) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.95)'
+      ctx.lineWidth = 1.5
+      ctx.beginPath()
+      ctx.arc(c.x, c.y, r + 4, 0, Math.PI * 2)
+      ctx.stroke()
+    }
 
     screenPos.set(star.id, { x: c.x, y: c.y, r: Math.max(7, r + 5), z: c.z })
   }
 
-  drawLabels(ctx, cores)
+  drawLabels(ctx, cores, dimming)
   raf = requestAnimationFrame(draw)
 }
 
-/** 淡淡的记忆文字：像视频里那样，只给足够强、朝前的记忆加一行小字 */
-function drawLabels(ctx: CanvasRenderingContext2D, cores: { star: Star; x: number; y: number; z: number; r: number }[]) {
+/** 淡淡的记忆文字：只给足够强、朝前的记忆加一行小字 */
+function drawLabels(ctx: CanvasRenderingContext2D, cores: { star: Star; x: number; y: number; z: number; r: number }[], dimming: boolean) {
   ctx.font = '10px ui-monospace, SFMono-Regular, Menlo, monospace'
   ctx.textBaseline = 'middle'
   let shown = 0
   for (const c of cores) {
     if (shown >= 70) break
     const s = c.star.strength
-    if (c.z > 0 || s < 0.42) continue
-    const text = (c.star.key || c.star.value || '').replace(/\s+/g, ' ').slice(0, 14)
+    const inChain = hoveredSet.has(c.star.id)
+    if (c.z > 0 || (s < 0.42 && !inChain)) continue
+    if (dimming && !inChain) continue
+    const text = inChain && hovered === c.star.id
+      ? `${c.star.name} · ${(c.star.key || c.star.value).slice(0, 12)}`
+      : (c.star.key || c.star.value || '').replace(/\s+/g, ' ').slice(0, 14)
     if (!text) continue
-    ctx.fillStyle = `rgba(198, 220, 255, ${0.06 + 0.15 * s})`
+    const alpha = inChain && dimming ? 0.75 : 0.06 + 0.15 * s
+    ctx.fillStyle = `rgba(210, 230, 255, ${alpha})`
     ctx.fillText(text, c.x + c.r + 5, c.y)
     shown++
   }
@@ -508,7 +602,7 @@ function hitTest(clientX: number, clientY: number): GraphNode | null {
   const mx = clientX - rect.left
   const my = clientY - rect.top
   let best: GraphNode | null = null
-  let bestD = 16
+  let bestD = 18
   for (const [id, p] of screenPos) {
     const d = Math.hypot(p.x - mx, p.y - my)
     if (d < Math.max(bestD, p.r)) {
@@ -529,16 +623,26 @@ function onDown(e: MouseEvent) {
   lastY = e.clientY
 }
 function onMove(e: MouseEvent) {
-  if (!dragging) return
-  const dx = e.clientX - lastX
-  const dy = e.clientY - lastY
-  lastX = e.clientX
-  lastY = e.clientY
-  moved += Math.abs(dx) + Math.abs(dy)
-  rotY += dx * 0.006
-  rotX = Math.max(-1.3, Math.min(1.3, rotX + dy * 0.005))
+  if (dragging) {
+    const dx = e.clientX - lastX
+    const dy = e.clientY - lastY
+    lastX = e.clientX
+    lastY = e.clientY
+    moved += Math.abs(dx) + Math.abs(dy)
+    rotY += dx * 0.006
+    rotX = Math.max(-1.3, Math.min(1.3, rotX + dy * 0.005))
+    return
+  }
+  const hit = hitTest(e.clientX, e.clientY)
+  hovered = hit?.id ?? null
+  const cv = canvas.value
+  if (cv) cv.style.cursor = hit ? 'pointer' : 'grab'
 }
 function onUp() { dragging = false }
+function onLeave() {
+  dragging = false
+  hovered = null
+}
 function onClick(e: MouseEvent) {
   if (moved > 4) return
   const hit = hitTest(e.clientX, e.clientY)
@@ -571,7 +675,7 @@ async function togglePin(n: GraphNode) {
 
 async function loadUsers() {
   try {
-    userOptions.value = await api<{ qqId: string; name: string; total: number; active: number }[]>('/memories/graph/users')
+    userOptions.value = await api<UserOption[]>('/memories/graph/users')
   } catch (e) {
     userOptions.value = []
   }
@@ -585,7 +689,12 @@ async function load() {
     nodes.value = data.nodes ?? []
     edges.value = data.edges ?? []
     if (data.layers?.length) layers.value = data.layers
-    meta.value = { total: data.meta?.total ?? 0, fading: data.meta?.fading ?? 0, pinned: data.meta?.pinned ?? 0 }
+    meta.value = {
+      total: data.meta?.total ?? 0,
+      fading: data.meta?.fading ?? 0,
+      pinned: data.meta?.pinned ?? 0,
+      users: data.meta?.users ?? 0
+    }
     if (selected.value) {
       selected.value = nodes.value.find(n => n.id === selected.value!.id) ?? null
     }
