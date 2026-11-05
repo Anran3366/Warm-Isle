@@ -10,6 +10,8 @@
     users: 20,
     pinned: 2,
     byType: { relation: 58, profile: 101, event: 60, world: 1 },
+    fading: 35,
+    statsUrl: 'https://bot.mziran.cn/api/public/memory-stats',
     colors: { relation: '#ff8fb8', profile: '#7ee8fa', event: '#9dffc9', world: '#c9a7ff' },
     arms: 3,
     innerR: 22,
@@ -41,15 +43,17 @@
     var nodes = [];
     var types = ['relation', 'profile', 'event', 'world'];
     var idx = 0;
+    var fading = Math.max(0, Math.min(CFG.fading, CFG.total));
+    var pinned = Math.max(0, Math.min(CFG.pinned, CFG.total - fading));
     types.forEach(function (type) {
-      var n = CFG.byType[type];
+      var n = CFG.byType[type] || 0;
       for (var i = 0; i < n; i++) {
         var id = 'n' + (idx++);
-        // 强度分布对齐后台：220 条里 35 条「快忘了」、2 条钉住，平均约 41.8%（SYNC）
+        // 强度分布对齐后台：fading 条「快忘了」、pinned 条钉住，其余正常
         var strength;
-        if (idx <= 35) strength = 0.18 + rnd() * 0.15;        // 快忘了
-        else if (idx <= 37) strength = 1.0;                    // 钉住
-        else strength = 0.34 + rnd() * 0.20;                  // 正常
+        if (idx <= fading) strength = 0.18 + rnd() * 0.15;
+        else if (idx <= fading + pinned) strength = 1.0;
+        else strength = 0.34 + rnd() * 0.20;
         nodes.push({
           id: id,
           type: type,
@@ -379,6 +383,33 @@
       }, { rootMargin: '120px' }).observe(canvas);
     }
     window.addEventListener('resize', function () { resize(); });
+
+    // 后台的实时数量：拿不到就沿用脚本里的默认值，页面不受影响
+    (function loadStats() {
+      if (!window.fetch) return;
+      var url = canvas.getAttribute('data-stats-url') || CFG.statsUrl;
+      fetch(url, { mode: 'cors', cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (st) {
+          if (!st || !st.total) return;
+          var sum = 0;
+          var byType = {};
+          if (st.byType) {
+            Object.keys(st.byType).forEach(function (k) {
+              var v = Number(st.byType[k]) || 0;
+              if (v > 0) { byType[k] = v; sum += v; }
+            });
+          }
+          if (!sum) return;
+          CFG.byType = byType;
+          CFG.total = sum;
+          CFG.users = Number(st.users) || CFG.users;
+          CFG.fading = Number(st.fading) || 0;
+          CFG.pinned = Number(st.pinned) || 0;
+          data = build();
+        })
+        .catch(function () { /* 官网离线或被墙时保持默认 */ });
+    })();
 
     resize();
     if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {

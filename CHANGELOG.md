@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-05 16:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：新增公开只读接口 `GET /api/public/memory-stats`（聚合 total/users/fading/pinned/byType，
+  缓存 60 秒，不含任何记忆内容与用户标识），AuthInterceptor 白名单放行，CORS 只放开 `/api/public/**`；
+  官网星图改为首次加载时拉这个接口按真实数量重建节点，拿不到就退回默认值，不再需要手改数字
+- 影响：后端 / 站点 / 文档
+- 提交：见本次提交
+
 ## 2026-11-05 15:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
