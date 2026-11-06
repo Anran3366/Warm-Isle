@@ -72,3 +72,7 @@ napcat-login-qr*.png
 # 扫码登录二维码（临时文件，含登录凭据，不要入库）
 /napcat-qr.png
 /qq-*.png
+
+# 官网与个人主页静态文件：不入 git，线上独立部署在服务器 /opt/sites/
+site/home/
+site/xiaoman/

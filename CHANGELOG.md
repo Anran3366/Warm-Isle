@@ -15,6 +15,17 @@
 
 ---
 
+## 2026-11-06 12:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：（所有者决定）官网与个人主页静态代码**退出 git**——`site/home`、`site/xiaoman`
+  从索引移除并加入 `.gitignore`，线上改为独立部署在服务器 `/opt/sites/`，caddy 增加
+  子挂载覆盖 `/srv/site` 同名路径（compose 已入库）。**事故修复**：car / nh 两个站点
+  的 Caddy 配置此前直接改在服务器未提交，今日 `git pull` 覆盖 + 重启 caddy 后两站 404，
+  已从会话记录找回配置并把 car/nh 站块正式写入 `deploy/linux/Caddyfile`（自此所有
+  站点配置入库，禁止服务器本地手改）。运维流程写入 `docs/runbook.md` §14
+- 影响：部署 / 站点 / 文档
+
 ## 2026-11-06 11:35
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent

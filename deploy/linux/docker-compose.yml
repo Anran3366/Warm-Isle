@@ -127,6 +127,9 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../site:/srv/site:ro
+      # 官网 / 个人主页静态文件不入 git，从 /opt/sites 独立挂载（更新方式见 docs/runbook.md）
+      - /opt/sites/xiaoman:/srv/site/xiaoman:ro
+      - /opt/sites/home:/srv/site/home:ro
       - ./data/caddy:/data
     depends_on:
       - qqbot

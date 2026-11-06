@@ -50,6 +50,25 @@ bot.mziran.cn {
 	}
 }
 
+# 车架号资料库 —— 独立子域名，反向代理到本机 Node 服务（car-file-library，127.0.0.1:3200）
+car.mziran.cn {
+	encode zstd gzip
+	reverse_proxy 127.0.0.1:3200
+}
+
+# 能耗账本 —— 静态站（仓库 site/nh）
+nh.mziran.cn {
+	encode zstd gzip
+	root * /srv/site/nh
+	try_files {path} /index.html
+	file_server
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+}
+
 # IP / 未匹配域名：保持原来的路径访问
 :80 {
 	encode zstd gzip

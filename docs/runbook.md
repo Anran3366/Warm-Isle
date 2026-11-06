@@ -245,3 +245,25 @@ cd /opt/qqbot-src/deploy/linux && sudo docker compose up -d napcat
 - 补发只覆盖**文本**；图片、语音、表情在断线期间不补发
 - 看门狗退避为 5/10/20/40 分钟，连续 5 次后只重启不再发邮件
 - `napcat` 容器限 1G 内存；多账号实例同样限 1G（`AccountService.dockerCreate` 的 `Memory`）
+
+## 14. 站点静态文件（官网 / 个人主页 / 能耗账本）
+
+> 2026-11-06 起：**官网（xiaoman）与个人主页（home）的代码不入 git**（所有者决定）。
+
+| 站点 | 线上文件位置 | 更新方式 |
+|---|---|---|
+| web.mziran.cn 官网 | `/opt/sites/xiaoman` | 本地改完 → `rsync`/`scp` 上传，静态直出无需重启 |
+| mziran.cn 个人主页 | `/opt/sites/home` | 同上 |
+| nh.mziran.cn 能耗账本 | 仓库 `site/nh`（仍在 git） | push 后服务器 `git pull` 即生效 |
+
+- Caddy 通过**子挂载**把它们覆盖到 `/srv/site/<name>`（见 `docker-compose.yml` caddy 卷），
+  仓库 `site/home`、`site/xiaoman` 已 `.gitignore`，只是本地留档，不再部署。
+- 上传示例：`rsync -av --delete site/xiaoman/ ubuntu@110.42.203.207:/opt/sites/xiaoman/`
+
+### Caddyfile 纪律（重要）
+
+- **所有站点配置一律改仓库里的 `deploy/linux/Caddyfile` 并提交**，严禁在服务器上直接改——
+  2026-11-06 事故：car/nh 两个站点的配置曾直接改在服务器工作区未提交，`git pull` 覆盖 +
+  重启 caddy 后两站全部 404，最后从会话记录里才找回配置。
+- Caddyfile 是**单文件 bind mount**：服务器 `git pull` 后必须 `sudo docker restart caddy`
+  才会读到新内容；改 compose 卷配置则需要 `sudo docker compose up -d --no-deps caddy` 重建。
