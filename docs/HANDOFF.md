@@ -59,6 +59,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 星图 v3（不限条数） | 半径只按强度排名、全部记忆铺满盘面；旋臂数随条数 3→7 自适应；后台默认显示已归档（灰点） | `5a378ac` |
 | 官网星图实时化 | 新增公开接口 `/api/public/memory-stats`（免登录、60 秒缓存、仅聚合数字，CORS 只开 `/api/public/**`）；官网演示改为可交互 Canvas，数量实时取自后台，已忘记的画成灰点 | `b837515` `01bcb0f` `213fd06` |
 | 站点视觉 | 官网与个人主页功能图标由 emoji 换为整套内联 SVG 线性图标（24×24 描边、跟随暖色主题） | `367cbfb` |
+| 相关文章板块 | `web.mziran.cn/blog/`：论坛式列表 + MD 阅读页 + 密码上传（front-matter 解析）+ 阅读量（同 IP 同日去重）+ SEO（sitemap/RSS/JSON-LD）；服务 `warm-isle-blog`（Node/Express，127.0.0.1:3300，systemd 加固），掘金连载 12 篇已导入；注意 Caddy 单文件挂载，改 Caddyfile 后需 `docker restart caddy` | `277c1e3` `6ab9b63` |
 
 ### 进行中 / 待办
 

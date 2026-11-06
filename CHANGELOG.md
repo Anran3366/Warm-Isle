@@ -15,6 +15,21 @@
 
 ---
 
+## 2026-11-06 11:35
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：官网新增「相关文章」板块（所有者需求）——新增 `site/blog-app` Node 服务
+  （`web.mziran.cn/blog/`，Caddy 反代本机 3300）：论坛式文章列表、Markdown 渲染阅读页
+  （上一/下一篇、面包屑）、密码保护的上传接口与上传页（.md 自动解析 front-matter，
+  slug 相同即覆盖）、阅读量统计（同 IP 同日去重）、SEO（SSR / canonical / OG /
+  JSON-LD Blog+BlogPosting+Breadcrumb / sitemap.xml / rss.xml / robots.txt）；
+  官网导航加「相关文章」入口，掘金连载 12 篇已导入。部署形态：`/opt/warm-isle-blog`
+  + `blogapp` 专用用户 + systemd 加固单元（模板同 car-file-library），密码在
+  `/etc/warm-isle-blog.env`（root:600，不入库）。踩坑：单文件 bind mount 的 Caddy 在
+  git pull 后须 `docker restart caddy` 才能读到新 Caddyfile。修复：重复访问阅读量显示 +1
+- 影响：站点 / 部署 / 文档
+- 提交：`277c1e3` `6ab9b63`
+
 ## 2026-11-06 11:20
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
