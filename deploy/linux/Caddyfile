@@ -24,9 +24,16 @@ web.mziran.cn {
 	# 旧路径兜底
 	redir /home* https://mziran.cn/ permanent
 	redir /xiaoman* / permanent
-	root * /srv/site/xiaoman
-	try_files {path} /index.html
-	file_server
+	# 相关文章（blog 服务，本机 3300）
+	redir /blog /blog/ 308
+	handle /blog/* {
+		reverse_proxy 127.0.0.1:3300
+	}
+	handle {
+		root * /srv/site/xiaoman
+		try_files {path} /index.html
+		file_server
+	}
 	header {
 		X-Content-Type-Options "nosniff"
 		Referrer-Policy "no-referrer"

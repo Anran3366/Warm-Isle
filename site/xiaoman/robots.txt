@@ -2,3 +2,4 @@ User-agent: *
 Allow: /
 
 Sitemap: https://web.mziran.cn/sitemap.xml
+Sitemap: https://web.mziran.cn/blog/sitemap.xml

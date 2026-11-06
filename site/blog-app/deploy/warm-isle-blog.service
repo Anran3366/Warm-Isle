@@ -1,0 +1,28 @@
+[Unit]
+Description=Warm Isle Blog (guanwang related posts)
+After=network.target
+
+[Service]
+Type=simple
+User=blogapp
+Group=blogapp
+WorkingDirectory=/opt/warm-isle-blog/app
+EnvironmentFile=/etc/warm-isle-blog.env
+ExecStart=/usr/bin/node server.js
+Restart=on-failure
+RestartSec=3
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ReadWritePaths=/opt/warm-isle-blog/data
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+LimitNOFILE=65535
+
+[Install]
+WantedBy=multi-user.target
