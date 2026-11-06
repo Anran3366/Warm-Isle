@@ -86,6 +86,19 @@ public final class MemoryStrength {
         return effective < FORGET;
     }
 
+    /**
+     * 还没兑现的承诺：{@code follow_up_state='pending'} 且排了时间。
+     *
+     * <p>这类记忆<b>不能按遗忘曲线归档</b>。{@code dueFollowUps()} 只查 {@code status='active'}，
+     * 一旦被 sweep 归档，「下个月提醒我交房租」在到期前就静默失效了 —— 用户以为机器人答应了，
+     * 实际什么都不会发生。到期兑现后状态转 done/skipped，恢复正常衰减。
+     */
+    public static boolean awaitingFollowUp(Memory m) {
+        return m != null
+                && "pending".equals(m.followUpState())
+                && m.followUpAt() != null && !m.followUpAt().isBlank();
+    }
+
     public static boolean fading(double effective) {
         return effective < FADING;
     }

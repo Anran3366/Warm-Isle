@@ -272,6 +272,13 @@ public class MemoryStore {
                 continue;
             }
             double eff = MemoryStrength.effective(m, nowT);
+            if (MemoryStrength.awaitingFollowUp(m)) {
+                // 承诺未兑现：压在遗忘线上，别让它变成「查不到的归档记录」。
+                // 强度低说明时间久了，但事情本身还没发生，忘了就等于失约。
+                double kept = Math.max(eff, MemoryStrength.FORGET);
+                update("UPDATE memories SET strength=?, strength_at=? WHERE id=?", kept, at, m.id());
+                continue;
+            }
             if (MemoryStrength.forgotten(eff)) {
                 update("UPDATE memories SET status='archived', strength=?, strength_at=? WHERE id=?",
                         eff, at, m.id());
@@ -478,7 +485,10 @@ public class MemoryStore {
 
     /** 全部记忆（含归档），星图「看完整体检」用。 */
     public List<Memory> all(long qqId) {
-        return query("qq_id=? ORDER BY id", qqId);
+        // 注意：ORDER BY 不能再交给 query()，那会拼出两个 ORDER BY。
+        List<Object> args = new ArrayList<>();
+        args.add(qqId);
+        return queryRaw("qq_id=? ORDER BY id", args);
     }
 
     /** 这个账号下所有人的记忆（星图默认视角：不只当前用户）。 */
@@ -633,13 +643,29 @@ public class MemoryStore {
                 rs.getString("recur_md"), rs.getString("recur_last"), rs.getInt("recall_count"));
     }
 
+    /**
+     * 超过 500 条时挤掉一批。
+     *
+     * <p>淘汰顺序很关键：插件写的记录（{@code source='plugin'}）排在用户记忆前面。
+     * 旧实现只按 {@code strength ASC, last_confirmed ASC} 挑，而插件刚写的记录
+     * {@code strength=1.0} 永远排在被淘汰队列末尾 —— 最后被挤掉的恰恰是用户最老、
+     * 最久没聊、也最珍贵的记忆。插件留下的是流水，用户留下的是他这个人。
+     *
+     * <p>未兑现的承诺（{@code follow_up_state='pending'}）不参与淘汰，理由同 {@link #sweep}。
+     */
     private void trim(long qqId) {
-        if (countActive(qqId) <= MAX_ACTIVE_PER_USER) {
+        long active = countActive(qqId);
+        if (active <= MAX_ACTIVE_PER_USER) {
             return;
         }
+        // 只归档溢出的条数：旧实现写死 LIMIT 20，而每次插入都会调一次 trim，
+        // 于是库容量在 480~500 之间来回抖，白白多扔了记忆。
+        long overflow = active - MAX_ACTIVE_PER_USER;
         update("UPDATE memories SET status='archived' WHERE id IN ("
                 + "SELECT id FROM memories WHERE qq_id=? AND status='active' AND pinned=0 "
-                + "ORDER BY strength ASC, last_confirmed ASC LIMIT 20)", qqId);
+                + "AND follow_up_state<>'pending' "
+                + "ORDER BY (CASE WHEN source='plugin' THEN 0 ELSE 1 END), "
+                + "strength ASC, last_confirmed ASC LIMIT ?)", qqId, overflow);
     }
 
     private int update(String sql, Object... args) {

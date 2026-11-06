@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.*;
 class MemoryDecayIntegrationTest {
 
     private static final long QQ = 10001L;
+    private static final java.time.format.DateTimeFormatter TS =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
 
     @TempDir
     Path tmp;
@@ -130,5 +132,66 @@ class MemoryDecayIntegrationTest {
         store.onRecalled(List.of(id), LocalDateTime.now());
         double after = store.byId(id).strength();
         assertTrue(after > before && after < 1.0, "被想起只回一点点: " + before + " -> " + after);
+    }
+
+    /**
+     * 回归：「下个月提醒我交房租」在到期前被遗忘曲线归档，dueFollowUps 永远查不到。
+     * sweep 只把强度压在遗忘线上，状态必须保持 active。
+     */
+    @Test
+    void pendingCommitmentIsNotForgottenBeforeItIsDue() throws Exception {
+        String dueAt = LocalDateTime.now().plusDays(30).format(TS);
+        long id = store.upsert(QQ, new MemoryStore.Draft("relation", "user", "交房租",
+                "每月 1 号提醒他交房租", "chat", 0.95, 0.9, 0, null, dueAt, "提醒交房租"));
+        assertEquals("pending", store.byId(id).followUpState());
+        backdate(id, 60);
+
+        store.sweep(QQ, LocalDateTime.now());
+
+        Memory m = store.byId(id);
+        assertEquals("active", m.status(), "没兑现的承诺不该被归档");
+        assertTrue(m.strength() >= MemoryStrength.FORGET, "强度压在遗忘线上: " + m.strength());
+        assertEquals(1, store.dueFollowUps(QQ, LocalDateTime.now().plusDays(31)).size(),
+                "到期时必须还能被主动回忆查到");
+    }
+
+    /** 兑现之后回到正常衰减：不会因为「曾经是承诺」就永久占着位置。 */
+    @Test
+    void commitmentFadesAgainAfterItIsDelivered() throws Exception {
+        String dueAt = LocalDateTime.now().minusMinutes(1).format(TS);
+        long id = store.upsert(QQ, new MemoryStore.Draft("relation", "user", "交房租",
+                "提醒他交房租", "chat", 0.95, 0.9, 0, null, dueAt, null));
+        store.sweep(QQ, LocalDateTime.now());
+        assertEquals("active", store.byId(id).status());
+
+        store.markFollowUp(id, "done");
+        backdate(id, 30);
+        store.sweep(QQ, LocalDateTime.now());
+        assertEquals("archived", store.byId(id).status(), "说完了就该忘");
+    }
+
+    /** 回归：trim 挤掉的是插件写的流水，不是用户自己的记忆。 */
+    @Test
+    void trimEvictsPluginRecordsBeforeUserMemories() {
+        for (int i = 0; i < 470; i++) {
+            add("event", "琐事" + i, "第" + i + "件小事", 0.4);
+        }
+        for (int i = 0; i < 30; i++) {
+            store.upsert(QQ, new MemoryStore.Draft("relation", "bot", "唱过:" + i,
+                    "《歌" + i + "》", "plugin", 0.85, 1.0, 0.3, null, null, null));
+        }
+        assertEquals(500, store.countActive(QQ));
+
+        add("event", "新事", "又一件小事", 0.4); // 第 501 条，挤出 1 条
+
+        long pluginActive = store.all(QQ).stream()
+                .filter(m -> "active".equals(m.status()) && "plugin".equals(m.source()))
+                .count();
+        long chatActive = store.all(QQ).stream()
+                .filter(m -> "active".equals(m.status()) && "chat".equals(m.source()))
+                .count();
+        assertEquals(29, pluginActive, "先扔插件流水，用户的记忆一条不动");
+        assertEquals(471, chatActive);
+        assertEquals(500, store.countActive(QQ), "稳定在上限，不该一下砍到 480");
     }
 }
