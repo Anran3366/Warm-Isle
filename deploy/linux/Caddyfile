@@ -56,10 +56,10 @@ car.mziran.cn {
 	reverse_proxy 127.0.0.1:3200
 }
 
-# 能耗账本 —— 静态站（仓库 site/nh）
+# 能耗账本 —— 静态站（不入 git，线上独立部署在 /opt/sites/nh）
 nh.mziran.cn {
 	encode zstd gzip
-	root * /srv/site/nh
+	root * /srv/static/nh
 	try_files {path} /index.html
 	file_server
 

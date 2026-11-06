@@ -15,6 +15,17 @@
 
 ---
 
+## 2026-11-06 12:10
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：（所有者决定）**git 只保留暖屿后台代码**——`site/blog-app`（相关文章服务）、
+  `site/nh`（能耗账本，本就未跟踪）退出 git，`site/` 整目录加入 `.gitignore`；
+  compose 移除 `../../site` 挂载，nh 改为 `/opt/sites/nh` 独立挂载（`/srv/static/nh`）；
+  顺带移除误入库的运行产物 `a.tar` / `sl-qr*.png` / `watermark_removed.png`
+  （扫码登录二维码与临时归档，无代码引用）。blog 服务线上在 `/opt/warm-isle-blog`
+  独立运行，不受影响。运维方式更新见 `docs/runbook.md` §14
+- 影响：部署 / 站点 / 文档
+
 ## 2026-11-06 12:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent

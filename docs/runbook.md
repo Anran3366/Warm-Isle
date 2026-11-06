@@ -246,15 +246,18 @@ cd /opt/qqbot-src/deploy/linux && sudo docker compose up -d napcat
 - 看门狗退避为 5/10/20/40 分钟，连续 5 次后只重启不再发邮件
 - `napcat` 容器限 1G 内存；多账号实例同样限 1G（`AccountService.dockerCreate` 的 `Memory`）
 
-## 14. 站点静态文件（官网 / 个人主页 / 能耗账本）
+## 14. 站点静态文件（官网 / 个人主页 / 能耗账本 / 相关文章）
 
-> 2026-11-06 起：**官网（xiaoman）与个人主页（home）的代码不入 git**（所有者决定）。
+> 2026-11-06 起（所有者决定）：**git 只保留暖屿后台代码**（`src` / `web` / `guard` / `deploy` 等），
+> 官网、个人主页、能耗账本、blog 等站点类代码**一律不入 git**，仓库 `site/` 整目录已 `.gitignore`。
 
 | 站点 | 线上文件位置 | 更新方式 |
 |---|---|---|
 | web.mziran.cn 官网 | `/opt/sites/xiaoman` | 本地改完 → `rsync`/`scp` 上传，静态直出无需重启 |
 | mziran.cn 个人主页 | `/opt/sites/home` | 同上 |
-| nh.mziran.cn 能耗账本 | 仓库 `site/nh`（仍在 git） | push 后服务器 `git pull` 即生效 |
+| nh.mziran.cn 能耗账本 | `/opt/sites/nh` | 同上 |
+| web.mziran.cn/blog 相关文章 | `/opt/warm-isle-blog`（Node 服务，systemd `warm-isle-blog`） | `rsync` 代码到 `/opt/warm-isle-blog/app/` 后 `sudo systemctl restart warm-isle-blog`；文章在 `data/articles/` |
+| car.mziran.cn 车架号资料库 | `/opt/car-file-library`（本就不在 git） | 独立项目，另有运维方式 |
 
 - Caddy 通过**独立挂载路径** `/srv/static/<name>` 提供这两个站（见 `docker-compose.yml` caddy 卷），
   仓库 `site/home`、`site/xiaoman` 已 `.gitignore`，只是本地留档，不再部署。

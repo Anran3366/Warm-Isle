@@ -72,7 +72,10 @@ napcat-login-qr*.png
 # 扫码登录二维码（临时文件，含登录凭据，不要入库）
 /napcat-qr.png
 /qq-*.png
+/sl-qr*.png
+/a.tar
+/watermark_removed.png
 
-# 官网与个人主页静态文件：不入 git，线上独立部署在服务器 /opt/sites/
-site/home/
-site/xiaoman/
+# 站点类代码一律不入 git（所有者决定：git 只保留暖屿后台）。
+# 线上部署位置见 docs/runbook.md §14；本地 site/ 仅作留档。
+/site/
