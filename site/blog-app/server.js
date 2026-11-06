@@ -621,8 +621,7 @@ app.get('/blog/post/:slug', (req, res) => {
   const posts = loadArticles();
   const idx = posts.findIndex(p => p.slug === req.params.slug);
   if (idx < 0) return res.status(404).send(notFoundPage(req));
-  countView(posts[idx].slug, req);
-  posts[idx].views++; // 本次请求即时可见
+  if (countView(posts[idx].slug, req)) posts[idx].views++; // 仅真正新访客时 +1，保证显示与统计一致
   res.setHeader('Cache-Control', 'no-cache');
   res.send(postPage(req, posts, posts[idx], idx));
 });
