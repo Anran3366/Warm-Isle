@@ -47,6 +47,10 @@ rm -rf "$OUT/docs/saas-plan.md" "$OUT/docs/saas-status.md" "$OUT/docs/HANDOFF.md
        "$OUT"/docs/official-*.md
 rm -f  "$OUT/PLAN.md" "$OUT/AGENTS.md" "$OUT/watermark_removed.png"
 rm -f  "$OUT/deploy/linux/.env" "$OUT/.env"
+# 登录二维码与临时归档：绝不能进公开仓（扫了可能直接登进账号）
+rm -f  "$OUT/a.tar" "$OUT/sl-qr.png" "$OUT/sl-qr2.png"
+# 发布工具自身不进开源仓：其替换表里含真实 IP / 域名 / QQ 的转义形式
+rm -f  "$OUT/scripts/sanitize-oss.sh"
 # 站点源码（个人主页 + 官网）不进入开源仓
 rm -rf "$OUT/site"
 # SaaS 商业代码：不得开源
@@ -136,9 +140,16 @@ replace_all '(root|ubuntu)@' 'user@' || true
 replace_all 'mac-to-qqbot-server' 'deploy-key' || true
 replace_all '`ubuntu`' '`user`' || true
 replace_all '用密码登录' '用初始凭据登录' || true
+# 设备信息（CHANGELOG 的「设备：」行）：主机名与登录用户名也属于隐私
+replace_all 'AnRandeMacBook-Pro\.local' 'dev-machine' || true
+replace_all 'WIN-20260808MQO' 'dev-machine' || true
+replace_all 'macOS 15\.1\.1 · anran' 'macOS · user' || true
+replace_all 'Windows 10 Pro 10\.0\.19045 · Administrator' 'Windows · user' || true
+replace_all 'Windows 10 专业版 · Administrator' 'Windows · user' || true
+replace_all ' · root · ' ' · user · ' || true
 
 echo "▸ 自检：仍可能敏感的片段"
-grep -rnE "110\.42\.203\.207|1526792601|444119999|VM-0-17-ubuntu|/opt/qqbot-src|bot\.mziran\.cn|sk-[A-Za-z0-9]{20,}" . 2>/dev/null | head -10 || true
+grep -rnE "110\.42\.203\.207|1526792601|444119999|VM-0-17-ubuntu|/opt/qqbot-src|bot\.mziran\.cn|sk-[A-Za-z0-9]{20,}|AnRandeMacBook|WIN-20260808MQO|· anran ·" . 2>/dev/null | head -10 || true
 
 echo
 echo "完成：$OUT"

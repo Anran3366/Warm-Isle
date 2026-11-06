@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-06 11:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：加固开源脱敏脚本——排除登录二维码（`a.tar` 内的 `qr.png`、`sl-qr*.png`）与发布工具
+  自身（其替换表含真实 IP / 域名的转义形式，此前会随快照进入公开仓）；补充主机名与登录用户名的
+  替换（`AnRandeMacBook-Pro.local`、`WIN-20260808MQO`、`· anran ·`、`· root ·`），自检规则同步扩充。
+  起因：本次同步前人工检查发现 11-05 快照仍带二维码与主机名
+- 影响：部署 / 配置
+- 提交：见本次提交
+
 ## 2026-11-06 10:50
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
