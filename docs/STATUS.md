@@ -1,6 +1,6 @@
 # 项目现状（STATUS）
 
-> 最后更新：2026-10-28 17:45
+> 最后更新：2026-11-06 10:30
 > 线上：mziran.cn（个人主页）/ web.mziran.cn（官网）/ bot.mziran.cn（后台）
 > 备案：宁ICP备2026004264号-1
 > 未完成事项：见 `docs/UNFINISHED.md`
@@ -14,7 +14,11 @@
 | 人设 | ✅ | 按机器人账号隔离；支持从知识库小说自动生成 |
 | 记忆（事实卡 + 摘要） | ✅ | 按「机器人 × 聊天对象」隔离；facts 自 v2 起只读保留 |
 | 记忆 v2（memories） | ✅ | 四类记忆 + 检索注入 + 00:05 夜间整理 + 主动回忆 + 连续遗忘曲线（00:02 独立衰减）/ 复习强化 / 生日钉住与当天祝贺（world 暂无写入来源，等 P4） |
-| 记忆星图 | ✅ | 后台 `/memory/star`：三旋臂星系，默认**所有聊过天的人**（可按人筛选），强度决定半径，悬停高亮一跳链路；接口 `/api/memories/graph`、`/api/memories/graph/users` |
+| 记忆星图 | ✅ | 后台 `/memory/star`：三旋臂星系，默认**所有聊过天的人**（可按人筛选），强度决定半径，悬停高亮一跳链路；接口 `/api/memories/graph`、`/api/memories/graph/users`；已改为不限条数、全部记忆按强度铺满盘面 |
+| 记忆语义召回 | ✅ | `imageguard /embed`（bge-small-zh-v1.5，512 维）生成向量存 `memory_vectors`，关键词相关度与余弦融合（cos<0.45 当噪声），向量服务挂掉自动退回纯关键词；记忆块收敛：只注入真命中、同值去重、旧负面事件降权、不注入空块 |
+| 提示词动态拼装 | ✅ | 人设切片 + 规则按场景注入；规则重写为 6 块（-48%），system 由约 2700 字降到 750–1260 字；变更记录见 `docs/prompt-changelog.md` |
+| 回复指引库 | ✅ | 45 个常见场景（生病/加班/失眠/失恋/被催婚/缺钱…）各一条「怎么接 + 别怎么接」，入库为 `parse_type=raw`，检索时关键词粗排 + 向量重排（余弦 <0.40 丢弃） |
+| 风格语料 | ✅ | `muice-style.txt` 620 条 + `lccc-style.txt` 4000 条，共 4620 条 style；只做台词风格轮换，不参与知识检索 |
 | 官网统计接口 | ✅ | `GET /api/public/memory-stats`（免登录、60 秒缓存、只返回聚合数字）给官网星图实时取数量；CORS 只放开 `/api/public/**` |
 | 主动消息 | ✅ | 按「机器人 × 聊天对象」；早安/晚安/沉默/跟进/情感记忆 |
 | 知识库 | ✅ 公用 | 所有账号共享；支持生成人设 / 台词风格 / 仅入库 |
@@ -96,14 +100,25 @@ data/
 - 可行动性阈值已从 0.7 下调到 0.65（宁可多问一句）；误报率待观察；
 - `facts` 与 `memories` 目前双写，facts 只读保留，尚未停写。
 
-## 六、容器现状（2026-10-28）
+## 六、容器现状（2026-11-06 实查）
 
 | 容器 | 状态 | 说明 |
 |---|---|---|
-| caddy / qqbot / imageguard / searxng / snowluma-1 | 运行中 | 账号 1「小满」走 `snowluma-1` |
-| napcat | 已停 | 旧 NapCat 协议端，当前无账号使用；数据保留 |
-| wsproxy | 已停 | 只服务 NapCat 账号；napcat 停后它会每 2 秒报 `ECONNREFUSED` |
+| caddy / qqbot / imageguard / searxng / snowluma-1 | 运行中 | 账号 1「小满」走 `snowluma-1`（截图扫码，依赖远程桌面） |
+| napcat | 运行中 | 11-04 起重新拉起的 NapCat 协议端；若无 NapCat 账号在用，可按下方命令停用以省内存 |
+| wsproxy | 运行中 | 只服务 NapCat 账号（`127.0.0.1:3002`），随需求启停 |
 | qqbot-official | 已停 | 官方版独立项目（`/opt/warm_isle_official`），数据保留 |
+
+> `qqbot-autodeploy.timer` 仍为 **inactive**（2026-11-06 复核），部署以手动流程为准：
+> `build-jar.sh` → scp jar → `docker compose up -d --build --force-recreate --no-deps qqbot`。
+
+停用空闲的 NapCat 链路（释放约 300–500M 内存）：
+
+```bash
+cd /opt/qqbot-src/deploy/linux
+sudo docker compose stop napcat wsproxy
+sudo systemctl disable --now napcat-watchdog.timer   # 若仍启用
+```
 
 恢复 NapCat 接入：
 

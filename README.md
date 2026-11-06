@@ -28,13 +28,15 @@
 
 > 进度见 [docs/STATUS.md](docs/STATUS.md) ｜ 运维见 [docs/runbook.md](docs/runbook.md) ｜ 变更历史见 [CHANGELOG.md](CHANGELOG.md) ｜ 完整方案见 [PLAN.md](PLAN.md)
 
-## 当前形态（2026-10-23）
+## 当前形态（2026-11-06）
 
-**生产环境跑在一台 Linux 云服务器上**，Docker Compose 编排，代码推送到 Gitee 后 5 分钟内自动部署。
+**生产环境跑在一台 Linux 云服务器上**，Docker Compose 编排 + Caddy 反代（80/443，自动 HTTPS）。
 
 ```
-公网后台   http://110.42.203.207          （Caddy 监听 80，反代到 qqbot:8080）
-服务器     Ubuntu 26.04 / 3.6G 内存 / 69G 盘
+官网       https://web.mziran.cn      （静态站，含记忆星图实时演示）
+后台       https://bot.mziran.cn      （Caddy → qqbot:8080）
+个人主页   https://mziran.cn
+服务器     Ubuntu 26.04 / 2C 3.6G 内存 / 69G 盘
 代码目录   /opt/qqbot-src
 ```
 
@@ -42,23 +44,29 @@
 
 | 容器 | 作用 |
 |---|---|
-| `caddy` | 反向代理，对外 80 |
+| `caddy` | 反向代理，对外 80/443、按域名分流 |
 | `qqbot` | Spring Boot 后端 + 打包进 jar 的管理后台 |
-| `imageguard` | 本地图片预筛（NSFW / CLIP / OCR） |
-| `napcat` / `napcat-<id>` | 每个机器人 QQ 号一个 NapCat 实例 |
+| `imageguard` | 本地图片预筛（NSFW / CLIP / OCR）+ 记忆向量 `/embed` |
+| `napcat` / `napcat-<id>` | 每个走 NapCat 的机器人 QQ 号一个实例 |
+| `snowluma-1` | 走 SnowLuma 协议端的账号（截图扫码） |
+| `searxng` | 表情包搜索（meme） |
 
 ## 功能
 
-- **聊天**：DeepSeek 驱动，人设可编辑；像微信一样拆条发送、带打字延迟、有心情状态机
+- **聊天**：DeepSeek 驱动，人设可编辑；像微信一样拆条发送、带打字延迟、有心情状态机；
+  提示词按场景动态拼装（人设切片 + 规则注入），比一坨固定 prompt 更省 token 也更稳
 - **记忆**：事实卡（职业/偏好/关系/事件/承诺）+ 每日摘要 + 情感记忆（负面情绪两天后关心）；
-  记忆带强度，会像人一样慢慢忘（普通闲聊 4~5 天），被重新提起会回满，生日这类钉住不再忘
+  记忆带强度，会像人一样慢慢忘（普通闲聊 4~5 天），被重新提起会回满，生日这类钉住不再忘；
+  召回是**关键词 + 语义向量融合**，不是简单的关键词匹配
 - **记忆星图**：后台一张可旋转的三旋臂「记忆银河」，所有聊过天的人的记忆按强度由内向外排布，
-  悬停只亮一条链路，可筛选到某一个人
+  悬停只亮一条链路，可筛选到某一个人；官网也有一张实时取数的公开演示
 - **看图**：本地 CLIP/NSFW 预筛（敏感图不上传云端）→ 视觉模型描述 → 参与回复
 - **表情包**：用户发的表情自动入库（保留 GIF）、模型打情绪/场景标签、聊天中按情绪发送
 - **语音**：MiMo TTS，音色克隆（上传样本即学）、语气指令、后台可调发送概率与每日上限
-- **主动消息**：早安 / 晚安 / 沉默 6 小时 / 跟进承诺 / 追问 / 停手 / 复聊抱怨
-- **知识库**：上传文档 → 清洗切片 → 自动分类 → 聊天时检索 top-3 注入（夜间处理，内存保护）
+- **主动消息**：早安 / 晚安 / 沉默 6 小时 / 跟进承诺 / 追问 / 停手 / 复聊抱怨；
+  另有一套「主动回忆」，会在合适的时候提起你以前说过的重要事情
+- **知识库**：上传文档 → 清洗切片 → 自动分类 → 夜间入库；聊天时关键词粗排 + 向量重排注入；
+  内置 45 个场景的回复指引库与 4600+ 条台词语料（风格轮换）
 - **多账号**：每个机器人号独立 NapCat 容器、独立数据库，后台可扫码登录/下线
 - **话题屏蔽**：命中不走模型，支持拒绝/转移/静默
 - **后台**：账号、聊天记录（按用户/时间/关键词筛选）、记忆、记忆星图、人设、表情、语音、知识库、推送、日志、关于
@@ -99,8 +107,10 @@ cd deploy/linux
 sudo docker compose up -d --build
 ```
 
-自动部署（已配置）：`qqbot-autodeploy.timer` 每 5 分钟检查 Gitee，有新提交就重建并重启 `qqbot`。
-手动触发：`sudo systemctl start qqbot-autodeploy.service`。
+自动部署：单元文件仍保留在 `deploy/linux/systemd/`，但线上 `qqbot-autodeploy.timer` 目前为 **inactive**
+（2026-11-06 复核），部署以手动流程为准：`bash deploy/linux/build-jar.sh` → scp jar →
+`docker compose up -d --build --force-recreate --no-deps qqbot`。需要恢复自动部署时：
+`sudo systemctl enable --now qqbot-autodeploy.timer`。
 
 扫码登录机器人：后台 →「机器人账号」→ 新建/选择账号 → 扫码。
 

@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-11-06 10:50
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：文档补全并与线上实际状态对齐——`PLAN.md` 进度表刷新（M0–M6 全部完成，补入记忆 v2 /
+  语义召回 / 记忆星图 / 动态提示词 / 多账号 / 官网 / 开源等计划外能力），里程碑表与仓库配置改为
+  云端部署 + Mac 工作区；`docs/STATUS.md` 补语义召回、动态拼装、回复指引库、风格语料四类能力，
+  容器现状更新到 2026-11-06（napcat/wsproxy 已重新运行、autodeploy timer 仍 inactive）；
+  `docs/UNFINISHED.md` 勾掉 P5 向量检索与 GitHub 镜像、补充 facts 停写评估提示与语音冷却待办；
+  `docs/HANDOFF.md` 补录 11-05 星图不限条数、公开统计接口与站点 SVG 图标；`README.md` 更新
+  当前形态（域名 + HTTPS）、功能清单与自动部署状态
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-11-05 16:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
