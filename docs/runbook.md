@@ -256,8 +256,10 @@ cd /opt/qqbot-src/deploy/linux && sudo docker compose up -d napcat
 | mziran.cn 个人主页 | `/opt/sites/home` | 同上 |
 | nh.mziran.cn 能耗账本 | 仓库 `site/nh`（仍在 git） | push 后服务器 `git pull` 即生效 |
 
-- Caddy 通过**子挂载**把它们覆盖到 `/srv/site/<name>`（见 `docker-compose.yml` caddy 卷），
+- Caddy 通过**独立挂载路径** `/srv/static/<name>` 提供这两个站（见 `docker-compose.yml` caddy 卷），
   仓库 `site/home`、`site/xiaoman` 已 `.gitignore`，只是本地留档，不再部署。
+  ⚠️ 不要把挂载嵌套在只读的 `/srv/site` 之下——容器重启时 mountpoint 建不出来，caddy 直接起不来
+  （2026-11-06 踩坑：`docker restart` 报 `read-only file system`，全站下线）。
 - 上传示例：`rsync -av --delete site/xiaoman/ ubuntu@110.42.203.207:/opt/sites/xiaoman/`
 
 ### Caddyfile 纪律（重要）
