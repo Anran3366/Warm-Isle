@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-06 11:20
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
+- 变更：按所有者指示完成开源同步——Gitee `warm_isle` 新快照 `b573411`（单提交，313 个文件，
+  force 更新自 `ece442a`），包含本次文档补全与脱敏加固；同步前人工检查：无生产 IP / QQ / 域名 /
+  密钥 / 二维码 / 主机名，内部文档与 SaaS 商业代码均未进入快照；HANDOFF 记录本次快照
+- 影响：文档 / 发布
+- 提交：见本次提交
+
 ## 2026-11-06 11:05
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
