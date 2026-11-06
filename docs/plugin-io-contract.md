@@ -167,7 +167,17 @@ manifest 的 `intent.accepts.song.pattern` 可选，不写则用内置模板：
 
 因为写入时 key 就是 `唱过:七里香`，回填时取 `:` 后面那段即可，不需要额外字段。
 
-这是 §5.3 记忆改造的兑现点。没有它，"上次那首"只能靠模型猜。
+**回填成功后必须加分**：
+
+```
+score = max(score, 0.85)
+```
+
+否则救不回来。实测数字：`"上次那首再来一遍"` 的语义相似度只有 0.62，代入公式 `0.5×0.62 + 0.3×0 + 0.2×0.9 = 0.49`，低于 0.75 的执行线，还是不会执行。
+
+理由是指代词本身没有信息量，语义永远算不高；而"指代 + 7 天内同意图有记录"是两个独立条件的交集，比语义更可靠。
+
+这是 `plugin-refactor-plan.md` §7.2「按时间取」辅路的兑现点。没有它，"上次那首"只能靠模型猜。
 
 ### 2.5 明确禁止出现在入参里的字段
 
@@ -224,7 +234,7 @@ manifest 的 `intent.accepts.song.pattern` 可选，不写则用内置模板：
 | `output.kind` | enum | ✅ | `audio`/`image`/`text`/`card` | 决定宿主的发送方式 |
 | `output.mime` | string | ✅ | 必须与 kind 匹配 | 不符直接拒收 |
 | `output.data` | string | 二选一 | base64，≤ `maxBytes` | 内容本体 |
-| `output.path` | string | 二选一 | 仅 `process` 型 + 同机路径 | 大文件走路径，省一次 base64 |
+| `output.path` | string | 二选一 | 同机绝对路径；仅 `data` / `process` 型可用 | 大文件走路径，省一次 base64 |
 | `output.seconds` | int | audio 必填 | 1–600 | 记忆模板 `{seconds}`、`caption` 生成 |
 | `output.text` | string | text 必填 | ≤ 300 字 | 直接发送 |
 | `display.caption` | string | ❌ | ≤ 60 字 | **进入对话历史的那句话**，见 §5.3 || `memory` | object | ❌ | 渲染 `keyTemplate`/`valueTemplate` 的变量 | 不返回则不写记忆 |
