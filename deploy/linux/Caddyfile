@@ -9,7 +9,7 @@ mziran.cn {
 	# 旧路径兜底
 	redir /home* / permanent
 	redir /xiaoman* https://web.mziran.cn/ permanent
-	root * /srv/site/home
+	root * /srv/static/home
 	try_files {path} /index.html
 	file_server
 	header {
@@ -30,7 +30,7 @@ web.mziran.cn {
 		reverse_proxy 127.0.0.1:3300
 	}
 	handle {
-		root * /srv/site/xiaoman
+		root * /srv/static/xiaoman
 		try_files {path} /index.html
 		file_server
 	}
@@ -78,14 +78,14 @@ nh.mziran.cn {
 
 	redir /home /home/ 308
 	handle_path /home/* {
-		root * /srv/site/home
+		root * /srv/static/home
 		try_files {path} /index.html
 		file_server
 	}
 
 	redir /xiaoman /xiaoman/ 308
 	handle_path /xiaoman/* {
-		root * /srv/site/xiaoman
+		root * /srv/static/xiaoman
 		try_files {path} /index.html
 		file_server
 	}

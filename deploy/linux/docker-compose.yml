@@ -127,9 +127,11 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../../site:/srv/site:ro
-      # 官网 / 个人主页静态文件不入 git，从 /opt/sites 独立挂载（更新方式见 docs/runbook.md）
-      - /opt/sites/xiaoman:/srv/site/xiaoman:ro
-      - /opt/sites/home:/srv/site/home:ro
+      # 官网 / 个人主页静态文件不入 git，从 /opt/sites 独立挂载。
+      # 注意：必须挂到独立路径 /srv/static（不能嵌套在只读的 /srv/site 之下，
+      # 否则容器重启/重建时 mountpoint 建不出来，caddy 起不来）
+      - /opt/sites/xiaoman:/srv/static/xiaoman:ro
+      - /opt/sites/home:/srv/static/home:ro
       - ./data/caddy:/data
     depends_on:
       - qqbot
