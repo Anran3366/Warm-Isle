@@ -197,8 +197,11 @@ score = max(score, 0.85)
 | runtime | 请求体 | 额外要求 |
 |---|---|---|
 | `data` | **不发 HTTP** | 走 §4 的本地查表 |
+| `prompt` | **不发 HTTP** | 宿主编排：抽牌/渲染模板/调模型/后处理，见 `plugin-prompt-runtime.md` |
 | `process` | 同 §2.1 | 必须实现 `GET /health` |
 | `inference` | 同 §2.1 + `async` | 必须实现异步契约（§3.2） |
+
+`prompt` 型与 `data` 型一样，入参出参退化成一次本地调用，区别是 `data` 返回素材文件，`prompt` 返回模型生成的文本。它的 `params.text`（用户原句）默认可用，但仅当 manifest 声明 `prompt.acceptsText: true`——因为模板里没有原句时，塔罗只能给通用牌义。
 
 ---
 
@@ -413,6 +416,8 @@ chatService.recordExchange(qqId, userText, result.text(), "text", userKind);
 | 唱歌 | `唱了《七里香》，32 秒` | `你喜欢七里香对吧` |
 | 抖音 | `发了一个抖音：外卖小哥的100种死法` | `你刚才在看抖音` |
 | 提醒 | `答应 11-08 09:00 提醒他交房租` | `他要交房租` |
+
+**`prompt` 型例外：`caption` 恒为 `null`。** 它输出的本身就是一段话，直接以 `kind='text'` 全文进 `messages`——用户追问"第二张什么意思"时，模型靠这段历史接着讲，而不是重新触发插件。`caption` 机制是为"音频/图片无法进历史"设计的，文本不需要。
 
 第二列的问题都是**把机器人的动作写成了用户的事实**，会被 `MemoryRecall` 误当成用户画像。
 
