@@ -1,6 +1,6 @@
 # 部署与使用指南
 
-> 适用于当前版本：Spring Boot 3 + SQLite + NapCat + SearXNG + imageguard。
+> 适用于当前版本：Spring Boot 3 + SQLite + NapCat / SnowLuma（OneBot v11）+ SearXNG + imageguard。
 > 一套完整的「QQ 陪聊机器人」：多账号、记忆、人设、表情包、语音、主动消息、每日复盘、成本统计。
 
 ---
@@ -133,7 +133,7 @@ sudo docker compose up -d qqbot
 5. 用手机 QQ 扫码登录
 6. 状态变成「在线」即可
 
-> 多账号：每个账号独立 NapCat 容器、独立数据库、独立人设。端口自动分配。
+> 多账号：每个账号独立协议端容器（NapCat 或 SnowLuma）、独立数据库、独立人设。端口自动分配。
 
 ### 扫码不显示
 

@@ -84,6 +84,15 @@
 - 影响：文档
 - 提交：见本次提交
 
+## 2026-11-10 10:05
+
+- 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent
+- 变更：README 补全 SnowLuma 协议端——开头、适用人群、容器表、架构图、多账号说明、关键词与技术栈
+  都改为「NapCat / SnowLuma（OneBot v11）」，并加一句「按账号二选一，切换只重建协议容器、数据不动」；
+  STATUS / deploy-guide 同步
+- 影响：文档
+- 提交：见本次提交
+
 ## 2026-11-05 16:45
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · DSH Agent

@@ -14,11 +14,11 @@
 
 
 **Warm Isle（暖屿 · 小满）** 是一个自托管的 **QQ 陪聊机器人 / QQ 机器人框架**，用 **DeepSeek** 做对话模型、
-**NapCat（OneBot v11）** 接 QQ。她能聊天、记得住你、发表情包、发语音条、看得懂图，还会在合适的时候主动找你，
+**NapCat 或 SnowLuma（OneBot v11）** 接 QQ。她能聊天、记得住你、发表情包、发语音条、看得懂图，还会在合适的时候主动找你，
 并配了一个功能完整的网页后台：**多机器人账号**、知识库（RAG）、**语音克隆**、聊天记录检索。
 
 适合想自己部署一个「有长期记忆的 QQ AI 女友/男友/搭子」的人，也适合想研究
-**DeepSeek 接入 QQ**、**NapCat / OneBot v11 协议**、**长期记忆与主动消息设计** 的开发者。
+**DeepSeek 接入 QQ**、**NapCat / SnowLuma（OneBot v11）协议**、**长期记忆与主动消息设计** 的开发者。
 
 > **名字含义**：暖（有温度、不敷衍）+ 屿（一座只属于你的小岛），后来加了机器人名「小满」做区分。
 > 不追求热闹，只做一个安静陪着你的地方。英文名 **Warm Isle**。
@@ -47,9 +47,12 @@
 | `caddy` | 反向代理，对外 80/443、按域名分流 |
 | `qqbot` | Spring Boot 后端 + 打包进 jar 的管理后台 |
 | `imageguard` | 本地图片预筛（NSFW / CLIP / OCR）+ 记忆向量 `/embed` |
-| `napcat` / `napcat-<id>` | 每个走 NapCat 的机器人 QQ 号一个实例 |
+| `napcat` / `napcat-<id>` | 走 NapCat 的账号，每个 QQ 号一个实例 |
 | `snowluma-1` | 走 SnowLuma 协议端的账号（截图扫码） |
 | `searxng` | 表情包搜索（meme） |
+
+> 两个协议端**按账号二选一**：新建账号时选 NapCat 或 SnowLuma，之后可以在后台「切换接入」；
+> 切换只重建协议容器，聊天记录和记忆不动。
 
 ## 功能
 
@@ -67,7 +70,7 @@
   另有一套「主动回忆」，会在合适的时候提起你以前说过的重要事情
 - **知识库**：上传文档 → 清洗切片 → 自动分类 → 夜间入库；聊天时关键词粗排 + 向量重排注入；
   内置 45 个场景的回复指引库与 4600+ 条台词语料（风格轮换）
-- **多账号**：每个机器人号独立 NapCat 容器、独立数据库，后台可扫码登录/下线
+- **多账号**：每个机器人号独立协议端容器（NapCat 或 SnowLuma）、独立数据库，后台可扫码登录/下线
 - **话题屏蔽**：命中不走模型，支持拒绝/转移/静默
 - **后台**：账号、聊天记录（按用户/时间/关键词筛选）、记忆、记忆星图、人设、表情、语音、知识库、推送、日志、关于
 
@@ -78,7 +81,8 @@
 Caddy :80 ────────> │ HTTP API（X-Bot-Id 切库）                   │
                     │ OneBotRegistry                              │
                     │   ├─ client A ──ws──> napcat-a (3001)       │
-                    │   └─ client B ──ws──> napcat-b (3002)       │
+                    │   ├─ client B ──ws──> napcat-b (3002)       │
+                    │   └─ client C ──ws──> snowluma-1 (3003)     │
                     └─────────────────────────────────────────────┘
 
 data/
@@ -165,13 +169,13 @@ docs/                      # STATUS / api-contract / runbook / 多账号设计
 
 ## 相关关键词
 
-QQ 机器人 · QQ 陪聊 · QQ AI · DeepSeek API · DeepSeek 接入 QQ · NapCat · OneBot v11 · OneBot 协议 ·
+QQ 机器人 · QQ 陪聊 · QQ AI · DeepSeek API · DeepSeek 接入 QQ · NapCat · SnowLuma · OneBot v11 · OneBot 协议 ·
 AI 伴侣 · AI 女友 · 长期记忆 · 人设 / Persona · RAG 知识库 · 语音克隆 · TTS 语音条 · 表情包 ·
 主动消息 · 多机器人账号 · Spring Boot · Vue 3 · SQLite · Docker
 
 ## 技术栈
 
-Java 21 / Spring Boot 3 · SQLite（WAL） · Vue 3 + Element Plus + Vite · NapCat（OneBot v11）· DeepSeek · MiMo TTS · ONNX Runtime（DirectML / CPU）· Docker Compose + Caddy
+Java 21 / Spring Boot 3 · SQLite（WAL） · Vue 3 + Element Plus + Vite · NapCat / SnowLuma（OneBot v11）· DeepSeek · MiMo TTS · ONNX Runtime（DirectML / CPU）· Docker Compose + Caddy
 
 ## 文档
 
