@@ -24,9 +24,9 @@ sed_i() {
 replace_all() {
   local pattern="$1" replacement="$2" skip="${3:-}"
   while IFS= read -r f; do
-    # 手册要保留官网/交流群/仓库链接；docx/pdf 是二进制，不能 sed
+    # 二进制文件不做文本替换（否则会破坏 docx/pdf/图片/zip）
     case "$f" in
-      ./docs/plugin-dev-manual-v2.3.*) continue ;;
+      *.docx|*.pdf|*.png|*.jpg|*.jpeg|*.webp|*.gif|*.zip|*.jar) continue ;;
     esac
     if [ -n "$skip" ] && [ "$f" = "./$skip" ]; then
       continue
@@ -151,6 +151,13 @@ replace_all 'macOS 15\.1\.1 · anran' 'macOS · user' || true
 replace_all 'Windows 10 Pro 10\.0\.19045 · Administrator' 'Windows · user' || true
 replace_all 'Windows 10 专业版 · Administrator' 'Windows · user' || true
 replace_all ' · root · ' ' · user · ' || true
+
+# 手册需要保留官网 / 商店 / 仓库链接；上面的全局替换会把它们变成 example.com
+if [ -f "$OUT/docs/plugin-dev-manual-v2.3.md" ]; then
+  sed_i 's#https://web\.example\.com#https://web.mziran.cn#g' "$OUT/docs/plugin-dev-manual-v2.3.md"
+  sed_i 's#https://store\.example\.com#https://store.mziran.cn#g' "$OUT/docs/plugin-dev-manual-v2.3.md"
+  sed_i 's#https://example\.com#https://mziran.cn#g' "$OUT/docs/plugin-dev-manual-v2.3.md"
+fi
 
 echo "▸ 自检：仍可能敏感的片段"
 grep -rnE "110\.42\.203\.207|1526792601|444119999|VM-0-17-ubuntu|/opt/qqbot-src|bot\.mziran\.cn|sk-[A-Za-z0-9]{20,}|AnRandeMacBook|WIN-20260808MQO|· anran ·" . 2>/dev/null | head -10 || true

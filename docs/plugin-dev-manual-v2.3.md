@@ -914,7 +914,7 @@ memories 表新增一行：
 ```
 
 ```
-qq_id      = 444119999
+qq_id      = 100000000
 type       = relation
 subject    = bot
 key        = menran.sing:唱过:小星星
@@ -1352,8 +1352,8 @@ B 主机上的 qqbot 从 OneBot 收到的是这样一条私聊事件（简化）
 {
   "post_type": "message",
   "message_type": "private",
-  "self_id": 1526792601,
-  "user_id": 444119999,
+  "self_id": 100000000,
+  "user_id": 100000000,
   "raw_message": "我要听歌",
   "time": 1794294000
 }
@@ -1512,7 +1512,7 @@ POST http://host.docker.internal:34001/v1/invoke
 ### 15.8  发送、历史与短路
 
 ```
-宿主发送：sendPrivateRecordSync(444119999, <bytes>, 10000) → true
+宿主发送：sendPrivateRecordSync(100000000, <bytes>, 10000) → true
 ```
 
 ```
