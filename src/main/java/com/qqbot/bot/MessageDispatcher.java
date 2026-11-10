@@ -56,17 +56,46 @@ public class MessageDispatcher {
 
     // 每个用户一个单线程队列：同一用户消息保序，不同用户互不阻塞
     private final Map<Long, ExecutorService> userWorkers = new ConcurrentHashMap<>();
+    private final Map<Long, Long> workerLastUsed = new ConcurrentHashMap<>();
+    private final Object workersLock = new Object();
 
-    private ExecutorService workerFor(long userId) {
-        return userWorkers.computeIfAbsent(userId, id -> Executors.newSingleThreadExecutor(r -> {
-            Thread t = new Thread(r, "bot-reply-" + id);
-            t.setDaemon(true);
-            return t;
-        }));
+    private void submitForUser(long userId, Runnable task) {
+        synchronized (workersLock) {
+            ExecutorService worker = userWorkers.computeIfAbsent(userId, id ->
+                    Executors.newSingleThreadExecutor(r -> {
+                        Thread t = new Thread(r, "bot-reply-" + id);
+                        t.setDaemon(true);
+                        return t;
+                    }));
+            workerLastUsed.put(userId, System.currentTimeMillis());
+            worker.submit(task);
+        }
     }
 
-    /** 已处理的消息 id → 处理时间，用于去重 */
-    private final Map<Long, Long> seen = new ConcurrentHashMap<>();
+    /** 定期回收 30 分钟没消息、且队列已空的用户线程，避免每个聊过天的人都留一个线程。 */
+    @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 10 * 60 * 1000L,
+            initialDelay = 10 * 60 * 1000L)
+    public void reapIdleWorkers() {
+        long cutoff = System.currentTimeMillis() - 30 * 60 * 1000L;
+        synchronized (workersLock) {
+            userWorkers.entrySet().removeIf(e -> {
+                Long last = workerLastUsed.get(e.getKey());
+                if (last != null && last > cutoff) {
+                    return false;
+                }
+                if (e.getValue() instanceof java.util.concurrent.ThreadPoolExecutor pool
+                        && (pool.getActiveCount() > 0 || !pool.getQueue().isEmpty())) {
+                    return false;
+                }
+                e.getValue().shutdown();
+                workerLastUsed.remove(e.getKey());
+                return true;
+            });
+        }
+    }
+
+    /** 已处理的消息 id → 处理时间，用于去重（必须带 botId，不同账号的 message_id 会撞） */
+    private final Map<String, Long> seen = new ConcurrentHashMap<>();
 
     private final AtomicLong todayCount = new AtomicLong();
     private volatile LocalDate countDate = LocalDate.now();
@@ -163,11 +192,13 @@ public class MessageDispatcher {
         }
 
         long messageId = event.path("message_id").asLong(0);
-        if (messageId > 0 && seen.putIfAbsent(messageId, System.currentTimeMillis()) != null) {
+        long nowMs = System.currentTimeMillis();
+        if (messageId > 0 && seen.putIfAbsent(botId + ":" + messageId, nowMs) != null) {
             return;
         }
-        if (seen.size() > 1000) {
-            seen.clear();
+        if (seen.size() > 5000) {
+            // 只清超过 10 分钟的旧记录，不能整体 clear()，否则重投消息会被回复两次
+            seen.entrySet().removeIf(e -> nowMs - e.getValue() > 10 * 60 * 1000L);
         }
 
         onboarding.onUserMessage(userId);
@@ -206,7 +237,7 @@ public class MessageDispatcher {
         }
 
         bumpCounter();
-        workerFor(userId).submit(() -> BotContext.run(botId, () -> {
+        submitForUser(userId, () -> BotContext.run(botId, () -> {
             try {
                 String userText = incoming.text();
                 boolean hasImage = !incoming.images().isEmpty();
@@ -475,6 +506,10 @@ public class MessageDispatcher {
 
     @PreDestroy
     public void shutdown() {
-        userWorkers.values().forEach(ExecutorService::shutdownNow);
+        synchronized (workersLock) {
+            userWorkers.values().forEach(ExecutorService::shutdownNow);
+            userWorkers.clear();
+            workerLastUsed.clear();
+        }
     }
 }

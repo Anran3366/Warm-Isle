@@ -83,22 +83,26 @@ public class MemoryExtractor {
 
     @EventListener(ApplicationReadyEvent.class)
     public void catchUp() {
-        LocalDateTime now = LocalDateTime.now();
-        for (Long qqId : messages.users()) {
-            String wm = settings.get(WATERMARK_PREFIX + qqId, null);
-            if (wm == null) {
-                continue;
-            }
-            try {
-                LocalDateTime last = LocalDateTime.parse(wm, TS);
-                if (Duration.between(last, now).toHours() >= 36) {
-                    log.info("补跑抽取 qqId={} 上次={}", qqId, wm);
-                    extract(qqId, now);
+        // 必须按账号跑：Db.open() 在没有 BotContext 时会回落到 1 号账号，
+        // 旧实现只补默认账号，其他号的记忆会一直缺一段。
+        accountRunner.forEach(botId -> {
+            LocalDateTime now = LocalDateTime.now();
+            for (Long qqId : messages.users()) {
+                String wm = settings.get(WATERMARK_PREFIX + qqId, null);
+                if (wm == null) {
+                    continue;
                 }
-            } catch (Exception e) {
-                log.warn("补跑判断失败 qqId={}: {}", qqId, e.getMessage());
+                try {
+                    LocalDateTime last = LocalDateTime.parse(wm, TS);
+                    if (Duration.between(last, now).toHours() >= 36) {
+                        log.info("补跑抽取 botId={} qqId={} 上次={}", botId, qqId, wm);
+                        extract(qqId, now);
+                    }
+                } catch (Exception e) {
+                    log.warn("补跑判断失败 botId={} qqId={}: {}", botId, qqId, e.getMessage());
+                }
             }
-        }
+        });
     }
 
     /**
@@ -130,7 +134,7 @@ public class MemoryExtractor {
 
         LlmResult result;
         try {
-            result = llm.chat(prompt, 0.2, 1200);
+            result = llm.chat(prompt, 0.2, 1200, qqId);
         } catch (Exception e) {
             log.error("抽取调用失败 qqId={}: {}", qqId, e.getMessage());
             return 0;
@@ -181,8 +185,6 @@ public class MemoryExtractor {
 
         // 成功才推进水位线
         settings.set(key, now.format(TS));
-        usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
-                llm.cost(result.promptTokens(), result.completionTokens()));
 
         log.info("抽取完成 qqId={} 消息数={} 事实数={} 摘要={}字", qqId, rows.size(), count, summary.length());
         return count;

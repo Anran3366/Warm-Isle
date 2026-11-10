@@ -114,18 +114,23 @@ public class PluginGateway {
         if (client == null) {
             return false;
         }
-        // 用户这句话先落历史，保证「用户问 → 助手做」的顺序（助手记录在 send 之后写）
-        try {
-            chatService.recordUserOnly(qqId, text, userKind);
-        } catch (Exception e) {
-            log.debug("记录用户消息失败: {}", e.getMessage());
-        }
         InstalledPlugin plugin = decision.plugin();
         // 隐私模式在运行期同样生效：只在启用时拦截不够，开关打开后已启用的 hosted/local 也不能触发
         if (props.isPrivacyMode() && plugin.manifest() != null
                 && PermissionCatalog.blockedInPrivacyMode(plugin.manifest())) {
             log.info("隐私模式开启，跳过联网/本机服务插件 {}", plugin.pluginId());
             return false;
+        }
+        if (breaker.isOpen(plugin.pluginId())) {
+            log.debug("插件 {} 熔断中，交回正常对话", plugin.pluginId());
+            return false;
+        }
+        // 到这里才确定插件真的处理（或至少会回一句话）；privacy/熔断返回 false 时
+        // 交给 ChatService 记用户消息，不能在这里先记一遍造成重复。
+        try {
+            chatService.recordUserOnly(qqId, text, userKind);
+        } catch (Exception e) {
+            log.debug("记录用户消息失败: {}", e.getMessage());
         }
         // 吊销名单（§6.8）：验签生效后命中即停止触发（不卸载、不占配额）；未生效只告警
         try {
@@ -147,10 +152,6 @@ public class PluginGateway {
         if (decision.kind() == RouteDecision.Kind.FILL_PARAMS) {
             client.sendPrivate(qqId, decision.hint());
             return true;
-        }
-        if (breaker.isOpen(plugin.pluginId())) {
-            log.debug("插件 {} 熔断中，交回正常对话", plugin.pluginId());
-            return false;
         }
         if (!quota.allow(qqId, plugin.manifest())) {
             client.sendPrivate(qqId, "今天用得有点多啦，明天再弄这个好不好。");

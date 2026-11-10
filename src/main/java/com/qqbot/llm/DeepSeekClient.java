@@ -31,6 +31,7 @@ public class DeepSeekClient {
     private final ObjectMapper mapper;
     private final com.qqbot.budget.BudgetGuard budget;
     private final com.qqbot.memory.SharedSettings settings;
+    private final com.qqbot.memory.UsageStore usage;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
@@ -38,17 +39,25 @@ public class DeepSeekClient {
     @Autowired
     public DeepSeekClient(BotProperties props, ObjectMapper mapper,
                           com.qqbot.budget.BudgetGuard budget,
-                          com.qqbot.memory.SharedSettings settings) {
+                          com.qqbot.memory.SharedSettings settings,
+                          com.qqbot.memory.UsageStore usage) {
         this.props = props;
         this.mapper = mapper;
         this.budget = budget;
         this.settings = settings;
+        this.usage = usage;
     }
 
-    /** 测试/旧装配兼容：没有 SharedSettings 时只用 .env。 */
+    /** 测试/旧装配兼容：没有 SharedSettings/UsageStore 时只用 .env。 */
+    public DeepSeekClient(BotProperties props, ObjectMapper mapper,
+                          com.qqbot.budget.BudgetGuard budget,
+                          com.qqbot.memory.SharedSettings settings) {
+        this(props, mapper, budget, settings, null);
+    }
+
     public DeepSeekClient(BotProperties props, ObjectMapper mapper,
                           com.qqbot.budget.BudgetGuard budget) {
-        this(props, mapper, budget, null);
+        this(props, mapper, budget, null, null);
     }
 
     /** 设置页写入的值优先，其次才是 .env；改 Key 不用重启。 */
@@ -67,11 +76,21 @@ public class DeepSeekClient {
      * @throws RuntimeException      请求或解析失败
      */
     public LlmResult chat(List<Map<String, String>> messages) {
-        return chat(messages, props.getLlm().getTemperature(), props.getLlm().getMaxTokens());
+        return chat(messages, props.getLlm().getTemperature(), props.getLlm().getMaxTokens(), 0);
+    }
+
+    /** 带用户归属的普通对话，用于成本页按用户统计。 */
+    public LlmResult chat(List<Map<String, String>> messages, long qqId) {
+        return chat(messages, props.getLlm().getTemperature(), props.getLlm().getMaxTokens(), qqId);
     }
 
     /** 指定温度与输出上限（抽取/摘要用低温） */
     public LlmResult chat(List<Map<String, String>> messages, double temperature, int maxTokens) {
+        return chat(messages, temperature, maxTokens, 0);
+    }
+
+    public LlmResult chat(List<Map<String, String>> messages, double temperature, int maxTokens,
+                          long qqId) {
         String apiKey = setting("llm.apiKey", props.getLlm().getApiKey());
         if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("未配置 DeepSeek API Key（初始化页面或 .env 的 DEEPSEEK_API_KEY）");
@@ -111,10 +130,15 @@ public class DeepSeekClient {
 
             JsonNode root = mapper.readTree(response.body());
             String content = root.path("choices").path(0).path("message").path("content").asText("");
-            JsonNode usage = root.path("usage");
-            int promptTokens = usage.path("prompt_tokens").asInt();
-            int completionTokens = usage.path("completion_tokens").asInt();
+            JsonNode usageNode = root.path("usage");
+            int promptTokens = usageNode.path("prompt_tokens").asInt();
+            int completionTokens = usageNode.path("completion_tokens").asInt();
             log.info("LLM 完成 model={} tokens: prompt={} completion={}", model, promptTokens, completionTokens);
+            // 所有模型调用都在这里记账，避免某个调用点忘记 usage.add 导致预算失真
+            if (usage != null) {
+                usage.add(model, promptTokens, completionTokens,
+                        cost(promptTokens, completionTokens), qqId);
+            }
             return new LlmResult(content.trim(), promptTokens, completionTokens);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -92,13 +92,16 @@ app.get('/healthz', (_req, res) => res.json({ ok: true, at: now() }))
 
 app.get('/api/v1/index.json', (req, res) => {
   const idx = getIndex()
-  if (req.get('If-None-Match') === idx.etag) return res.status(304).end()
   const data = filterForClient(idx.body, {
     hostVersion: req.query.hostVersion,
     apiVersion: req.query.apiVersion,
   })
-  // §6.8：索引带 Ed25519 签名，宿主验签失败拒绝采用
-  sendSigned(res, data, { ETag: idx.etag, 'Cache-Control': 'public, max-age=300' })
+  // ETag 必须基于“过滤后的 body”，不能复用未过滤索引的 ETag：
+  // 客户端升级 hostVersion 后带旧 ETag 会拿 304，继续看不到新兼容插件。
+  const filteredBody = JSON.stringify(data)
+  const etag = `"${crypto.createHash('sha256').update(filteredBody).digest('hex').slice(0, 32)}"`
+  if (req.get('If-None-Match') === etag) return res.status(304).end()
+  sendSigned(res, data, { ETag: etag, 'Cache-Control': 'public, max-age=300' })
 })
 
 // 宿主验签用公钥（公钥本身公开，防投毒靠的是私钥不出服务器）

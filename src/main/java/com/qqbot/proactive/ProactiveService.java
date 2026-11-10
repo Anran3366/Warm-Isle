@@ -140,10 +140,14 @@ public class ProactiveService {
         if (st.activityHint() != null && activityUntil != null && !now.isBefore(activityUntil)
                 && st.unansweredCount() == 0) {
             String line = activityLine(st.activityHint());
-            sendBubbles(qqId, List.of(line), "check", st.activityHint(), "text");
-            store.setActivity(qqId, null, null);
-            store.setMode(qqId, ProactiveMode.PING);
-            store.setNextEligible(qqId, now.plusHours(2));
+            if (sendBubbles(qqId, List.of(line), "check", st.activityHint(), "text")) {
+                store.setActivity(qqId, null, null);
+                store.setMode(qqId, ProactiveMode.PING);
+                store.setNextEligible(qqId, now.plusHours(2));
+            } else {
+                // 没发出去/被去重：保留 activity，半小时后再试，不假装已经提醒过
+                store.setNextEligible(qqId, now.plusMinutes(30));
+            }
             return;
         }
 
@@ -210,31 +214,44 @@ public class ProactiveService {
             String text = composeSafe(qqId,
                     "你想起来对方之前提过「" + due.topic() + "」，主动问一句后续，不要像客服回访",
                     due.topic());
-            sendBubbles(qqId, split(text), "followup", due.topic(), "text");
-            followups.markSent(due.id());
-            store.setMode(qqId, ProactiveMode.PING);
-            store.setNextEligible(qqId, null);
+            boolean sent = sendBubbles(qqId, split(text), "followup", due.topic(), "text");
+            if (sent) {
+                followups.markSent(due.id());
+                store.setMode(qqId, ProactiveMode.PING);
+                store.setNextEligible(qqId, null);
+            } else {
+                // 未发送成功就不要 markSent；半小时后再试
+                store.setNextEligible(qqId, now.plusMinutes(30));
+            }
             return;
         }
 
         boolean morning = ProactivePlanner.inWindow(now, config.morningFrom(), config.morningTo())
                 && config.morningEnabled() && store.sentToday(qqId, "morning") == 0;
         if (morning && ProactivePlanner.roll(config.morningProbability(), random)) {
-            sendBubbles(qqId, split(composeSafe(qqId,
+            boolean sent = sendBubbles(qqId, split(composeSafe(qqId,
                     "现在是你日常的早安时间，随口打个招呼，可以顺带提一句你记得的事", "早安")),
                     "morning", null, "text");
-            store.setMode(qqId, ProactiveMode.PING);
-            store.setNextEligible(qqId, null);
+            if (sent) {
+                store.setMode(qqId, ProactiveMode.PING);
+                store.setNextEligible(qqId, null);
+            } else {
+                store.setNextEligible(qqId, now.plusMinutes(30));
+            }
             return;
         }
         boolean evening = ProactivePlanner.inWindow(now, config.eveningFrom(), config.eveningTo())
                 && config.eveningEnabled() && store.sentToday(qqId, "evening") == 0;
         if (evening && ProactivePlanner.roll(config.eveningProbability(), random)) {
-            sendBubbles(qqId, split(composeSafe(qqId,
+            boolean sent = sendBubbles(qqId, split(composeSafe(qqId,
                     "现在挺晚了，随口说句晚安，语气放松，别太长", "晚安")),
                     "evening", null, "text");
-            store.setMode(qqId, ProactiveMode.PING);
-            store.setNextEligible(qqId, null);
+            if (sent) {
+                store.setMode(qqId, ProactiveMode.PING);
+                store.setNextEligible(qqId, null);
+            } else {
+                store.setNextEligible(qqId, now.plusMinutes(30));
+            }
             return;
         }
 
@@ -253,9 +270,12 @@ public class ProactiveService {
             situation = "你想接着「" + hook + "」这事随口聊一句，别像回访";
             type = "silence";
         }
-        sendBubbles(qqId, split(composeSafe(qqId, situation, hook)), type, hook, "text");
-        store.setMode(qqId, ProactiveMode.PING);
-        store.setNextEligible(qqId, null);
+        if (sendBubbles(qqId, split(composeSafe(qqId, situation, hook)), type, hook, "text")) {
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setNextEligible(qqId, null);
+        } else {
+            store.setNextEligible(qqId, now.plusMinutes(15));
+        }
     }
 
     /** 用户是否在上一条主动消息之后说过话 */
@@ -285,10 +305,13 @@ public class ProactiveService {
         String text = composeSafe(qqId,
                 "你有一阵没找对方了，现在自然地出现，说点自己的生活小事，不要提之前的冷淡、不要索取回复",
                 null);
-        sendBubbles(qqId, split(text), "reentry", null, "text");
-        store.setMode(qqId, ProactiveMode.PING);
-        store.setReentryStage(qqId, st.reentryStage() + 1);
-        store.setNextEligible(qqId, null);
+        if (sendBubbles(qqId, split(text), "reentry", null, "text")) {
+            store.setMode(qqId, ProactiveMode.PING);
+            store.setReentryStage(qqId, st.reentryStage() + 1);
+            store.setNextEligible(qqId, null);
+        } else {
+            store.setNextEligible(qqId, now.plusHours(1));
+        }
     }
 
     private void enterBackoff(long qqId, ProactiveState st, LocalDateTime now) {

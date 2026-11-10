@@ -64,12 +64,13 @@ public class PluginTaskRunner {
      */
     public void schedule(long botId, InstalledPlugin plugin, String taskId, long deadlineMs,
                          Consumer<PluginOutput> onDone, BiConsumer<String, String> onFail) {
-        String key = plugin.pluginId() + "#" + taskId;
+        String key = botId + "#" + plugin.pluginId() + "#" + taskId;
         if (running.size() >= MAX_CONCURRENT) {
             fail(botId, onFail, "UNAVAILABLE", "现在排队有点多，等会儿再试？");
             return;
         }
         if (running.containsKey(key)) {
+            fail(botId, onFail, "UNAVAILABLE", "这个任务已经在处理了");
             return;
         }
         String base;
@@ -147,11 +148,20 @@ public class PluginTaskRunner {
     }
 
     private static void ok(long botId, Consumer<PluginOutput> cb, PluginOutput out) {
-        BotContext.run(botId, () -> cb.accept(out));
+        try {
+            BotContext.run(botId, () -> cb.accept(out));
+        } catch (Exception e) {
+            // 回调里的发送/落库异常不能反过来触发再次轮询，否则同一结果可能发两次
+            log.error("插件异步结果回调失败 botId={}: {}", botId, e.getMessage(), e);
+        }
     }
 
     private static void fail(long botId, BiConsumer<String, String> cb, String code, String hint) {
-        BotContext.run(botId, () -> cb.accept(code, hint));
+        try {
+            BotContext.run(botId, () -> cb.accept(code, hint));
+        } catch (Exception e) {
+            log.error("插件异步失败回调异常 botId={}: {}", botId, e.getMessage(), e);
+        }
     }
 
     private void finish(String key) {

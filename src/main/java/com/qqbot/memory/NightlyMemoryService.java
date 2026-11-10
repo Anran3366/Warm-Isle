@@ -165,7 +165,7 @@ public class NightlyMemoryService {
 
         LlmResult result;
         try {
-            result = llm.chat(prompt, 0.2, 1600);
+            result = llm.chat(prompt, 0.2, 1600, qqId);
         } catch (Exception e) {
             log.error("夜间整理调用失败 qqId={}: {}", qqId, e.getMessage());
             out.put("skipped", "llm-failed");
@@ -246,8 +246,6 @@ public class NightlyMemoryService {
 
         int[] maintained = memories.maintain(qqId, now);
         settings.set(WATERMARK_PREFIX + qqId, now.format(TS));
-        usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
-                llm.cost(result.promptTokens(), result.completionTokens()));
 
         out.put("processed", true);
         out.put("written", written);

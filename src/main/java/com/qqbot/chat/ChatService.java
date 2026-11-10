@@ -185,7 +185,7 @@ public class ChatService {
         List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes, mediaPlan);
         LlmResult result;
         try {
-            result = llm.chat(prompt);
+            result = llm.chat(prompt, userId);
         } catch (com.qqbot.llm.BudgetExceededException e) {
             log.warn("今日预算用尽，跳过模型调用");
             String fallback = "我这会儿有点卡，等下再回你哈";
@@ -248,8 +248,6 @@ public class ChatService {
             String stored = ReplyMarkers.strip(replyText).trim();
             messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", stored, "text");
-            usage.add(props.getLlm().getModel(), result.promptTokens(), result.completionTokens(),
-                    llm.cost(result.promptTokens(), result.completionTokens()), userId);
         } catch (Exception e) {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
         }
