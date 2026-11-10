@@ -107,6 +107,10 @@ function validate(text, posts, topic) {
   if (!fm.title || !fm.slug || !fm.summary) throw new Error('front-matter 缺 title/slug/summary')
   if (!/^[a-z0-9-]{3,60}$/.test(fm.slug)) throw new Error('slug 不是英文短横线格式')
   if (posts.some(p => norm(p.title) === norm(fm.title))) throw new Error('标题重复')
+  if (posts.some(p => p.slug === fm.slug)) {
+    // slug 撞车时自动加日期后缀，不因此丢掉一整篇；标题仍严格查重
+    fm.slug = `${fm.slug}-${today().replace(/-/g, '')}`
+  }
   if (posts.some(p => p.slug === fm.slug)) throw new Error('slug 重复')
   if (parsed.content.replace(/\s/g, '').length < 1200) throw new Error('正文太短')
   const headings = [...parsed.content.matchAll(/^#{2,3}\s+(.+)$/gm)].map(m => m[1].trim())
@@ -197,7 +201,16 @@ async function main() {
   const used = loadUsed()
   const topic = pickTopic(used)
   log(`选题 ${topic.id} / ${topic.title}`)
-  const content = await generate(topic, posts)
+  let content
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      content = await generate(topic, posts)
+      break
+    } catch (e) {
+      log(`第 ${attempt} 次生成校验失败: ${e.message}`)
+      if (attempt === 2) throw e
+    }
+  }
   const parsed = matter(content)
   if (DRY) {
     console.log(content)
