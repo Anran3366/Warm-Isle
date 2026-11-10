@@ -239,10 +239,20 @@ public class BotProperties {
         private String accessToken = "";
         /** 机器人自身 QQ 号，0 表示从事件里自动学习 */
         private long selfId = 0L;
+        /** 默认账号使用的协议端类型（napcat / snowluma），仅空库首次登记时生效 */
+        private String defaultBackend = "napcat";
         /** 协议端容器名（首次启动登记默认账号时用；默认 napcat，保持原行为） */
         private String container = "napcat";
         /** 容器网络内协议端 WS 地址（首次启动登记默认账号时用） */
         private String innerWsUrl = "ws://napcat:3001";
+
+        public String getDefaultBackend() {
+            return defaultBackend;
+        }
+
+        public void setDefaultBackend(String defaultBackend) {
+            this.defaultBackend = defaultBackend;
+        }
 
         public String getContainer() {
             return container;

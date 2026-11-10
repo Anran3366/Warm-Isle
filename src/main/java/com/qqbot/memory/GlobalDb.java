@@ -175,15 +175,16 @@ public class GlobalDb {
         }
         try (PreparedStatement ps = c.prepareStatement(
                 "INSERT INTO bot_accounts(id, qq_id, name, backend, container, ws_url, ws_port, ui_port, created_at, enabled)"
-                        + " VALUES(1, ?, ?, 'napcat', ?, ?, 3001, 6099, ?, 1)")) {
-            // 容器名与容器内 WS 地址可配置：默认值与原硬编码一致（生产零变化），
-            // staging 通过 NAPCAT_CONTAINER / NAPCAT_INNER_WS_URL 指向自己的协议端，
-            // 否则新实例首次启动会把账号登记成生产容器名，从而连到生产 NapCat。
+                        + " VALUES(1, ?, ?, ?, ?, ?, 3001, 6099, ?, 1)")) {
+            // 协议端类型、容器名与容器内 WS 地址都可配置：默认值与原硬编码一致（生产零变化），
+            // 新实例（staging / 多账号）通过 BOT_DEFAULT_BACKEND、NAPCAT_CONTAINER、
+            // NAPCAT_INNER_WS_URL 指向自己的协议端，否则首次启动会把账号登记成生产容器名。
             ps.setObject(1, null);
             ps.setString(2, "小满");
-            ps.setString(3, props.getNapcat().getContainer());
-            ps.setString(4, props.getNapcat().getInnerWsUrl());
-            ps.setString(5, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
+            ps.setString(3, props.getNapcat().getDefaultBackend());
+            ps.setString(4, props.getNapcat().getContainer());
+            ps.setString(5, props.getNapcat().getInnerWsUrl());
+            ps.setString(6, java.time.LocalDateTime.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")));
             ps.executeUpdate();
         }
         log.info("已登记首个机器人账号");
