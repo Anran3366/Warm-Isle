@@ -69,6 +69,36 @@ nh.mziran.cn {
 	}
 }
 
+# 暖屿插件商店 —— 独立服务（nuanyu-store，宿主 172.17.0.1:3500）
+#   对外：/healthz、/api/v1/index.json、/api/v1/publish/upload、/api/v1/download/*
+#   不对外：/admin、/api/v1/admin/*（只允许 A 主机内网访问）
+store.mziran.cn {
+	encode zstd gzip
+
+	@blocked path /admin /admin/* /api/v1/admin /api/v1/admin/*
+	handle @blocked {
+		respond "not found" 404
+	}
+
+	handle {
+		reverse_proxy 172.17.0.1:3500 {
+			header_up X-Real-IP {remote_host}
+		}
+	}
+
+	header {
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+	}
+
+	log {
+		output file /data/access-store.log {
+			roll_size 20MB
+			roll_keep 3
+		}
+	}
+}
+
 # IP / 未匹配域名：保持原来的路径访问
 :80 {
 	encode zstd gzip
