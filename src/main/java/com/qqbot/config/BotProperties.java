@@ -239,6 +239,26 @@ public class BotProperties {
         private String accessToken = "";
         /** 机器人自身 QQ 号，0 表示从事件里自动学习 */
         private long selfId = 0L;
+        /** 协议端容器名（首次启动登记默认账号时用；默认 napcat，保持原行为） */
+        private String container = "napcat";
+        /** 容器网络内协议端 WS 地址（首次启动登记默认账号时用） */
+        private String innerWsUrl = "ws://napcat:3001";
+
+        public String getContainer() {
+            return container;
+        }
+
+        public void setContainer(String container) {
+            this.container = container;
+        }
+
+        public String getInnerWsUrl() {
+            return innerWsUrl;
+        }
+
+        public void setInnerWsUrl(String innerWsUrl) {
+            this.innerWsUrl = innerWsUrl;
+        }
 
         public String getWsUrl() {
             return wsUrl;

@@ -17,6 +17,9 @@ qqbot:
     ws-url: ${NAPCAT_WS_URL:ws://127.0.0.1:3001}
     access-token: ${NAPCAT_ACCESS_TOKEN:}
     self-id: ${BOT_QQ_ID:0}
+    # 首次启动登记默认账号时用（staging 指向自己的协议端容器，避免连到生产）
+    container: ${NAPCAT_CONTAINER:napcat}
+    inner-ws-url: ${NAPCAT_INNER_WS_URL:ws://napcat:3001}
   llm:
     base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
     api-key: ${DEEPSEEK_API_KEY:}
