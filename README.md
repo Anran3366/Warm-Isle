@@ -51,7 +51,7 @@
 | `snowluma-1` | 走 SnowLuma 协议端的账号（截图扫码） |
 | `searxng` | 表情包搜索（meme） |
 
-> 两个协议端**按账号二选一**：新建账号时选 NapCat 或 SnowLuma，之后可以在后台「切换接入」；
+> 两个协议端**同级、按账号二选一**：新建账号时选 NapCat 或 SnowLuma，之后可以在后台「切换接入」；没有默认主协议端。
 > 切换只重建协议容器，聊天记录和记忆不动。
 
 ## 功能
@@ -70,6 +70,9 @@
   另有一套「主动回忆」，会在合适的时候提起你以前说过的重要事情
 - **知识库**：上传文档 → 清洗切片 → 自动分类 → 夜间入库；聊天时关键词粗排 + 向量重排注入；
   内置 45 个场景的回复指引库与 4600+ 条台词语料（风格轮换）
+- **插件商店**：插件是包（`data` / `prompt` / `hosted` / `local` 四类），装完即用；
+  意图路由在合适时机触发、短句直接执行不调模型，做完的事写进记忆；
+  后台可浏览商店、预览安装、按账号启停、升级回滚；商店服务端独立部署，运行期不回连
 - **多账号**：每个机器人号独立协议端容器（NapCat 或 SnowLuma）、独立数据库，后台可扫码登录/下线
 - **话题屏蔽**：命中不走模型，支持拒绝/转移/静默
 - **后台**：账号、聊天记录（按用户/时间/关键词筛选）、记忆、记忆星图、人设、表情、语音、知识库、推送、日志、关于
@@ -161,6 +164,8 @@ docs/                      # STATUS / api-contract / runbook / 多账号设计
 ## 文档
 
 - [docs/STATUS.md](docs/STATUS.md) — 能力总览、接口一览、定时任务、已知限制
+- [docs/plugin-dev-manual-v2.3.md](docs/plugin-dev-manual-v2.3.md) — 插件开发手册（另附 DOCX/PDF）
+- [docs/plugin-store-v2.3.md](docs/plugin-store-v2.3.md) — 插件商店与运行时设计
 - [docs/api-contract.md](docs/api-contract.md) — 接口契约
 - [docs/runbook.md](docs/runbook.md) — 运维手册（部署、备份、排障、改密码）
 - [docs/multi-account-design.md](docs/multi-account-design.md) — 多账号设计

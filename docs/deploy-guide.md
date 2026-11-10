@@ -295,7 +295,7 @@ npm run dev
 | 扫码后离线 | 看 napcat 日志；账号可能被风控，换号或等一会 |
 | 机器人不回 | 白名单是否包含该 QQ；是否开了放通；看 `docker compose logs qqbot` |
 | 语音发不出 | `MIMO_API_KEY` 是否配置；日志搜「语音发送失败」 |
-| 听不清语音 | 日志搜「获取语音失败」；NapCat 的 ffmpeg 是否正常 |
+| 听不清语音 | 日志搜「获取语音失败」；协议端容器里的 ffmpeg 是否正常 |
 | 图片不理解 | imageguard 是否 OOM；`curl 127.0.0.1:8081/health` |
 | 搜不到梗 | `docker compose logs searxng`；百度可能限流，会自动切必应 |
 | 记忆只有几条 | 关于页统计的是 active；待确认的要手动通过或等自动审核 |
@@ -328,8 +328,8 @@ npm run dev
 |---|---|
 | 80 | 后台（Caddy） |
 | 8080 | 后端（仅容器内） |
-| 3001 | NapCat WebSocket（仅本机） |
-| 6099 | NapCat WebUI（仅本机） |
+| 3001 | 协议端 WebSocket（NapCat 示例，SnowLuma 按实际配置） |
+| 6099 | NapCat WebUI（仅本机；SnowLuma 无此端口） |
 | 8081 | imageguard（仅本机） |
 | 8080(searxng) | 元搜索（仅容器网络） |
 

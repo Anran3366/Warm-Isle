@@ -36,7 +36,9 @@ public final class PluginSchema {
               endpoint      TEXT,                   -- 仅 local：部署者填的地址（实例级，所有 bot 共用）
               status        TEXT NOT NULL,          -- installed / broken / revoked
               installed_at  TEXT NOT NULL,
-              updated_at    TEXT NOT NULL
+              updated_at    TEXT NOT NULL,
+              prev_version  TEXT,                   -- 上一版版本号（仅升级时写入，回滚用）
+              prev_sha256   TEXT                    -- 上一版包体摘要
             )
             """,
             "CREATE INDEX IF NOT EXISTS idx_installed_status ON installed_plugins(status)"

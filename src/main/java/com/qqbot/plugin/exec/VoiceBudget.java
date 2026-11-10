@@ -43,20 +43,33 @@ public class VoiceBudget {
      * @return 是否拿到额度
      */
     public boolean reserve(long userId, boolean explicit) {
+        if (!allow(userId, explicit)) {
+            return false;
+        }
+        record(userId);
+        return true;
+    }
+
+    /**
+     * 只判断额度、不计数：给 {@code ChatVoiceReplier} 这类「先掷骰、合成成功后才记账」的路径用。
+     * 与 {@link #reserve} 共用同一组计数键，插件语音和日常语音不会再各算各的。
+     */
+    public boolean allow(long userId, boolean explicit) {
         int cap = explicit ? Math.max(EXPLICIT_DAILY_CAP, dailyLimit()) : dailyLimit();
-        if (dailyCount(userId) >= cap) {
+        if (cap <= 0 || dailyCount(userId) >= cap) {
             return false;
         }
-        if (!explicit && minutesSinceLast(userId) < MIN_INTERVAL_MINUTES) {
-            return false;
-        }
+        return explicit || minutesSinceLast(userId) >= MIN_INTERVAL_MINUTES;
+    }
+
+    /** 记账：+1 条并刷新最近发送时间。调用方必须已经过 {@link #allow}。 */
+    public void record(long userId) {
         String today = LocalDate.now().toString();
         int count = today.equals(settings.get("voice.countDate:" + userId, ""))
                 ? dailyCount(userId) + 1 : 1;
         settings.set("voice.countDate:" + userId, today);
         settings.set("voice.count:" + userId, String.valueOf(count));
         settings.set("voice.lastChatAt:" + userId, LocalDateTime.now().format(TS));
-        return true;
     }
 
     /** 发送/校验失败时释放（只回滚条数，不动 lastChatAt，避免把间隔改小） */

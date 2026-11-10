@@ -60,18 +60,33 @@ qqbot:
     guard-url: ${IMAGE_GUARD_URL:http://127.0.0.1:8081}
     guard-enabled: true
     guard-timeout-ms: ${GUARD_TIMEOUT_MS:20000}
-  # 插件：默认关闭。只有显式打开（staging 实例）才会加载插件链路，
-  # 关闭时代码全部空实现，行为与改造前逐字节一致。
+  # 插件：开箱即用（装包即有，没装插件时路由表为空、零额外开销）。
+  # 想彻底关掉整条链路（含后台菜单与商店拉取）配 PLUGIN_ENABLED=false。
   plugin:
-    enabled: ${PLUGIN_ENABLED:false}
+    enabled: ${PLUGIN_ENABLED:true}
     dir: ${PLUGIN_DIR:./data/plugins}
     host-version: ${HOST_VERSION:1.0.0}
     max-sync-ms: 20000
+    # L3 语义意图召回（L1/L2 未命中时用向量比较 intent.examples，服务不可用自动降级）
+    semantic-enabled: ${PLUGIN_SEMANTIC_ENABLED:true}
+    semantic-threshold: ${PLUGIN_SEMANTIC_THRESHOLD:0.80}
+    semantic-max-chars: ${PLUGIN_SEMANTIC_MAX_CHARS:40}
+    semantic-prefilter: ${PLUGIN_SEMANTIC_PREFILTER:true}
+    # 隐私模式：只允许 data / prompt 型，hosted / local 一律不触发（文档 §7.7）
+    privacy-mode: ${PLUGIN_PRIVACY_MODE:false}
+    # 升级后旧版本目录保留天数，用于一键回滚（文档 §7.4）
+    keep-old-versions-days: ${PLUGIN_KEEP_OLD_VERSIONS_DAYS:7}
     store:
-      url: ${PLUGIN_STORE_URL:}
+      # 官方商店 URL、Ed25519 公钥、强制验签都写死在 PluginStoreClient 常量里，
+      # 这里不提供配置项：部署者不能指向自建商店，也不能关闭验签。
+      # 仅商店所有者（A 主机）填内网地址，审核/发布代理用；其他部署留空。
+      admin-url: ${PLUGIN_STORE_ADMIN_URL:}
       connect-timeout-ms: 3000
       read-timeout-ms: 10000
       index-ttl-seconds: 900
+      # 只有商店所有者的实例需要配置；其他部署留空（只发布，不审核）
+      admin-token: ${PLUGIN_STORE_ADMIN_TOKEN:}
+      publisher: ${PLUGIN_STORE_PUBLISHER:}
     limits:
       per-user-per-day: 10
       global-per-hour: 60

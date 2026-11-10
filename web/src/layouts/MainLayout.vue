@@ -16,6 +16,7 @@
         >
           <el-icon><component :is="item.icon" /></el-icon>
           <span>{{ item.label }}</span>
+          <span v-if="item.path === '/plugins' && upgradeCount" class="menu-badge">{{ upgradeCount }}</span>
         </el-menu-item>
       </el-menu>
       <div class="aside-foot">
@@ -133,6 +134,19 @@ const title = computed(() => (route.meta.title as string) ?? '')
 const cachedViews = ref<string[]>([])
 const visitedRoutes = ref<Set<string>>(new Set())
 const drawerVisible = ref(false)
+const upgradeCount = ref(0)
+let upgradeTimer: ReturnType<typeof setInterval> | null = null
+
+async function refreshUpgrades() {
+  try {
+    const res = await fetch('/api/store/plugins', { credentials: 'include', cache: 'no-store' })
+    if (!res.ok) return
+    const data = await res.json()
+    upgradeCount.value = (data.plugins || []).filter((p: any) => p.upgradable).length
+  } catch {
+    // 商店不可用时不显示角标
+  }
+}
 const isMobile = ref(false)
 
 const menuItems = [
@@ -151,7 +165,7 @@ const menuItems = [
   { path: '/review', icon: 'TrendCharts', label: '每日复盘' },
   { path: '/expression', icon: 'MagicStick', label: '人格表达' },
   { path: '/topic-block', icon: 'CircleClose', label: '话题屏蔽' },
-  { path: '/plugins', icon: 'Grid', label: '能力插件' },
+  { path: '/plugins', icon: 'Grid', label: '插件商店' },
   { path: '/settings', icon: 'Setting', label: '设置' },
   { path: '/logs', icon: 'Document', label: '日志' },
   { path: '/about', icon: 'InfoFilled', label: '关于' }
@@ -215,6 +229,11 @@ watch(() => route.path, (path) => {
   }
 }, { immediate: true })
 
+onMounted(() => {
+  refreshUpgrades()
+  upgradeTimer = setInterval(refreshUpgrades, 15 * 60 * 1000)
+})
+
 onMounted(async () => {
   checkMobile()
   window.addEventListener('resize', checkMobile)
@@ -229,6 +248,10 @@ onMounted(async () => {
   } catch { /* 忽略 */ }
 })
 
+
+onBeforeUnmount(() => {
+  if (upgradeTimer) clearInterval(upgradeTimer)
+})
 
 onBeforeUnmount(() => {
   window.removeEventListener('resize', checkMobile)
@@ -307,5 +330,18 @@ async function logout() {
   background: var(--c-bg); border: 1px solid var(--c-border);
   border-radius: 4px; font-family: monospace; font-size: 12px;
   color: var(--c-text);
+}
+
+.menu-badge {
+  margin-left: auto;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: #e6a23c;
+  color: #fff;
+  font-size: 11px;
+  line-height: 18px;
+  text-align: center;
 }
 </style>

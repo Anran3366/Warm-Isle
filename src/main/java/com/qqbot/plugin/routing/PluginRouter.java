@@ -44,10 +44,13 @@ public class PluginRouter {
 
     private final PluginRegistry registry;
     private final PluginMemoryWriter memoryWriter;
+    private final SemanticIntentMatcher semantic;
 
-    public PluginRouter(PluginRegistry registry, PluginMemoryWriter memoryWriter) {
+    public PluginRouter(PluginRegistry registry, PluginMemoryWriter memoryWriter,
+                        SemanticIntentMatcher semantic) {
         this.registry = registry;
         this.memoryWriter = memoryWriter;
+        this.semantic = semantic;
     }
 
     public RouteDecision route(long botId, long qqId, String text) {
@@ -64,11 +67,16 @@ public class PluginRouter {
         Set<String> activeIds = active.stream().map(InstalledPlugin::pluginId)
                 .collect(java.util.stream.Collectors.toSet());
 
-        List<IntentIndex.Hit> hits = registry.intentIndex().match(text).stream()
+        List<IntentIndex.Hit> hits = new java.util.ArrayList<>(registry.intentIndex().match(text).stream()
                 .filter(h -> activeIds.contains(h.pluginId()))
-                .toList();
+                .toList());
         if (hits.isEmpty()) {
-            return RouteDecision.none();
+            // L1/L2 都没中，才付一次 embedding（设计文档 §8.2 L3）
+            IntentIndex.Hit semanticHit = semantic.match(text, active);
+            if (semanticHit == null) {
+                return RouteDecision.none();
+            }
+            hits.add(semanticHit);
         }
         IntentIndex.Hit hit = hits.get(0);
         InstalledPlugin plugin = registry.find(hit.pluginId());

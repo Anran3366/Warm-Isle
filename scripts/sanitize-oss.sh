@@ -24,6 +24,10 @@ sed_i() {
 replace_all() {
   local pattern="$1" replacement="$2" skip="${3:-}"
   while IFS= read -r f; do
+    # 手册要保留官网/交流群/仓库链接；docx/pdf 是二进制，不能 sed
+    case "$f" in
+      ./docs/plugin-dev-manual-v2.3.*) continue ;;
+    esac
     if [ -n "$skip" ] && [ "$f" = "./$skip" ]; then
       continue
     fi

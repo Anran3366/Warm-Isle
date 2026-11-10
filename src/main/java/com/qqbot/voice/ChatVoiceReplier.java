@@ -8,10 +8,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
-import java.time.Duration;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
@@ -22,9 +18,6 @@ import java.util.concurrent.ThreadLocalRandom;
 public class ChatVoiceReplier {
 
     private static final Logger log = LoggerFactory.getLogger(ChatVoiceReplier.class);
-    private static final DateTimeFormatter TS = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
-    /** 对方主动要语音时的每日上限（不受日常概率额度的 3 条限制） */
-    private static final int EXPLICIT_DAILY_CAP = 6;
 
     private final VoiceService voice;
     private final SettingStore settings;
@@ -34,13 +27,15 @@ public class ChatVoiceReplier {
     private final VoiceStyleGenerator styleGenerator;
     private final com.qqbot.memory.SharedSettings sharedSettings;
     private final VoiceFileService voiceFiles;
+    private final com.qqbot.plugin.exec.VoiceBudget voiceBudget;
 
     public ChatVoiceReplier(VoiceService voice, SettingStore settings, MessageStore messages,
                             BotProperties props,
                             com.qqbot.chat.MoodService moods,
                             VoiceStyleGenerator styleGenerator,
                             com.qqbot.memory.SharedSettings sharedSettings,
-                            VoiceFileService voiceFiles) {
+                            VoiceFileService voiceFiles,
+                            com.qqbot.plugin.exec.VoiceBudget voiceBudget) {
         this.voice = voice;
         this.settings = settings;
         this.messages = messages;
@@ -49,6 +44,7 @@ public class ChatVoiceReplier {
         this.styleGenerator = styleGenerator;
         this.sharedSettings = sharedSettings;
         this.voiceFiles = voiceFiles;
+        this.voiceBudget = voiceBudget;
     }
 
     public boolean maybeSend(long userId, String userText, String reply, OneBotClient client) {
@@ -94,7 +90,7 @@ public class ChatVoiceReplier {
                         userId, probability, wantsVoice, markedVoice);
                 return false;
             }
-            if (!withinLimits(wantsVoice, userId)) {
+            if (!voiceBudget.allow(userId, wantsVoice)) {
                 return false;
             }
 
@@ -111,7 +107,7 @@ public class ChatVoiceReplier {
             }
             byte[] wav = voice.synthesizeStyled(text, style);
             client.sendPrivateRecord(userId, wav);
-            markUsed(userId);
+            voiceBudget.record(userId);
             messages.markLastAsVoice(userId);
             messages.setLastVoiceFile(userId, "assistant", voiceFiles.save(wav, "wav"));
             log.info("聊天中发送语音 userId={} 字数={}", userId, text.length());
@@ -229,52 +225,5 @@ public class ChatVoiceReplier {
         return false;
     }
 
-    /**
-     * @param explicitRequest 对方明确要语音：单独给额度（至少 6 条/天），且不看 90 分钟间隔，
-     *                        避免「有能力却一直说发不出来」
-     */
-    private boolean withinLimits(boolean explicitRequest, long userId) {
-        int limit = props.getVoice().getDailyLimit();
-        int cap = explicitRequest ? Math.max(limit, EXPLICIT_DAILY_CAP) : limit;
-        int used = dailyCount(userId);
-        if (cap <= 0 || used >= cap) {
-            if (explicitRequest) {
-                log.info("对方要语音但已达到当日上限 userId={} 已发={} 上限={}", userId, used, cap);
-            }
-            return false;
-        }
-        if (explicitRequest) {
-            return true;
-        }
-        String last = settings.get("voice.lastChatAt:" + userId, null);
-        if (last == null || last.isBlank()) {
-            return true;
-        }
-        try {
-            LocalDateTime t = LocalDateTime.parse(last, TS);
-            return Duration.between(t, LocalDateTime.now()).toMinutes() >= 90;
-        } catch (Exception e) {
-            return true;
-        }
-    }
 
-    private int dailyCount(long userId) {
-        String date = settings.get("voice.countDate:" + userId, "");
-        if (!LocalDate.now().toString().equals(date)) {
-            return 0;
-        }
-        try {
-            return Integer.parseInt(settings.get("voice.count:" + userId, "0"));
-        } catch (Exception e) {
-            return 0;
-        }
-    }
-
-    private void markUsed(long userId) {
-        settings.set("voice.lastChatAt:" + userId, LocalDateTime.now().format(TS));
-        String today = LocalDate.now().toString();
-        int count = settings.get("voice.countDate:" + userId, "").equals(today) ? dailyCount(userId) + 1 : 1;
-        settings.set("voice.countDate:" + userId, today);
-        settings.set("voice.count:" + userId, String.valueOf(count));
-    }
 }

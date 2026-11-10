@@ -17,6 +17,15 @@ public class PluginProperties {
     private String dir = "./data/plugins";
     private String hostVersion = "1.0.0";
     private int maxSyncMs = 20_000;
+    /** 隐私模式：只允许 data / prompt 型，hosted / local 一律不触发（文档 §7.7） */
+    private boolean privacyMode = false;
+    /** 升级后旧版本目录保留天数，用于回滚（文档 §7.4） */
+    private int keepOldVersionsDays = 7;
+    /** L3 语义意图召回：L1/L2 未命中时，用向量比较 intent.examples（设计文档 §8.2） */
+    private boolean semanticEnabled = true;
+    private double semanticThreshold = 0.80;
+    private int semanticMaxChars = 40;
+    private boolean semanticPrefilter = true;
     private Store store = new Store();
     private Limits limits = new Limits();
 
@@ -53,6 +62,54 @@ public class PluginProperties {
         this.maxSyncMs = maxSyncMs;
     }
 
+    public boolean isPrivacyMode() {
+        return privacyMode;
+    }
+
+    public void setPrivacyMode(boolean privacyMode) {
+        this.privacyMode = privacyMode;
+    }
+
+    public boolean isSemanticEnabled() {
+        return semanticEnabled;
+    }
+
+    public void setSemanticEnabled(boolean semanticEnabled) {
+        this.semanticEnabled = semanticEnabled;
+    }
+
+    public double getSemanticThreshold() {
+        return semanticThreshold;
+    }
+
+    public void setSemanticThreshold(double semanticThreshold) {
+        this.semanticThreshold = semanticThreshold;
+    }
+
+    public int getSemanticMaxChars() {
+        return semanticMaxChars;
+    }
+
+    public void setSemanticMaxChars(int semanticMaxChars) {
+        this.semanticMaxChars = semanticMaxChars;
+    }
+
+    public boolean isSemanticPrefilter() {
+        return semanticPrefilter;
+    }
+
+    public void setSemanticPrefilter(boolean semanticPrefilter) {
+        this.semanticPrefilter = semanticPrefilter;
+    }
+
+    public int getKeepOldVersionsDays() {
+        return keepOldVersionsDays;
+    }
+
+    public void setKeepOldVersionsDays(int keepOldVersionsDays) {
+        this.keepOldVersionsDays = keepOldVersionsDays;
+    }
+
     public Store getStore() {
         return store;
     }
@@ -71,9 +128,19 @@ public class PluginProperties {
 
     public static class Store {
         private String url = "";
+        /** 仅商店所有者：审核/发布代理走内网地址；其他部署留空 */
+        private String adminUrl = "";
         private int connectTimeoutMs = 3000;
         private int readTimeoutMs = 10_000;
         private int indexTtlSeconds = 900;
+        /** 商店公钥（Ed25519，SPKI DER 的 base64）。配置后索引/吊销名单验签，验签失败拒绝采用（§6.8） */
+        private String publicKey = "";
+        /** 已配置公钥时是否强制验签。false 仅自研商店联调用，生产必须 true */
+        private boolean signatureRequired = true;
+        /** 商店管理令牌：只有商店所有者的实例需要配置，用于审核/下架；其他实例留空 */
+        private String adminToken = "";
+        /** 发布时上报的实例名，帮助所有者识别来源；可留空 */
+        private String publisher = "";
 
         public String getUrl() {
             return url;
@@ -81,6 +148,14 @@ public class PluginProperties {
 
         public void setUrl(String url) {
             this.url = url;
+        }
+
+        public String getAdminUrl() {
+            return adminUrl;
+        }
+
+        public void setAdminUrl(String adminUrl) {
+            this.adminUrl = adminUrl;
         }
 
         public int getConnectTimeoutMs() {
@@ -105,6 +180,38 @@ public class PluginProperties {
 
         public void setIndexTtlSeconds(int indexTtlSeconds) {
             this.indexTtlSeconds = indexTtlSeconds;
+        }
+
+        public String getPublicKey() {
+            return publicKey;
+        }
+
+        public void setPublicKey(String publicKey) {
+            this.publicKey = publicKey;
+        }
+
+        public String getAdminToken() {
+            return adminToken;
+        }
+
+        public void setAdminToken(String adminToken) {
+            this.adminToken = adminToken;
+        }
+
+        public String getPublisher() {
+            return publisher;
+        }
+
+        public void setPublisher(String publisher) {
+            this.publisher = publisher;
+        }
+
+        public boolean isSignatureRequired() {
+            return signatureRequired;
+        }
+
+        public void setSignatureRequired(boolean signatureRequired) {
+            this.signatureRequired = signatureRequired;
         }
     }
 

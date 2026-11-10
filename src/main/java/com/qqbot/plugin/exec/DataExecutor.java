@@ -25,17 +25,28 @@ public class DataExecutor {
     private static final long MAX_AUDIO = 1024 * 1024;
     private static final long MAX_IMAGE = 5 * 1024 * 1024;
 
-    /** 执行失败：code 用协议错误码，userHint 直接发给用户 */
+    /** 执行失败：code 用协议错误码，userHint 直接发给用户（作者写了就用作者的） */
     public static class PluginException extends RuntimeException {
         private final String code;
+        private final String userHint;
 
         public PluginException(String code, String message) {
+            this(code, message, null);
+        }
+
+        public PluginException(String code, String message, String userHint) {
             super(message);
             this.code = code;
+            this.userHint = userHint;
         }
 
         public String code() {
             return code;
+        }
+
+        /** @return 作者提供的用户可见提示，可能为 null（走宿主默认文案） */
+        public String userHint() {
+            return userHint;
         }
     }
 

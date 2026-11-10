@@ -52,6 +52,23 @@ class ReplyMarkersTest {
     }
 
     @Test
+    void fakeSingMarkerAloneBecomesAck() {
+        // 模型伪造「（唱了…）」：本次没调插件，不能把这句话发出去，也不能留空
+        assertEquals("嗯", ReplyMarkers.strip("（唱了《晴天》，30 秒）"));
+    }
+
+    @Test
+    void inlineFakeSingMarkerIsStripped() {
+        ReplyMarkers.Parsed p = ReplyMarkers.parse("好呀（唱了《晴天》）你听不听");
+        assertEquals("好呀你听不听", p.text());
+    }
+
+    @Test
+    void emptyReplyStaysEmpty() {
+        assertEquals("", ReplyMarkers.strip(""));
+    }
+
+    @Test
     void duplicateGuardIgnoresMarkers() {
         assertTrue(ChatService.isDuplicateReply("早点睡吧，别熬夜了[[语音]]", "早点睡吧，别熬夜了"));
     }

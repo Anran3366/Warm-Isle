@@ -100,7 +100,48 @@ public class PluginRegistry {
         this.installed = Map.copyOf(loaded);
         this.enabledCache.clear();
         this.intentIndex = IntentIndex.build(new ArrayList<>(this.installed.values()));
+        migrateLegacyAckHashes();
         log.info("插件注册表已加载: {} 个，意图索引 {} 条", this.installed.size(), this.intentIndex.size());
+    }
+
+    /**
+     * 一次性迁移：早期版本把「整包 sha256」（64 位 hex）写进 {@code manifest_hash}，
+     * 后来改成「权限摘要」（16 位）。旧值永远不可能匹配，会让所有老插件显示成
+     * 「已启用但权限待确认」——这种矛盾状态没有意义，启动时按当前权限重算一次。
+     *
+     * <p>只改 manifest_hash，不动 enabled：用户当初点过启用，就是确认过当时的能力范围。
+     */
+    private void migrateLegacyAckHashes() {
+        for (Long botId : allBotIds()) {
+            for (InstalledPlugin p : installed.values()) {
+                if (p.manifest() == null) {
+                    continue;
+                }
+                try {
+                    AckState st = stateOf(botId, p.pluginId());
+                    if (st.manifestHash() != null && st.manifestHash().length() == 64) {
+                        updateAckHash(botId, p.pluginId(),
+                                com.qqbot.plugin.permission.PermissionCatalog.digest(p.manifest()));
+                        log.info("迁移账号 {} 的插件 {} 权限摘要（旧格式 sha256）", botId, p.pluginId());
+                    }
+                } catch (Exception e) {
+                    log.warn("迁移账号 {} 的插件 {} 权限摘要失败: {}", botId, p.pluginId(), e.getMessage());
+                }
+            }
+        }
+    }
+
+    /** 只更新权限摘要，不动开关（迁移用） */
+    public void updateAckHash(long botId, String pluginId, String digest) {
+        try (Connection c = db.open(botId);
+             PreparedStatement ps = c.prepareStatement(
+                     "UPDATE plugin_state SET manifest_hash=? WHERE plugin_id=?")) {
+            ps.setString(1, digest);
+            ps.setString(2, pluginId);
+            ps.executeUpdate();
+        } catch (Exception e) {
+            throw new IllegalStateException("更新权限摘要失败: " + e.getMessage(), e);
+        }
     }
 
     public Path pluginsRoot() {
@@ -151,6 +192,32 @@ public class PluginRegistry {
             }
             return map;
         });
+    }
+
+    /**
+     * 某个账号上这个插件的开关与权限确认状态。
+     *
+     * @param permissionsJson 用户确认过的权限快照
+     * @param manifestHash    确认时的权限摘要；版本升级/回滚后与新摘要比对
+     */
+    public record AckState(boolean enabled, String permissionsJson, String manifestHash, String updatedAt) {
+    }
+
+    /** 读单个插件的账号级状态；没有记录时返回「未启用、未确认」 */
+    public AckState stateOf(long botId, String pluginId) {
+        try (Connection c = db.open(botId);
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT enabled, permissions, manifest_hash, updated_at FROM plugin_state WHERE plugin_id=?")) {
+            ps.setString(1, pluginId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new AckState(rs.getInt(1) == 1, rs.getString(2), rs.getString(3), rs.getString(4));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取账号 {} 的插件 {} 状态失败: {}", botId, pluginId, e.getMessage());
+        }
+        return new AckState(false, null, null, null);
     }
 
     public void setEnabled(long botId, String pluginId, boolean enabled, String permissionsJson,

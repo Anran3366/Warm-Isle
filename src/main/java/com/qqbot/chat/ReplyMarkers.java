@@ -18,6 +18,9 @@ public final class ReplyMarkers {
             Pattern.compile("^（(?:我发了一张表情包|表情包)[:：]?([^）]{0,60})）$");
     private static final Pattern FAKE_MEDIA_INLINE =
             Pattern.compile("（(?:我发了一张表情包|表情包)[:：]?[^）]{0,60}）");
+    /** 模型伪造「（唱了《晴天》，30 秒）」：本次没调插件，却说自己唱了 */
+    private static final Pattern FAKE_SING =
+            Pattern.compile("（(?:我)?(?:唱了|给你唱|唱一首|播放了)[^）]{0,40}）");
 
     /** [[语音]] 或 [[语音:想哄哄你]] */
     private static final Pattern VOICE = Pattern.compile("\\[\\[语音(?:[:：]([^\\]]{0,30}))?\\]\\]");
@@ -50,6 +53,14 @@ public final class ReplyMarkers {
             text = inner.isEmpty() ? "嗯" : inner;
         } else {
             text = FAKE_MEDIA_INLINE.matcher(text).replaceAll("").trim();
+        }
+
+        // 伪唱歌标记：整句只有它时给一句「嗯」，避免空回复；有正文时只剥标记
+        if (FAKE_SING.matcher(text).find()) {
+            text = FAKE_SING.matcher(text).replaceAll("").trim();
+            if (text.isEmpty()) {
+                text = "嗯";
+            }
         }
 
         Matcher em = EMOJI.matcher(text);

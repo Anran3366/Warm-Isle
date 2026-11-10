@@ -43,11 +43,17 @@ class IntentIndexTest {
     }
 
     @Test
-    void threeCharExampleDoesNotMatchByContainment() {
-        // 「你能不能唱首歌啊」包含 3 字示例「唱首歌」——按 v2.2 规则不做包含匹配，避免误吞
-        assertTrue(index.match("你能不能唱首歌啊").isEmpty());
-        // 但 4 字以上的示例可以包含匹配
+    void threeCharRequestPhraseMatchesByContainment() {
+        // 请求动词开头的 3 字示例允许包含匹配，否则最自然的点歌说法会漏
+        assertEquals(1, index.match("你能不能唱首歌啊").size());
+        assertEquals(1, index.match("来一段周杰伦的").size());
+        // 4 字以上照常包含匹配
         assertFalse(index.match("你能不能给我唱一段吧").isEmpty());
+    }
+
+    @Test
+    void thirdPersonStillRequiresExactMatch() {
+        assertTrue(index.match("他昨天唱首歌就走了").isEmpty());
     }
 
     @Test

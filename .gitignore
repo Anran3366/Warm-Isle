@@ -79,3 +79,7 @@ napcat-login-qr*.png
 # 站点类代码一律不入 git（所有者决定：git 只保留暖屿后台）。
 # 线上部署位置见 docs/runbook.md §14；本地 site/ 仅作留档。
 /site/
+store-app/node_modules/
+store-app/data/
+store-app/deploy/.env.store
+store-app/deploy/signing.key

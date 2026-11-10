@@ -6,7 +6,7 @@
           <el-icon :size="24"><Grid /></el-icon>
         </div>
         <div class="hero-text">
-          <h2 class="hero-title">能力插件</h2>
+          <h2 class="hero-title">插件商店</h2>
           <p class="hero-desc">
             插件是「能力包」：装一次，所有账号按需启用。未启用时她什么都不会多，也不会多说一句话。
           </p>
@@ -19,6 +19,84 @@
       </div>
     </section>
 
+    <el-tabs v-model="tab" class="plugin-tabs" @tab-change="onTabChange">
+      <el-tab-pane label="插件商店" name="store">
+        <section class="card">
+          <div class="card-head">
+            <h3>插件商店</h3>
+            <div class="head-actions">
+              <span v-if="storeStatus.count" class="muted">{{ storeStatus.count }} 个已上架</span>
+              <el-tag v-if="upgradableCount" size="small" type="warning" effect="dark">
+                {{ upgradableCount }} 个可升级
+              </el-tag>
+              <el-button :loading="storeLoading" @click="loadStore(true)">刷新</el-button>
+            </div>
+          </div>
+
+          <el-alert
+            v-if="!storeStatus.enabled"
+            type="info"
+            :closable="false"
+            title="没有配置商店地址"
+            description="设置 qqbot.plugin.store.url 后，这里会出现可安装的插件。不配置也不影响已装插件。"
+          />
+          <el-alert
+            v-else-if="storeStatus.needsPublicKey"
+            type="error"
+            :closable="false"
+            title="商店公钥未配置，商店响应会被拒绝"
+            description="把商店 /api/v1/pubkey 的 publicKey 填到 PLUGIN_STORE_PUBLIC_KEY，或显式关闭 PLUGIN_STORE_SIGNATURE_REQUIRED。"
+          />
+          <el-alert
+            v-else-if="!storeAvailable"
+            type="warning"
+            :closable="false"
+            :title="storeReason || '商店暂不可用'"
+            description="已安装的插件不受影响，商店恢复后刷新即可。"
+          />
+          <el-empty
+            v-else-if="!storeLoading && storePlugins.length === 0"
+            description="商店里还没有上架的插件"
+          />
+          <el-table v-else v-loading="storeLoading" :data="storePlugins" row-key="id">
+            <el-table-column label="插件" min-width="260">
+              <template #default="{ row }">
+                <div class="plugin-name">
+                  <b>{{ row.name }}</b>
+                  <el-tag size="small" effect="plain">{{ row.runtime }}</el-tag>
+                  <el-tag v-if="row.installed" size="small" type="success">
+                    已装 {{ row.installedVersion }}
+                  </el-tag>
+                  <el-tag v-if="row.upgradable" size="small" type="warning">
+                    可升级 {{ row.latest }}
+                  </el-tag>
+                </div>
+                <div class="plugin-desc">{{ row.summary }}</div>
+              </template>
+            </el-table-column>
+            <el-table-column label="版本" width="90">
+              <template #default="{ row }">{{ row.latest }}</template>
+            </el-table-column>
+            <el-table-column label="下载" width="80">
+              <template #default="{ row }">{{ row.downloads }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="110" align="right">
+              <template #default="{ row }">
+                <el-button
+                  text
+                  type="primary"
+                  :disabled="row.installed && !row.upgradable"
+                  @click="openStorePreview(row)"
+                >
+                  {{ row.installed ? (row.upgradable ? '升级' : '已装') : '安装' }}
+                </el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+      </el-tab-pane>
+
+      <el-tab-pane label="已安装" name="installed">
     <section class="card">
       <div class="card-head">
         <h3>已安装</h3>
@@ -33,6 +111,7 @@
               安装本地 zip
             </el-button>
           </el-upload>
+          <el-button :loading="healthChecking" @click="checkHealth">检查服务版本</el-button>
           <el-button :loading="loading" @click="load">刷新</el-button>
         </div>
       </div>
@@ -45,7 +124,19 @@
             <div class="plugin-name">
               <el-button link type="primary" class="plugin-link" @click="openDetail(row)">{{ row.name }}</el-button>
               <el-tag size="small" effect="plain">{{ row.runtime }}</el-tag>
+              <el-tooltip v-if="row.revoked" :content="'商店已吊销：' + (row.revokedReason || '未说明原因') + '（签名上线前暂不阻断，建议卸载）'" placement="top">
+                <el-tag size="small" type="danger" effect="dark">已拉黑</el-tag>
+              </el-tooltip>
               <el-tag v-if="row.status !== 'installed'" size="small" type="danger">{{ row.status }}</el-tag>
+              <el-tag v-if="storeUpgrade(row)" size="small" type="warning" effect="dark">
+                可升级 {{ storeUpgrade(row)!.latest }}
+              </el-tag>
+              <el-tag v-if="row.remoteStatus === 'outdated'" size="small" type="warning">
+                服务端 {{ row.remoteVersion || '?' }}
+              </el-tag>
+              <el-tag v-else-if="row.remoteStatus === 'unreachable'" size="small" type="danger">服务不可达</el-tag>
+              <el-tag v-else-if="row.remoteStatus === 'unconfigured'" size="small" type="info">未配置地址</el-tag>
+              <el-tag v-else-if="row.remoteStatus === 'unknown'" size="small" type="info">服务未报版本</el-tag>
             </div>
             <div class="plugin-desc">{{ row.description }}</div>
           </template>
@@ -71,14 +162,18 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column label="操作" width="110" align="right">
+        <el-table-column label="操作" width="200" align="right">
           <template #default="{ row }">
+            <el-button v-if="storeUpgrade(row)" text type="warning" @click="openStorePreview(storeUpgrade(row)!)">升级</el-button>
+            <el-button text type="primary" @click="openDetail(row, true)">配置</el-button>
             <el-button text type="danger" @click="uninstall(row)">卸载</el-button>
           </template>
         </el-table-column>
       </el-table>
     </section>
+      </el-tab-pane>
 
+      <el-tab-pane label="运行记录" name="runs">
     <section class="card">
       <div class="card-head">
         <h3>最近运行</h3>
@@ -99,6 +194,106 @@
         <el-table-column prop="latencyMs" label="耗时(ms)" width="100" />
       </el-table>
     </section>
+      </el-tab-pane>
+
+      <el-tab-pane v-if="storeStatus.canPublish" label="上架插件" name="publish">
+        <section class="card">
+          <div class="card-head">
+            <h3>上架新插件 / 新版本</h3>
+            <span class="muted">提交后进入所有者的待审队列，通过后所有部署者可见</span>
+          </div>
+          <div class="publish-row">
+            <input type="file" accept=".zip" @change="onPublishFile" />
+            <el-button type="primary" :loading="publishing" :disabled="!publishFile" @click="doPublish">
+              上传并体检
+            </el-button>
+          </div>
+          <p v-if="publishMsg" class="muted">{{ publishMsg }}</p>
+        </section>
+      </el-tab-pane>
+
+      <el-tab-pane v-if="storeStatus.canReview" label="上架审核" name="review">
+        <section class="card">
+          <div class="card-head">
+            <h3>待审核</h3>
+            <el-button size="small" :loading="pendingLoading" @click="loadPending">刷新</el-button>
+          </div>
+          <el-empty v-if="!pendingLoading && pending.length === 0" description="没有待审插件" />
+          <el-table v-else v-loading="pendingLoading" :data="pending" size="small">
+            <el-table-column prop="pluginId" label="插件" min-width="170" />
+            <el-table-column prop="version" label="版本" width="90" />
+            <el-table-column label="来源" min-width="150">
+              <template #default="{ row }">{{ row.publisher || '部署实例' }}</template>
+            </el-table-column>
+            <el-table-column label="提交时间" width="175">
+              <template #default="{ row }">{{ fmtTime(row.submittedAt) }}</template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" align="right">
+              <template #default="{ row }">
+                <el-button text type="primary" @click="reviewItem(row, 'approve')">通过</el-button>
+                <el-button text type="danger" @click="reviewItem(row, 'reject')">驳回</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+      </el-tab-pane>
+    </el-tabs>
+
+    <el-dialog v-model="storePreviewVisible" :title="storePreview?.upgrading ? '升级插件' : '确认安装'" width="560px">
+      <div v-if="storePreview">
+        <el-descriptions :column="1" border size="small">
+          <el-descriptions-item label="插件">
+            {{ storePreview.manifest?.name || storePreview.pluginId }}
+            <code>{{ storePreview.pluginId }}</code>
+          </el-descriptions-item>
+          <el-descriptions-item label="版本">
+            {{ storePreview.version }}（{{ storePreview.manifest?.runtime || '-' }}）
+          </el-descriptions-item>
+          <el-descriptions-item label="意图">{{ storePreview.manifest?.intent || '-' }}</el-descriptions-item>
+          <el-descriptions-item label="联网">
+            {{ (storePreview.manifest?.outbound || []).join('、') || '不联网' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="写记忆">
+            {{ storePreview.manifest?.memoryWrite && storePreview.manifest.memoryWrite !== 'none'
+              ? '会写「我做过的事」，每天最多 5 条'
+              : '不写' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="发语音">
+            {{ storePreview.manifest?.returnsAudio ? '会发语音条' : '不发语音' }}
+          </el-descriptions-item>
+          <el-descriptions-item label="包大小">{{ fmtBytes(storePreview.size) }}</el-descriptions-item>
+          <el-descriptions-item v-if="storePreview.changelog" label="更新说明">
+            <pre class="changelog">{{ storePreview.changelog }}</pre>
+          </el-descriptions-item>
+          <el-descriptions-item label="校验值">
+            <code class="addr">{{ (storePreview.sha256 || '').slice(0, 16) }}…</code>
+          </el-descriptions-item>
+        </el-descriptions>
+        <el-alert
+          v-if="storePreview.ok === false"
+          style="margin-top: 12px"
+          type="error"
+          :closable="false"
+          title="这个包没通过校验"
+          :description="(storePreview.issues || []).map((i: any) => i.message).join('；')"
+        />
+        <p class="preview-note">装完默认不启用，需要在「已安装」里打开对应账号的开关。</p>
+        <p v-if="storePreview?.upgrading" class="preview-note">
+          升级只替换本地包与 manifest；hosted 的代码在作者服务器上，local 的服务需要按 SETUP 自行更新。
+        </p>
+      </div>
+      <template #footer>
+        <el-button @click="storePreviewVisible = false">取消</el-button>
+        <el-button
+          type="primary"
+          :loading="storeInstalling"
+          :disabled="storePreview?.ok === false"
+          @click="confirmStoreInstall"
+        >
+          {{ storePreview?.upgrading ? '确认升级' : '确认安装' }}
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="previewVisible" title="安装确认" width="520px">
       <div v-if="preview">
@@ -124,6 +319,14 @@
     <el-drawer v-model="detailVisible" :title="detailTitle" size="600px" class="detail-drawer">
       <div v-loading="detailLoading" class="detail-body">
         <template v-if="detail">
+          <el-alert
+            v-if="detail.revoked"
+            type="error"
+            :closable="false"
+            title="这个插件已被商店吊销"
+            :description="(detail.revokedReason || '未说明原因') + '。签名机制上线前暂不阻断触发，但建议尽快卸载。'"
+            class="revoked-alert"
+          />
           <div class="detail-section">
             <h4>基本信息</h4>
             <el-descriptions :column="1" size="small" border>
@@ -134,23 +337,93 @@
               <el-descriptions-item label="许可">{{ detail.manifest?.license || '-' }}</el-descriptions-item>
               <el-descriptions-item label="来源">{{ detail.source === 'upload' ? '本地上传' : detail.source }}</el-descriptions-item>
               <el-descriptions-item label="给谁开了">{{ enabledText }}</el-descriptions-item>
+              <el-descriptions-item label="校验值">
+                <code class="addr">{{ (detail.sha256 || '').slice(0, 16) }}…</code>
+              </el-descriptions-item>
             </el-descriptions>
           </div>
 
-          <div class="detail-section">
-            <h4>连接方式</h4>
+          <div ref="configSection" class="detail-section">
+            <h4>配置</h4>
             <el-descriptions :column="1" size="small" border>
-              <el-descriptions-item label="类型">{{ connectionType }}</el-descriptions-item>
+              <el-descriptions-item label="运行形态">{{ runtimeLabel }}</el-descriptions-item>
+              <el-descriptions-item label="连接方式">{{ connectionType }}</el-descriptions-item>
               <el-descriptions-item v-for="r in endpointRows" :key="r.label" :label="r.label">
                 <code class="addr">{{ r.value }}</code>
               </el-descriptions-item>
               <el-descriptions-item label="联网白名单">
                 {{ outbound.length ? outbound.join('、') : '不联网' }}
               </el-descriptions-item>
+              <el-descriptions-item label="额度">
+                每人每天 {{ detail.manifest?.quota?.perUserPerDay ?? '不限' }} 次 · 全局每小时
+                {{ detail.manifest?.quota?.globalPerHour ?? '不限' }} 次
+              </el-descriptions-item>
+              <el-descriptions-item label="语音">{{ voiceText }}</el-descriptions-item>
+              <el-descriptions-item label="写记忆">{{ memoryWriteText }}</el-descriptions-item>
+              <el-descriptions-item label="装在哪"><code class="addr">{{ detail.dir }}</code></el-descriptions-item>
             </el-descriptions>
+
+            <div v-if="detail.manifest?.runtime === 'local'" class="endpoint-editor">
+              <div class="endpoint-row">
+                <el-input
+                  v-model="endpointInput"
+                  size="small"
+                  placeholder="http://host.docker.internal:34001"
+                />
+                <el-button size="small" :loading="endpointTesting" @click="testEndpoint">
+                  测试连接
+                </el-button>
+                <el-button size="small" type="primary" :loading="endpointSaving" @click="saveEndpoint">
+                  保存
+                </el-button>
+              </div>
+              <p class="detail-note">
+                宿主只调用这个地址，不会启动或管理进程。宿主机上的服务填
+                <code>http://host.docker.internal:端口</code>，兄弟容器填
+                <code>http://容器名:端口</code>。保存前会先请求一次健康检查。
+              </p>
+            </div>
+
             <p v-if="!endpointRows.length" class="detail-note">
-              数据型插件：素材（音频 / 图片 / 文本）全部在包里，运行时不连任何外部服务，也没有需要填写的地址。
+              <template v-if="detail.manifest?.runtime === 'data'">
+                数据型插件：素材（音频 / 图片 / 文本）全部在包里，运行时不连任何外部服务，没有需要填写的地址。
+              </template>
+              <template v-else>这个插件不需要填写地址。</template>
             </p>
+
+            <h5 class="sub-head">可调项（{{ configFields.length }}）</h5>
+            <el-table v-if="configFields.length" :data="configFields" size="small" border>
+              <el-table-column label="配置" min-width="130">
+                <template #default="{ row }">
+                  <b>{{ row.label || row.key }}</b>
+                  <div class="muted">{{ row.key }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="类型" width="80">
+                <template #default="{ row }">{{ row.type || 'text' }}</template>
+              </el-table-column>
+              <el-table-column label="默认值" width="90">
+                <template #default="{ row }">{{ fmtDefault(row) }}</template>
+              </el-table-column>
+            </el-table>
+            <p v-else class="detail-note">
+              这个插件没有声明可调项：所有参数都写死在包内 manifest.json 里，后台没有可改的项。
+            </p>
+
+            <template v-if="assetsRows.length">
+              <h5 class="sub-head">包内素材（{{ assetsRows.length }}）</h5>
+              <el-table :data="assetsRows" size="small" border>
+                <el-table-column prop="name" label="名称" width="110" />
+                <el-table-column label="文件" min-width="170">
+                  <template #default="{ row }"><code class="addr">{{ row.file }}</code></template>
+                </el-table-column>
+                <el-table-column label="时长" width="70">
+                  <template #default="{ row }">
+                    {{ row.durationMs ? Math.round(row.durationMs / 1000) + 's' : '-' }}
+                  </template>
+                </el-table-column>
+              </el-table>
+            </template>
           </div>
 
           <div class="detail-section">
@@ -203,38 +476,84 @@
           </div>
 
           <div class="detail-section">
-            <h4>限制</h4>
-            <el-descriptions :column="2" size="small" border>
-              <el-descriptions-item label="每人每天">{{ detail.manifest?.quota?.perUserPerDay ?? '-' }}</el-descriptions-item>
-              <el-descriptions-item label="全局每小时">{{ detail.manifest?.quota?.globalPerHour ?? '-' }}</el-descriptions-item>
-              <el-descriptions-item label="语音">{{ voiceText }}</el-descriptions-item>
-              <el-descriptions-item label="写记忆">{{ memoryWriteText }}</el-descriptions-item>
-            </el-descriptions>
-          </div>
+            <h4>权限（{{ pluginPermissions.length }}）</h4>
+            <div v-if="pluginPermissions.length" class="perm-list">
+              <div
+                v-for="p in pluginPermissions"
+                :key="p.key"
+                class="perm-item"
+                :class="`lv-${p.level || 'low'}`"
+              >
+                <div class="perm-head">
+                  <b>{{ p.label || p.key }}</b>
+                  <el-tag size="small" effect="plain" type="info">
+                    {{ p.phase === 'install' ? '安装时说明' : '启用时确认' }}
+                  </el-tag>
+                </div>
+                <div class="perm-detail">{{ p.detail }}</div>
+              </div>
+            </div>
+            <p v-else class="detail-note">
+              这个插件不联网、不写记忆、不连本机服务，启用时不需要额外确认。
+            </p>
 
-          <div v-if="configFields.length" class="detail-section">
-            <h4>插件声明的可调项（{{ configFields.length }}）</h4>
-            <el-table :data="configFields" size="small" border>
-              <el-table-column label="配置" min-width="130">
-                <template #default="{ row }">
-                  <b>{{ row.label || row.key }}</b>
-                  <div class="muted">{{ row.key }}</div>
-                </template>
-              </el-table-column>
-              <el-table-column label="类型" width="80">
-                <template #default="{ row }">{{ row.type || 'text' }}</template>
-              </el-table-column>
-              <el-table-column label="默认值" width="90">
-                <template #default="{ row }">{{ fmtDefault(row) }}</template>
-              </el-table-column>
-            </el-table>
+            <el-descriptions v-if="ackEntries.length" :column="1" size="small" border class="ack-table">
+              <el-descriptions-item v-for="[bid, st] in ackEntries" :key="bid" :label="`账号 ${bid}`">
+                <el-tag size="small" effect="plain" :type="st.enabled ? 'success' : 'info'">
+                  {{ st.enabled ? '已启用' : '未启用' }}
+                </el-tag>
+                <el-tag
+                  size="small"
+                  effect="plain"
+                  :type="st.confirmed ? 'success' : 'danger'"
+                  style="margin-left: 6px"
+                >
+                  {{ st.confirmed ? '权限已确认' : '权限待确认' }}
+                </el-tag>
+              </el-descriptions-item>
+            </el-descriptions>
+
+            <p v-if="detail.privacyMode" class="detail-note">
+              当前已开启隐私模式：联网型和本机服务型插件不可启用。
+            </p>
           </div>
 
           <div class="detail-section">
-            <h4>安装位置</h4>
-            <code class="addr">{{ detail.dir }}</code>
-            <div class="muted" style="margin-top: 6px">sha256 {{ (detail.sha256 || '').slice(0, 16) }}…</div>
+            <h4>版本与回滚</h4>
+            <el-table v-if="versionRows.length" :data="versionRows" size="small" border>
+              <el-table-column label="版本" width="130">
+                <template #default="{ row }">
+                  <span>{{ row.version }}</span>
+                  <el-tag v-if="row.current" size="small" type="success" effect="plain" style="margin-left: 4px">
+                    当前
+                  </el-tag>
+                  <el-tag v-else-if="row.previous" size="small" type="warning" effect="plain" style="margin-left: 4px">
+                    可回滚
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column label="大小" width="90">
+                <template #default="{ row }">{{ fmtBytes(row.sizeBytes) }}</template>
+              </el-table-column>
+              <el-table-column label="留在磁盘上的时间" min-width="150">
+                <template #default="{ row }">{{ fmtTime(row.modifiedAt) }}</template>
+              </el-table-column>
+            </el-table>
+            <div class="version-actions">
+              <el-button
+                size="small"
+                :disabled="!canRollback"
+                :loading="rollingBack"
+                @click="rollback"
+              >
+                回滚到上一版
+              </el-button>
+              <span class="muted">
+                旧版本保留 {{ versionsInfo?.keepDays ?? 7 }} 天；回滚只切代码，不动记忆
+              </span>
+            </div>
           </div>
+
         </template>
       </div>
     </el-drawer>
@@ -242,7 +561,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, h, nextTick, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 interface InstalledRow {
@@ -276,14 +595,286 @@ const preview = ref<PreviewInfo | null>(null)
 const previewVisible = ref(false)
 const pendingFile = ref<File | null>(null)
 
+// ── 商店（文档 §7.3 / §7.5）──────────────────────────────────────
+const tab = ref<'store' | 'installed' | 'runs'>('store')
+const storeStatus = ref<{ enabled: boolean; url?: string; count?: number; needsPublicKey?: boolean; canPublish?: boolean; canReview?: boolean }>({ enabled: false })
+const pending = ref<any[]>([])
+const pendingLoading = ref(false)
+const publishFile = ref<File | null>(null)
+const publishing = ref(false)
+const publishMsg = ref('')
+const storeAvailable = ref(true)
+const storeReason = ref('')
+const storePlugins = ref<any[]>([])
+const healthChecking = ref(false)
+const storeById = computed(() => new Map(storePlugins.value.map((p: any) => [p.id, p])))
+const upgradableCount = computed(() => storePlugins.value.filter((p: any) => p.upgradable).length)
+function storeUpgrade(row: any): any {
+  const p = storeById.value.get(row.id)
+  return p && p.upgradable ? p : null
+}
+const storeLoading = ref(false)
+const storePreviewVisible = ref(false)
+const storePreview = ref<any>(null)
+const storeInstalling = ref(false)
+
+function fmtBytes(n?: number): string {
+  if (!n) return '-'
+  if (n < 1024) return n + ' B'
+  if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB'
+  return (n / 1024 / 1024).toFixed(2) + ' MB'
+}
+
+function onTabChange(name: string | number) {
+  if (name === 'review') loadPending()
+}
+
+function onPublishFile(e: Event) {
+  const input = e.target as HTMLInputElement
+  publishFile.value = input.files?.[0] || null
+  publishMsg.value = ''
+}
+
+async function doPublish() {
+  if (!publishFile.value) return
+  publishing.value = true
+  publishMsg.value = ''
+  try {
+    const fd = new FormData()
+    fd.append('file', publishFile.value)
+    const r = await call<any>('/api/store/publish', { method: 'POST', body: fd })
+    publishMsg.value = `已提交 ${r.pluginId} v${r.version}，等待所有者审核`
+    publishFile.value = null
+    ElMessage.success('已提交，等待审核')
+  } catch (e: any) {
+    publishMsg.value = e.message || '上传失败'
+    ElMessage.error(publishMsg.value)
+  } finally {
+    publishing.value = false
+  }
+}
+
+async function loadPending() {
+  if (!storeStatus.value.canReview) return
+  pendingLoading.value = true
+  try {
+    const r = await call<any>('/api/store/admin/pending')
+    pending.value = r.items || []
+  } catch (e: any) {
+    ElMessage.error(e.message || '读取待审列表失败')
+  } finally {
+    pendingLoading.value = false
+  }
+}
+
+async function reviewItem(row: any, action: 'approve' | 'reject') {
+  const label = action === 'approve' ? '通过' : '驳回'
+  try {
+    await ElMessageBox.confirm(`确定${label} ${row.pluginId} v${row.version}？`, '审核确认', {
+      type: action === 'approve' ? 'success' : 'warning',
+    })
+    await call(`/api/store/admin/review/${row.submissionId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, note: '' }),
+    })
+    ElMessage.success(`已${label}`)
+    loadPending()
+  } catch (e: any) {
+    if (e !== 'cancel') ElMessage.error(e.message || `${label}失败`)
+  }
+}
+
+async function loadStore(forceRefresh = false) {
+  storeLoading.value = true
+  try {
+    if (forceRefresh) {
+      await call('/api/store/refresh', { method: 'POST' }).catch(() => {})
+    }
+    const st = await call<any>('/api/store/status')
+    storeStatus.value = st
+    if (!st.enabled) {
+      storeAvailable.value = false
+      storeReason.value = ''
+      storePlugins.value = []
+      // 没配商店就退回「已安装」，别让人对着空 Tab 发愣
+      tab.value = 'installed'
+      return
+    }
+    if (st.canReview) loadPending()
+    if (st.needsPublicKey) {
+      storeAvailable.value = false
+      storeReason.value = '商店公钥未配置'
+      storePlugins.value = []
+      return
+    }
+    const data = await call<any>('/api/store/plugins')
+    storeAvailable.value = !!data.available
+    storeReason.value = data.reason || ''
+    storePlugins.value = data.plugins || []
+  } catch (e: any) {
+    storeAvailable.value = false
+    storeReason.value = e.message || '商店暂不可用'
+  } finally {
+    storeLoading.value = false
+  }
+}
+
+async function checkHealth() {
+  healthChecking.value = true
+  try {
+    const res = await call<any>('/api/plugins/health-check', { method: 'POST' })
+    ElMessage.success(`已检查 ${res.checked || 0} 个服务`)
+    await load()
+  } catch (e: any) {
+    ElMessage.error(e.message || '检查失败')
+  } finally {
+    healthChecking.value = false
+  }
+}
+
+async function openStorePreview(row: any) {
+  storePreviewVisible.value = true
+  storePreview.value = { pluginId: row.id, version: row.latest, ok: true, upgrading: !!row.upgradable }
+  try {
+    const preview = await call<any>('/api/store/preview', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: row.id, version: row.latest }),
+    })
+    storePreview.value = { ...preview, upgrading: !!row.upgradable, changelog: row.changelog || null }
+  } catch (e: any) {
+    storePreview.value = { pluginId: row.id, version: row.latest, ok: false, issues: [{ message: e.message }] }
+  }
+}
+
+async function confirmStoreInstall() {
+  const p = storePreview.value
+  if (!p?.sha256) {
+    ElMessage.error('预览信息不完整，请重新打开')
+    return
+  }
+  storeInstalling.value = true
+  try {
+    const res = await call<any>('/api/store/install', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: p.pluginId, version: p.version, sha256: p.sha256 }),
+    })
+    if (res.ok) {
+      storePreviewVisible.value = false
+      ElMessage.success(res.hint || '已安装')
+      await Promise.all([load(), loadStore()])
+    } else {
+      ElMessage.error(res.issues?.[0]?.message || '安装失败')
+    }
+  } catch (e: any) {
+    ElMessage.error(e.message || '安装失败')
+  } finally {
+    storeInstalling.value = false
+  }
+}
+
 // ── 插件详情（只读展示包内 manifest，不改状态）────────────────────
 const detailVisible = ref(false)
 const detailLoading = ref(false)
 const detail = ref<any>(null)
+const configSection = ref<HTMLElement | null>(null)
+// 版本与回滚（§7.4）：当前版 + 备着的上一版
+const versionsInfo = ref<any>(null)
+const rollingBack = ref(false)
+const versionRows = computed<any[]>(() => versionsInfo.value?.versions || [])
+const canRollback = computed(() => versionRows.value.some((v: any) => v.previous))
+const pluginPermissions = computed<any[]>(() => detail.value?.permissions || [])
+const ackEntries = computed<any[]>(() => Object.entries(detail.value?.ackState || {}))
+
+function fmtTime(ms?: number): string {
+  if (!ms) return '-'
+  const d = new Date(ms)
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`
+}
+
+async function rollback() {
+  const id = detail.value?.id
+  if (!id) return
+  const prev = versionRows.value.find((v: any) => v.previous)
+  try {
+    await ElMessageBox.confirm(
+      `把「${detail.value.manifest?.name || id}」回滚到 ${prev?.version}？\n`
+      + `当前版本 ${detail.value.version} 会留作下一次回滚点；记忆不回滚。`,
+      '确认回滚',
+      { type: 'warning', confirmButtonText: '回滚', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  rollingBack.value = true
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(id)}/rollback`, { method: 'POST' })
+    if (!r.ok) {
+      ElMessage.error(r.message || '回滚失败')
+      return
+    }
+    ElMessage.success(r.hint || r.message || '已回滚')
+    await load()
+    const row = installed.value.find((x) => x.id === id)
+    if (row) await openDetail(row)
+  } catch (e: any) {
+    ElMessage.error(e.message || '回滚失败')
+  } finally {
+    rollingBack.value = false
+  }
+}
 
 const detailTitle = computed(() =>
   detail.value ? `${detail.value.manifest?.name || detail.value.id} · 插件详情` : '插件详情',
 )
+
+// local 型：地址由部署者填，保存前必须先测通（文档 §7.6）
+const endpointInput = ref('')
+const endpointTesting = ref(false)
+const endpointSaving = ref(false)
+
+async function testEndpoint() {
+  if (!detail.value || !endpointInput.value.trim()) return
+  endpointTesting.value = true
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/endpoint/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: endpointInput.value.trim() }),
+    })
+    if (r.ok) ElMessage.success(`连接正常（${r.latencyMs}ms）`)
+    else ElMessage.error(r.message || '连不上')
+  } catch (e: any) {
+    ElMessage.error(e.message || '测试失败')
+  } finally {
+    endpointTesting.value = false
+  }
+}
+
+async function saveEndpoint() {
+  if (!detail.value || !endpointInput.value.trim()) return
+  endpointSaving.value = true
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/endpoint`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: endpointInput.value.trim() }),
+    })
+    if (r.ok) {
+      ElMessage.success(r.message || '已保存')
+      await openDetail({ id: detail.value.id })
+    } else {
+      ElMessage.error(r.message || '保存失败')
+    }
+  } catch (e: any) {
+    ElMessage.error(e.message || '保存失败')
+  } finally {
+    endpointSaving.value = false
+  }
+}
 
 const runtimeLabel = computed(() => {
   const m = detail.value?.manifest
@@ -313,10 +904,11 @@ const endpointRows = computed<{ label: string; value: string }[]>(() => {
   const m = d?.manifest
   if (!m) return []
   const rows: { label: string; value: string }[] = []
-  if (m.runtime === 'local' && m.local) {
-    if (m.local.endpointHint) rows.push({ label: '本地地址', value: m.local.endpointHint })
-    if (m.local.invoke) rows.push({ label: '调用路径', value: m.local.invoke })
-    if (m.local.health) rows.push({ label: '健康检查', value: m.local.health })
+  if (m.runtime === 'local') {
+    // 实例上真实填过的地址优先，没填过才退回 manifest 里的示例地址
+    rows.push({ label: '本地地址', value: d.endpoint || m.local?.endpointHint || '未配置' })
+    if (m.local?.invoke) rows.push({ label: '调用路径', value: m.local.invoke })
+    if (m.local?.health) rows.push({ label: '健康检查', value: m.local.health })
   }
   if (m.runtime === 'hosted' && (d.endpoint || m.hosted?.endpoint)) {
     rows.push({ label: '服务地址', value: d.endpoint || m.hosted.endpoint })
@@ -331,6 +923,14 @@ const examples = computed<string[]>(() => detail.value?.manifest?.intent?.exampl
 const actions = computed<any[]>(() => detail.value?.manifest?.actions || [])
 const catalogEntries = computed<any[]>(() => detail.value?.manifest?.catalog?.entries || [])
 const configFields = computed<any[]>(() => detail.value?.manifest?.config || [])
+
+/** 包内素材：catalog 里带 file 的条目，直接对应安装目录里的真实文件 */
+const assetsRows = computed<any[]>(() =>
+  (detail.value?.manifest?.catalog?.entries || [])
+    .filter((e: any) => e && e.file)
+    .map((e: any) => ({ name: e.value, file: e.file, durationMs: e.durationMs })),
+)
+
 
 const voiceText = computed(() => {
   const s = detail.value?.manifest?.voice?.strategy
@@ -363,12 +963,26 @@ function fmtDefault(row: any): string {
   return typeof v === 'boolean' ? (v ? '开' : '关') : String(v)
 }
 
-async function openDetail(row: any) {
+async function openDetail(row: any, focusConfig = false) {
   detailVisible.value = true
   detailLoading.value = true
   detail.value = null
+  versionsInfo.value = null
   try {
     detail.value = await call<any>(`/api/plugins/${encodeURIComponent(row.id)}`)
+    endpointInput.value =
+      detail.value?.endpoint || detail.value?.manifest?.local?.endpointHint || ''
+    // 版本信息单独一个接口：详情页要能立刻判断「能不能回滚」
+    versionsInfo.value = await call<any>(
+      `/api/plugins/${encodeURIComponent(row.id)}/versions`,
+    ).catch(() => null)
+    if (focusConfig) {
+      await nextTick()
+      // 抽屉内容有渲染延迟，等一帧再滚
+      window.setTimeout(() => {
+        configSection.value?.scrollIntoView({ block: 'start', behavior: 'smooth' })
+      }, 120)
+    }
   } catch (e: any) {
     ElMessage.error(e.message || '读取详情失败')
     detailVisible.value = false
@@ -385,7 +999,16 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
     ...init,
     headers: { 'X-QQ-Id': localStorage.getItem('activeQq') || '', ...(init.headers || {}) },
   })
-  if (!res.ok) throw new Error(`请求失败 ${res.status}`)
+  if (!res.ok) {
+    let msg = `请求失败 ${res.status}`
+    try {
+      const body = await res.json()
+      if (body?.message) msg = body.message
+    } catch {
+      // 非 JSON 响应（比如网关 502），保留状态码
+    }
+    throw new Error(msg)
+  }
   return (await res.json()) as T
 }
 
@@ -447,13 +1070,78 @@ async function confirmInstall() {
   }
 }
 
-async function toggle(row: any, botId: number, value: boolean) {
-  const action = value ? 'enable' : 'disable'
+/**
+ * 启用前的权限确认（§7.7）。
+ *
+ * <p>后端只回「清单 + 摘要」，用户在弹窗里看到的是具体域名、条数，
+ * 点确认后才带 digest 回来写库；取消则保持关闭。
+ */
+async function confirmPermissions(row: any, res: any): Promise<boolean> {
+  const perms: any[] = res.permissions || []
+  const children: any[] = [
+    h('p', { style: 'margin:0 0 10px;color:#606266;line-height:1.6' },
+      perms.length
+        ? `「${row.name}」要用到下面这些能力，确认后才会启用：`
+        : `确认启用「${row.name}」？`),
+  ]
+  for (const p of perms) {
+    children.push(h('div', {
+      style: 'padding:8px 10px;margin-bottom:8px;border-left:3px solid #e6a23c;'
+        + 'background:#fdf6ec;border-radius:4px',
+    }, [
+      h('div', { style: 'font-weight:600;margin-bottom:2px;color:#303133' }, p.label || p.key),
+      h('div', { style: 'color:#606266;font-size:12px;line-height:1.6' }, p.detail || ''),
+    ]))
+  }
+  children.push(h('p', { style: 'margin:10px 0 0;color:#909399;font-size:12px;line-height:1.6' },
+    '宿主只按上面写的范围放行：插件拿不到 QQ 号、群号和聊天记录。'
+    + '升级后如果权限有变化，会再次要求你确认。'))
   try {
-    await call(`/api/plugins/${encodeURIComponent(row.id)}/${action}?botId=${botId}`, { method: 'POST' })
-    if (value && !row.enabledFor.includes(botId)) row.enabledFor.push(botId)
-    if (!value) row.enabledFor = row.enabledFor.filter((id: number) => id !== botId)
-    ElMessage.success(value ? '已启用' : '已停用')
+    await ElMessageBox.confirm(h('div', null, children), '启用前确认', {
+      confirmButtonText: '我了解，启用',
+      cancelButtonText: '取消',
+      type: 'warning',
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function toggle(row: any, botId: number, value: boolean) {
+  const base = `/api/plugins/${encodeURIComponent(row.id)}`
+  try {
+    if (value) {
+      let res: any = await call<any>(`${base}/enable?botId=${botId}`, { method: 'POST' })
+      if (res?.privacyBlocked) {
+        ElMessage.warning(res.message || '隐私模式下不允许启用这个插件')
+        await load()
+        return
+      }
+      if (res?.needConfirm) {
+        const ok = await confirmPermissions(row, res)
+        if (!ok) {
+          await load()
+          return
+        }
+        res = await call<any>(
+          `${base}/enable?botId=${botId}&ack=${encodeURIComponent(res.digest)}`,
+          { method: 'POST' },
+        )
+        if (!res?.ok) {
+          ElMessage.error(res?.message || '启用失败')
+          await load()
+          return
+        }
+      }
+      if (!row.enabledFor.includes(botId)) row.enabledFor.push(botId)
+      ElMessage.success('已启用')
+    } else {
+      await call(`${base}/disable?botId=${botId}`, { method: 'POST' })
+      row.enabledFor = row.enabledFor.filter((id: number) => id !== botId)
+      ElMessage.success('已停用')
+    }
+    if (detailVisible.value && detail.value?.id === row.id) await openDetail(row)
   } catch (e: any) {
     ElMessage.error(e.message || '操作失败')
     await load()
@@ -479,7 +1167,10 @@ async function uninstall(row: any) {
   }
 }
 
-onMounted(load)
+onMounted(() => {
+  load()
+  loadStore()
+})
 </script>
 
 <style scoped>
@@ -487,6 +1178,9 @@ onMounted(load)
   display: flex;
   flex-direction: column;
   gap: 16px;
+}
+.plugin-tabs :deep(.el-tabs__header) {
+  margin-bottom: 14px;
 }
 .card {
   padding: 18px 20px;
@@ -591,6 +1285,63 @@ onMounted(load)
   font-weight: 600;
   color: var(--el-text-color-regular);
 }
+/* 权限清单：左侧色条表示风险等级，用户扫一眼就知道哪条最该在意 */
+.perm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.perm-item {
+  padding: 8px 10px;
+  border-left: 3px solid var(--el-color-info);
+  background: var(--el-fill-color-lighter);
+  border-radius: 4px;
+}
+.perm-item.lv-medium {
+  border-left-color: var(--el-color-warning);
+}
+.perm-item.lv-high {
+  border-left-color: var(--el-color-danger);
+}
+.perm-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.perm-detail {
+  margin-top: 2px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.ack-table {
+  margin-top: 10px;
+}
+.version-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+}
+.version-actions .muted {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.sub-head {
+  margin: 16px 0 8px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--el-text-color-secondary);
+}
+.endpoint-editor {
+  margin-top: 10px;
+}
+.endpoint-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
 .detail-note {
   margin: 8px 0 0;
   font-size: 12px;
@@ -632,5 +1383,22 @@ onMounted(load)
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 6px;
+}
+
+.publish-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.changelog {
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+  margin: 0;
+  font-family: Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
 }
 </style>

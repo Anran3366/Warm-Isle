@@ -35,6 +35,8 @@ public record PluginManifest(
         Permissions permissions,
         Catalog catalog,
         PromptSpec prompt,
+        Map<String, String> data,
+        List<String> variables,
         MemorySpec memory,
         Quota quota,
         VoiceSpec voice,
@@ -42,22 +44,22 @@ public record PluginManifest(
         String changelog) {
 
     @JsonIgnore
-    public boolean isData() {
+    public boolean usesData() {
         return "data".equals(runtime);
     }
 
     @JsonIgnore
-    public boolean isPrompt() {
+    public boolean usesPrompt() {
         return "prompt".equals(runtime);
     }
 
     @JsonIgnore
-    public boolean isHosted() {
+    public boolean usesHosted() {
         return "hosted".equals(runtime);
     }
 
     @JsonIgnore
-    public boolean isLocal() {
+    public boolean usesLocal() {
         return "local".equals(runtime);
     }
 
@@ -207,6 +209,7 @@ public record PluginManifest(
     public record Entry(String value, List<String> aliases, String file, Long durationMs) {
     }
 
+    /** prompt 型：system 是包内模板文件相对路径；模板渲染后只进 user 消息（§10.6） */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PromptSpec(String system, Integer maxTokens, Double temperature) {
     }

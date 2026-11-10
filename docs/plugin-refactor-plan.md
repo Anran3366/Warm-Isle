@@ -1,10 +1,12 @@
 # 暖屿能力插件改造方案
 
 > 版本：v1（2026-11-06）
-> 状态：待评审，未开始编码
+> 状态：M0–M4 已实现并上线（2026-11-10）；本文保留为改造记录，最新契约以 `docs/plugin-store-v2.3.md` 和 `docs/plugin-dev-manual-v2.3.md` 为准
 > 关联文档：
 > - `docs/plugin-io-contract.md` —— **出入参契约**（插件收什么、返回什么、每个字段的框架落点），写代码时对照这份
-> - `docs/plugin-store-design.md` —— 记录设计动机与早期推演（部分结论已被本方案修正）
+> - `docs/plugin-store-v2.3.md` —— 当前线上实现：开放发布、集中审核、四类 runtime、密钥轮换
+> - `docs/plugin-dev-manual-v2.3.md` —— 面向作者的完整开发手册
+> - `docs/plugin-store-design.md` —— 早期设计动机与推演（部分结论已被修正）
 > - `docs/plugin-dev-spec.md` —— 面向第三方作者的强制性规范（本方案是其宿主侧实现依据）
 
 ---

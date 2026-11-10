@@ -6,6 +6,7 @@ import com.qqbot.plugin.model.PluginManifest;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -144,7 +145,10 @@ public final class ManifestValidator {
     }
 
     private static void validateRuntime(PluginManifest m, List<ManifestIssue> issues) {
-        if (m.isHosted()) {
+        if (m.usesPrompt()) {
+            validatePrompt(m, issues);
+        }
+        if (m.usesHosted()) {
             if (m.hosted() == null || m.hosted().endpoint() == null
                     || !m.hosted().endpoint().startsWith("https://")) {
                 issues.add(ManifestIssue.of("hosted.endpoint", "ENDPOINT_NOT_HTTPS",
@@ -160,7 +164,7 @@ public final class ManifestValidator {
                 issues.add(ManifestIssue.of("hosted.health", "HEALTH_MISSING", "hosted.health 必填"));
             }
         }
-        if (m.isLocal()) {
+        if (m.usesLocal()) {
             if (m.local() == null || m.local().setup() == null || m.local().setup().isBlank()) {
                 issues.add(ManifestIssue.of("local.setup", "SETUP_MISSING",
                         "local 型必须提供 SETUP.md 并在 manifest 中声明"));
@@ -180,6 +184,79 @@ public final class ManifestValidator {
         if (!audio && strategy != null) {
             issues.add(ManifestIssue.of("voice.strategy", "VOICE_STRATEGY_UNUSED",
                     "没有 audio 输出时不需要 voice.strategy"));
+        }
+    }
+
+    /**
+     * prompt 型校验（§10.6）：模板路径、token/温度上限、data 素材引用、变量白名单。
+     *
+     * <p>变量只允许三类来源：宿主内置（{@code date} / {@code profile}）、action 参数、
+     * {@code data} 里声明的包内素材键。模板里的占位符在安装时还会再对一遍（防手写错）。
+     */
+    private static void validatePrompt(PluginManifest m, List<ManifestIssue> issues) {
+        PluginManifest.PromptSpec spec = m.prompt();
+        if (spec == null || spec.system() == null || spec.system().isBlank()) {
+            issues.add(ManifestIssue.of("prompt.system", "PROMPT_TEMPLATE_MISSING",
+                    "prompt 型必须声明 prompt.system（包内模板文件路径）"));
+        } else {
+            String p = spec.system();
+            if (p.contains("..") || p.startsWith("/") || p.contains(":")) {
+                issues.add(ManifestIssue.of("prompt.system", "BAD_TEMPLATE_PATH",
+                        "模板路径必须是包内相对路径"));
+            } else if (!p.endsWith(".md") && !p.endsWith(".txt")) {
+                issues.add(ManifestIssue.of("prompt.system", "BAD_TEMPLATE_TYPE",
+                        "模板只支持 .md / .txt"));
+            }
+        }
+        if (spec != null && spec.maxTokens() != null
+                && (spec.maxTokens() < 100 || spec.maxTokens() > 1000)) {
+            issues.add(ManifestIssue.of("prompt.maxTokens", "BAD_MAX_TOKENS",
+                    "prompt.maxTokens 需在 100–1000 之间（单次调用封顶 1000 tokens）"));
+        }
+        if (spec != null && spec.temperature() != null
+                && (spec.temperature() < 0 || spec.temperature() > 2)) {
+            issues.add(ManifestIssue.of("prompt.temperature", "BAD_TEMPERATURE",
+                    "prompt.temperature 需在 0–2 之间"));
+        }
+        Pattern name = Pattern.compile("^[a-z][a-z0-9_]{0,30}$");
+        Set<String> allowed = new LinkedHashSet<>(Set.of("date", "profile"));
+        if (m.actions() != null) {
+            for (PluginManifest.Action a : m.actions()) {
+                if (a != null && a.params() != null) {
+                    allowed.addAll(a.params().keySet());
+                }
+            }
+        }
+        if (m.data() != null) {
+            for (Map.Entry<String, String> e : m.data().entrySet()) {
+                if (e.getKey() == null || !name.matcher(e.getKey()).matches()) {
+                    issues.add(ManifestIssue.of("data." + e.getKey(), "BAD_DATA_KEY",
+                            "data 键需匹配 ^[a-z][a-z0-9_]{0,30}$"));
+                    continue;
+                }
+                String path = e.getValue();
+                if (path == null || path.isBlank() || path.contains("..")
+                        || path.startsWith("/") || path.contains(":")) {
+                    issues.add(ManifestIssue.of("data." + e.getKey(), "BAD_DATA_PATH",
+                            "data 素材必须是包内相对路径"));
+                } else if (!path.endsWith(".json") && !path.endsWith(".md")
+                        && !path.endsWith(".txt") && !path.endsWith(".csv")) {
+                    issues.add(ManifestIssue.of("data." + e.getKey(), "BAD_DATA_TYPE",
+                            "data 素材只支持 .json / .md / .txt / .csv"));
+                }
+                allowed.add(e.getKey());
+            }
+        }
+        if (m.variables() != null) {
+            for (String v : m.variables()) {
+                if (v == null || !name.matcher(v).matches()) {
+                    issues.add(ManifestIssue.of("variables", "BAD_VARIABLE",
+                            "变量名需匹配 ^[a-z][a-z0-9_]{0,30}$: " + v));
+                } else if (!allowed.contains(v)) {
+                    issues.add(ManifestIssue.of("variables", "VARIABLE_NOT_ALLOWED",
+                            "变量不在白名单（date / profile / action 参数 / data 键）: " + v));
+                }
+            }
         }
     }
 

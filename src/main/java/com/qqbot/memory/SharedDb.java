@@ -47,6 +47,20 @@ public class SharedDb {
                 for (String ddl : com.qqbot.plugin.PluginSchema.INSTANCE_DDL) {
                     s.execute(ddl);
                 }
+                // CREATE TABLE IF NOT EXISTS 不会给老库补列：升级/回滚要用的两列单独加
+                for (String stmt : new String[]{
+                        "ALTER TABLE installed_plugins ADD COLUMN prev_version TEXT",
+                        "ALTER TABLE installed_plugins ADD COLUMN prev_sha256 TEXT",
+                        "ALTER TABLE installed_plugins ADD COLUMN remote_version TEXT",
+                        "ALTER TABLE installed_plugins ADD COLUMN remote_status TEXT",
+                        "ALTER TABLE installed_plugins ADD COLUMN remote_checked_at TEXT"
+                }) {
+                    try {
+                        s.execute(stmt);
+                    } catch (Exception ignored) {
+                        // 列已存在
+                    }
+                }
                 try {
                     s.execute("ALTER TABLE knowledge_docs ADD COLUMN parse_type TEXT NOT NULL DEFAULT 'style'");
                 } catch (Exception ignored) {

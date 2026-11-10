@@ -57,6 +57,24 @@ curl -s -b /tmp/pj.txt -X POST \
 成功标志：日志 `插件注册表已加载: 1 个，意图索引 6 条`，
 落盘 `/opt/qqbot-src/deploy/linux/data/qqbot/plugins/menran.sing/1.0.0/`。
 
+## 3.1 商店验签（不配就看不到商店）
+
+商店的 `index.json` / `revocations.json` 用 Ed25519 签名，宿主默认 `PLUGIN_STORE_SIGNATURE_REQUIRED=true`。
+**公钥为空时商店响应会被 fail-closed 拒绝**，后台商店页只会显示不可用。
+
+```bash
+# 从商店拿公钥（SPKI DER 的 base64）
+curl -s https://store.mziran.cn/api/v1/pubkey
+
+# 写进实例 .env，再 up -d qqbot
+sudo tee -a /opt/qqbot-src/deploy/linux/.env <<'EOF'
+PLUGIN_STORE_PUBLIC_KEY=<上面的 base64>
+PLUGIN_STORE_SIGNATURE_REQUIRED=true
+EOF
+```
+
+自建商店换自己的公钥；只做本地 zip 安装时可把 `PLUGIN_STORE_URL` 置空，不配公钥也不影响本地安装。
+
 ## 4. 回滚（1 分钟内）
 
 ```bash
@@ -71,11 +89,20 @@ cd deploy/linux && sudo docker compose build qqbot && sudo docker compose up -d 
 
 ## 5. 必须知道的坑
 
-1. **自动部署会覆盖这次上线**。`qqbot-autodeploy.timer` 每 5 分钟检查 Gitee，
-   一旦 main 有新提交就用源码重建生产——那份源码里**没有插件代码**，插件会消失
-   （`PLUGIN_ENABLED=true` 仍在，但所有插件类不存在，链路空转，不影响聊天）。
-   要长期保留，必须把 `feat/plugin-store` 合并进 Gitee main 再推。
+1. **自动部署已关闭**：`qqbot-autodeploy.timer` 当前为 disabled，不会覆盖线上。
+   但仍要注意：生产跑的是手动构建的 jar，不是 Gitee main 自动源码。
 2. **`seedDefaultAccount()` 硬编码过 `ws://napcat:3001`**。多实例部署时新实例会连到
    生产的 NapCat，已改为读 `NAPCAT_CONTAINER` / `NAPCAT_INNER_WS_URL`（默认值不变）。
-3. **音频走 base64**，不依赖 qqbot 与 NapCat 共享卷；单条约 2.3MB，`wsproxy` 128m 够用。
+3. **音频走 base64**，不依赖 qqbot 与 NapCat 共享卷；单条上限 1MB（base64 后约 1.4MB），`wsproxy` 128m 够用。
 4. 插件语音与日常语音**共用**每日 3 条额度，且执行前预占，失败释放。
+
+
+## 6. 2026-11-10 更新（插件商店 v2.3）
+
+- 商店：`store.mziran.cn`，开放发布 + A 集中审核；实例后台「上架插件 / 上架审核」；无作者账号。
+- 实例：固定官方商店地址与公钥，验签强制开启；审核/发布代理走 `PLUGIN_STORE_ADMIN_URL`（仅 A）。
+- 插件：唱歌包 1.0.2，补「我要听歌」「想听歌」示例；商店、实例均为 1.0.2。
+- 更新可见性：已安装列表可升级、changelog、导航角标；hosted/local `/health` 版本巡检（30 分钟）。
+- 密钥轮换：`scripts/rotate-key.mjs` + `/api/v1/keys/rotation`，实例自动采纳。
+- 协议端：NapCat 与 SnowLuma 同级，按账号任选，没有默认主协议端。
+- 详细设计：`docs/plugin-store-v2.3.md`；作者手册：`docs/plugin-dev-manual-v2.3.md`。

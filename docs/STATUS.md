@@ -1,6 +1,6 @@
 # 项目现状（STATUS）
 
-> 最后更新：2026-11-06 10:30
+> 最后更新：2026-11-10 17:00
 > 线上：mziran.cn（个人主页）/ web.mziran.cn（官网）/ bot.mziran.cn（后台）
 > 备案：宁ICP备2026004264号-1
 > 未完成事项：见 `docs/UNFINISHED.md`
@@ -20,7 +20,8 @@
 | 回复指引库 | ✅ | 45 个常见场景（生病/加班/失眠/失恋/被催婚/缺钱…）各一条「怎么接 + 别怎么接」，入库为 `parse_type=raw`，检索时关键词粗排 + 向量重排（余弦 <0.40 丢弃） |
 | 风格语料 | ✅ | `muice-style.txt` 620 条 + `lccc-style.txt` 4000 条，共 4620 条 style；只做台词风格轮换，不参与知识检索 |
 | 官网统计接口 | ✅ | `GET /api/public/memory-stats`（免登录、60 秒缓存、只返回聚合数字）给官网星图实时取数量；CORS 只放开 `/api/public/**` |
-| 相关文章（blog） | ✅ | `web.mziran.cn/blog/`：论坛式列表 + MD 阅读页；密码上传（front-matter 解析）；阅读量（同 IP 同日去重）；sitemap/RSS/JSON-LD。服务 `warm-isle-blog`（Node，127.0.0.1:3300，专用用户 blogapp）；掘金连载 12 篇已导入 |
+| 相关文章（blog） | ✅ | `web.mziran.cn/blog/`：论坛式列表 + MD 阅读页；密码上传（front-matter 解析）；阅读量（同 IP 同日去重）；sitemap/RSS/JSON-LD。服务 `warm-isle-blog`（Node，127.0.0.1:3300，专用用户 blogapp）；掘金连载 12 篇 + 手册/项目介绍 21 篇，共 33 篇 |
+| 插件商店 | ✅ | 官方商店 A 审核分发，B/C/D 只读已审核索引；data/prompt/hosted/local 四类 runtime；Ed25519 验签 + 密钥轮换；已安装可升级、changelog、hosted/local 服务版本巡检；唱歌包 1.0.2 |
 | 主动消息 | ✅ | 按「机器人 × 聊天对象」；早安/晚安/沉默/跟进/情感记忆 |
 | 知识库 | ✅ 公用 | 所有账号共享；支持生成人设 / 台词风格 / 仅入库 |
 | 表情包 | ✅ 公用 | 自动学习与发送 |

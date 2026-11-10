@@ -27,7 +27,7 @@ Caddy :80 ─────>│ HTTP API（按 X-Bot-Id 切库）              │
                 └──────────────────────────────────────────┘
 ```
 
-- 每个机器人账号一个独立的 **NapCat 容器**（独立端口、独立数据目录）；
+- 每个机器人账号一个独立的 **协议端容器**（NapCat 或 SnowLuma，独立端口、独立数据目录）；
 - qqbot 进程内维护多条 WebSocket，消息按账号路由；
 - **数据隔离用「每个账号一个 SQLite 文件」**，而不是给所有表加 `bot_id` 列：
   - 改动面小，查询语句完全不用动；
@@ -81,7 +81,7 @@ CREATE TABLE bot_accounts (
 | `OneBotClient` | 从单例 Bean 改为工厂创建，持有 botId 与 wsUrl |
 | `OneBotRegistry` | 管理 Map<qq, client>，启动时按 `bot_accounts` 连接，支持动态添加/移除 |
 | `MessageDispatcher` | `onEvent(botId, event)`，异步任务带上下文 |
-| `AccountService` | 创建/启动/停止 NapCat 容器（Docker API），分配端口 |
+| `AccountService` | 创建/启动/停止协议端容器（NapCat 或 SnowLuma，Docker API），分配端口 |
 | 定时任务 | 主动消息、记忆抽取、知识库处理按账号循环 |
 | 备份脚本 | 改为打包 `global.db` + `bots/` |
 
@@ -97,7 +97,7 @@ CREATE TABLE bot_accounts (
 
 ## 6. 资源估算
 
-| 账号数 | NapCat 内存 | qqbot | guard | 合计 |
+| 账号数 | 协议端内存 | qqbot | guard | 合计 |
 |---|---|---|---|---|
 | 1 | ~250MB | ~500MB | ~1.1GB | ~1.9GB |
 | 3 | ~750MB | ~550MB | ~1.1GB | ~2.4GB |
@@ -108,7 +108,7 @@ CREATE TABLE bot_accounts (
 
 1. **数据隔离**：`GlobalDb` + `Db` 按上下文切库 + 旧库迁移（1 天）
 2. **运行时多连接**：`OneBotClient` 改造 + `OneBotRegistry`（1 天）
-3. **容器编排**：动态创建 NapCat、端口分配、共享二维码目录（1 天）
+3. **容器编排**：动态创建协议端容器（NapCat / SnowLuma）、端口分配、共享二维码目录（1 天）
 4. **前端多账号**：请求头、切换器、账号页（1 天）
 5. **回归与上线**：单账号行为不变，逐步添加第二账号验证（0.5 天）
 

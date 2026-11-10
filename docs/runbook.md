@@ -11,7 +11,7 @@
 | 公网入口 | `http://110.42.203.207:80` | Caddy 反代到容器 `qqbot:8080` |
 | 后端 + 后台 | 容器 `qqbot` → 8080 | Spring Boot，jar 在 `/app/app.jar` |
 | 图片预筛 | 容器 `imageguard` → 8081 | FastAPI + ONNX（CPU） |
-| NapCat | 容器 `napcat`、`napcat-<id>` | 每个机器人号一个，OneBot WS 3001/3002… |
+| 协议端 | NapCat 或 SnowLuma；容器 `napcat`/`napcat-<id>` 或 `snowluma-<id>` | 每个机器人号一个，OneBot WS 按实际配置 |
 | 数据 | `deploy/linux/data/qqbot/` | `global.db` / `shared.db` / `bots/*.db` / emoji / voice / knowledge |
 | 日志 | `deploy/linux/data/logs/` | 容器日志 + 应用日志，30 天归档 |
 | 配置 | `deploy/linux/.env` | 不入库；改完需重启 `qqbot` |
@@ -180,7 +180,7 @@ bash deploy/linux/prune.sh     # 悬空镜像 + 构建缓存（保留 2G）
 建议：每次部署后跑一次；或每周一次。注意不要用 `docker system prune -a --volumes`，
 它会删掉未使用的镜像和卷（napcat、snowluma 这类重新拉取要很久）。
 
-## 13. NapCat 稳定性（掉线排查）
+## 13. 协议端稳定性（以 NapCat 为例）
 
 ### 先分清三种“断”
 
