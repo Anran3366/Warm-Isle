@@ -138,8 +138,9 @@ public class MessageStore {
     }
 
     public List<ChatMessage> recent(long qqId, int limit) {
+        // 'progress' 是插件的异步占位回复（ackText），不进对话历史，否则模型会照抄这个格式
         String sql = "SELECT role, content FROM messages WHERE qq_id=?"
-                + " AND kind NOT IN ('voice-test','emoji-test') ORDER BY id DESC LIMIT ?";
+                + " AND kind NOT IN ('voice-test','emoji-test','progress') ORDER BY id DESC LIMIT ?";
         List<ChatMessage> list = new ArrayList<>();
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
             ps.setLong(1, qqId);

@@ -646,7 +646,8 @@ public class MemoryStore {
     /**
      * 超过 500 条时挤掉一批。
      *
-     * <p>淘汰顺序很关键：插件写的记录（{@code source='plugin'}）排在用户记忆前面。
+     * <p>淘汰顺序很关键：插件写的记录（{@code source} 以 {@code plugin} 开头，如
+     * {@code plugin:menran.sing}）排在用户记忆前面。
      * 旧实现只按 {@code strength ASC, last_confirmed ASC} 挑，而插件刚写的记录
      * {@code strength=1.0} 永远排在被淘汰队列末尾 —— 最后被挤掉的恰恰是用户最老、
      * 最久没聊、也最珍贵的记忆。插件留下的是流水，用户留下的是他这个人。
@@ -664,7 +665,7 @@ public class MemoryStore {
         update("UPDATE memories SET status='archived' WHERE id IN ("
                 + "SELECT id FROM memories WHERE qq_id=? AND status='active' AND pinned=0 "
                 + "AND follow_up_state<>'pending' "
-                + "ORDER BY (CASE WHEN source='plugin' THEN 0 ELSE 1 END), "
+                + "ORDER BY (CASE WHEN source LIKE 'plugin%' THEN 0 ELSE 1 END), "
                 + "strength ASC, last_confirmed ASC LIMIT ?)", qqId, overflow);
     }
 

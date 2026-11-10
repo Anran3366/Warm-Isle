@@ -46,6 +46,7 @@ public class MessageDispatcher {
     private final com.qqbot.meme.MemeService memeService;
     private final com.qqbot.voice.ChatVoiceReplier chatVoice;
     private final com.qqbot.chat.MediaPlanner mediaPlanner;
+    private final com.qqbot.plugin.PluginGateway plugins;
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
     private final com.qqbot.settings.AccessService access;
@@ -91,7 +92,8 @@ public class MessageDispatcher {
                              com.qqbot.meme.MemeService memeService,
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
-                             com.qqbot.settings.AccessService access) {
+                             com.qqbot.settings.AccessService access,
+                             com.qqbot.plugin.PluginGateway plugins) {
         this.chatService = chatService;
         this.registry = registry;
         this.proactive = proactive;
@@ -114,6 +116,7 @@ public class MessageDispatcher {
         this.props = props;
         this.whitelist = whitelist;
         this.access = access;
+        this.plugins = plugins;
     }
 
     public void onEvent(long botId, JsonNode event) {
@@ -280,6 +283,10 @@ public class MessageDispatcher {
                 moods.observe(userId, userText);
                 moodJudge.judge(userId, userText);
                 emotional.observe(userId, userText);
+                // 插件钩子：命中就短路，不发多余文字、媒体计划也不再跑（设计文档 §8.5）
+                if (plugins.tryHandle(botId, userId, userText, userKind)) {
+                    return;
+                }
                 // 先判断这条要不要带媒体，再让正文带着这个结论生成
                 com.qqbot.chat.MediaPlanner.Plan mediaPlan =
                         mediaPlanner.plan(userId, userText);

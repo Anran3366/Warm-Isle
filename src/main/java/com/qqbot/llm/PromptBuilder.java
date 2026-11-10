@@ -50,6 +50,10 @@ public class PromptBuilder {
     private final com.qqbot.chat.LifeEventService lifeEvents;
     private final com.qqbot.memory.MessageStore messages;
 
+    /** 插件能力清单；插件未启用时这个 bean 也存在但直接返回空串 */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.qqbot.plugin.registry.CapabilityPrompt capabilityPrompt;
+
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
                          com.qqbot.chat.FamiliarityService familiarity,
                          com.qqbot.chat.LifeEventService lifeEvents,
@@ -112,6 +116,13 @@ public class PromptBuilder {
         String adaptive = adaptiveHint(userText);
         String timeHint = timeGapHint(gapMinutes);
         String mediaHint = mediaHint(mediaPlan);
+        // 能力清单按需注入（问「你会什么」或刚启用插件时）；未启用插件时为空串，prompt 不变
+        String capabilityBlock = "";
+        try {
+            capabilityBlock = capabilityPrompt == null ? "" : capabilityPrompt.forMessage(userId, userText);
+        } catch (Exception ignored) {
+            // 插件能力清单失败不影响正常对话
+        }
 
         String rulesText = SPEAKING_RULES;
         if (dynamic) {
@@ -132,6 +143,7 @@ public class PromptBuilder {
                 + (adaptive.isEmpty() ? "" : "\n" + adaptive)
                 + (timeHint.isEmpty() ? "" : "\n" + timeHint)
                 + (mediaHint.isEmpty() ? "" : "\n" + mediaHint)
+                + (capabilityBlock.isEmpty() ? "" : "\n\n" + capabilityBlock)
                 + (memoryBlock.isEmpty()
                         ? (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
                         : "\n\n" + memoryBlock)
@@ -206,8 +218,10 @@ public class PromptBuilder {
         String c = m.content().trim();
         // v2 会存「（我发了一张表情包：…）」，这类也不能作为对话历史喂回去，
         // 否则模型会照着这个格式写，最后把括号当台词发给用户
+        // 插件代发的媒体同理：「（唱了…」「（播放了…」
         return c.startsWith("（表情包") || c.startsWith("（我发了一张表情包")
-                || c.startsWith("（语音") || c.startsWith("（表情包缺失）");
+                || c.startsWith("（语音") || c.startsWith("（表情包缺失）")
+                || c.startsWith("（唱了") || c.startsWith("（播放了");
     }
 
     private static final String SPEAKING_RULES = """

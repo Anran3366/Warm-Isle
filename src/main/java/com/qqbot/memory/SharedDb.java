@@ -43,6 +43,10 @@ public class SharedDb {
                 for (String ddl : Db.SCHEMA) {
                     s.execute(ddl);
                 }
+                // 插件实例级表只建在 shared.db；绝不能塞进 Db.SCHEMA（会被每个 bot 库复制）
+                for (String ddl : com.qqbot.plugin.PluginSchema.INSTANCE_DDL) {
+                    s.execute(ddl);
+                }
                 try {
                     s.execute("ALTER TABLE knowledge_docs ADD COLUMN parse_type TEXT NOT NULL DEFAULT 'style'");
                 } catch (Exception ignored) {

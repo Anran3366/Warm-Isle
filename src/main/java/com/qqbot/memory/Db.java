@@ -492,6 +492,10 @@ public class Db {
                 for (String ddl : SCHEMA) {
                     s.execute(ddl);
                 }
+                // 插件账号级表只建在每个 bot 库；不动 SCHEMA（SharedDb 会整组复用）
+                for (String ddl : com.qqbot.plugin.PluginSchema.BOT_DDL) {
+                    s.execute(ddl);
+                }
                 s.execute("CREATE TABLE IF NOT EXISTS schema_migrations("
                         + "version INTEGER PRIMARY KEY, applied_at TEXT)");
                 for (int i = 0; i < MIGRATIONS.length; i++) {

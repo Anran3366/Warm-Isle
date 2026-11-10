@@ -151,6 +151,7 @@ const menuItems = [
   { path: '/review', icon: 'TrendCharts', label: '每日复盘' },
   { path: '/expression', icon: 'MagicStick', label: '人格表达' },
   { path: '/topic-block', icon: 'CircleClose', label: '话题屏蔽' },
+  { path: '/plugins', icon: 'Grid', label: '能力插件' },
   { path: '/settings', icon: 'Setting', label: '设置' },
   { path: '/logs', icon: 'Document', label: '日志' },
   { path: '/about', icon: 'InfoFilled', label: '关于' }
@@ -170,6 +171,7 @@ const routeLoaders: Record<string, () => Promise<any>> = {
   '/cost': () => import('@/views/CostView.vue'),
   '/expression': () => import('@/views/ExpressionView.vue'),
   '/topic-block': () => import('@/views/TopicBlockView.vue'),
+  '/plugins': () => import('@/views/PluginsView.vue'),
   '/settings': () => import('@/views/SettingsView.vue'),
   '/logs': () => import('@/views/LogsView.vue'),
   '/about': () => import('@/views/AboutView.vue')
@@ -198,6 +200,7 @@ const routeToComponent: Record<string, string> = {
   review: 'ReviewView',
   expression: 'ExpressionView',
   'topic-block': 'TopicBlockView',
+  plugins: 'PluginsView',
   settings: 'SettingsView',
   logs: 'LogsView',
   about: 'AboutView'

@@ -26,6 +26,7 @@ const router = createRouter({
         { path: 'relation', name: 'relation', component: () => import('@/views/RelationView.vue'), meta: { title: '关系与心情' } },
         { path: 'expression', name: 'expression', component: () => import('@/views/ExpressionView.vue'), meta: { title: '人格表达' } },
         { path: 'topic-block', name: 'topic-block', component: () => import('@/views/TopicBlockView.vue'), meta: { title: '话题屏蔽' } },
+        { path: 'plugins', name: 'plugins', component: () => import('@/views/PluginsView.vue'), meta: { title: '能力插件' } },
         { path: 'settings', name: 'settings', component: () => import('@/views/SettingsView.vue'), meta: { title: '设置' } },
         { path: 'logs', name: 'logs', component: () => import('@/views/LogsView.vue'), meta: { title: '日志' } },
         { path: 'about', name: 'about', component: () => import('@/views/AboutView.vue'), meta: { title: '关于' } },

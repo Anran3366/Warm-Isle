@@ -529,6 +529,28 @@ public class OneBotClient {
         }
     }
 
+    /**
+     * 同步发送私聊语音，返回协议端是否接受。
+     * 供「必须知道结果」的路径使用（插件音频先发后写记忆）；
+     * 原有 {@link #sendPrivateRecord} 保持单向发送不变，现有语音链路不受影响。
+     */
+    public boolean sendPrivateRecordSync(long userId, byte[] audio, long timeoutMs) {
+        try {
+            ObjectNode params = mapper.createObjectNode();
+            params.put("user_id", userId);
+            ArrayNode message = params.putArray("message");
+            ObjectNode seg = message.addObject();
+            seg.put("type", "record");
+            String b64 = java.util.Base64.getEncoder().encodeToString(audio);
+            seg.putObject("data").put("file", "base64://" + b64);
+            callAction("send_private_msg", params, timeoutMs);
+            return true;
+        } catch (Exception e) {
+            log.error("同步发送语音给 {} 失败: {}", userId, e.getMessage());
+            return false;
+        }
+    }
+
     private synchronized void send(ObjectNode node) throws Exception {
         WebSocketSession s = session;
         if (s == null || !s.isOpen()) {
