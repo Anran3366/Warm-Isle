@@ -72,9 +72,11 @@ public class PluginTaskRunner {
         if (running.containsKey(key)) {
             return;
         }
-        String base = executor.baseUrl(plugin);
-        if (base == null) {
-            fail(botId, onFail, "UNAVAILABLE", null);
+        String base;
+        try {
+            base = executor.checkedBase(plugin);
+        } catch (DataExecutor.PluginException e) {
+            fail(botId, onFail, e.code(), e.userHint());
             return;
         }
         URI target = HostedExecutor.append(base, "/v1/tasks/" + taskId);

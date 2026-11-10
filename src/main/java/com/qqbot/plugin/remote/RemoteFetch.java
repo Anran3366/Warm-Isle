@@ -143,8 +143,57 @@ public class RemoteFetch {
         }
     }
 
+    /**
+     * hosted/local 的「调用入口」校验：输出 URL 有 fetch 的白名单/公网校验，
+     * 但 invoke 的 endpoint 过去完全绕过了这一层。每次调用前都要过这里。
+     *
+     * @return 错误文案；null 表示可以请求
+     */
+    public static String checkEndpoint(String base, boolean allowPrivate, List<String> allowedHosts) {
+        URI uri;
+        try {
+            uri = URI.create(base == null ? "" : base.trim());
+        } catch (Exception e) {
+            return "插件服务地址格式不对";
+        }
+        String scheme = uri.getScheme() == null ? "" : uri.getScheme().toLowerCase(Locale.ROOT);
+        if (allowPrivate) {
+            if (!scheme.equals("http") && !scheme.equals("https")) {
+                return "本地插件地址必须是 http(s)";
+            }
+        } else if (!scheme.equals("https")) {
+            return "hosted 插件地址必须是 https";
+        }
+        if (uri.getUserInfo() != null) {
+            return "插件服务地址不允许带用户名密码";
+        }
+        String host = uri.getHost();
+        if (host == null || host.isBlank()) {
+            return "插件服务地址缺少主机名";
+        }
+        if (!allowPrivate) {
+            int port = uri.getPort();
+            if (port != -1 && port != 443) {
+                return "hosted 插件入口只允许 443 端口";
+            }
+            if (!hostAllowed(host, allowedHosts)) {
+                return "hosted 插件入口域名不在 manifest 出站白名单里";
+            }
+            String reason = publicOnly(host);
+            if (reason != null) {
+                return reason;
+            }
+        } else {
+            String reason = localReject(host);
+            if (reason != null) {
+                return reason;
+            }
+        }
+        return null;
+    }
+
     /** 域名白名单：精确匹配，或 {@code *.example.com} / {@code .example.com} 后缀匹配 */
-    static boolean hostAllowed(String rawHost, List<String> allowedHosts) {
+    public static boolean hostAllowed(String rawHost, List<String> allowedHosts) {
         if (allowedHosts == null || allowedHosts.isEmpty() || rawHost == null) {
             return false;
         }
@@ -181,7 +230,7 @@ public class RemoteFetch {
     }
 
     /** 公网校验：任何一条解析结果落在内网/环回/链路本地/组播都不放行 */
-    static String publicOnly(String host) {
+    public static String publicOnly(String host) {
         InetAddress[] addrs;
         try {
             addrs = InetAddress.getAllByName(host);
@@ -207,7 +256,7 @@ public class RemoteFetch {
     }
 
     /** local 型：允许私网，但绝不允许云元数据 / 链路本地 */
-    static String localReject(String host) {
+    public static String localReject(String host) {
         String lower = host.toLowerCase(Locale.ROOT);
         if (lower.equals("metadata") || lower.equals("metadata.google.internal")) {
             return "不允许访问云元数据地址";

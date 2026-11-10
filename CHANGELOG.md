@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-10 17:40
+
+- 设备：dev-machine · macOS · user · DSH Agent
+- 变更：安全加固——后台登录/扫码授权失败节流（5 次/15 分钟，全局兜底），
+  二维码过期后不可 approve/claim；hosted/local 的 invoke 入口增加公网/私网/元数据
+  SSRF 校验，异步任务轮询与健康巡检复用同一检查
+- 影响：后端 / 安全 / 插件
+- 提交：本次
+
 ## 2026-11-10 17:35
 
 - 设备：dev-machine · macOS · user · DSH Agent

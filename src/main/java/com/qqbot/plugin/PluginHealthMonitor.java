@@ -106,8 +106,9 @@ public class PluginHealthMonitor {
         String now = LocalDateTime.now().format(TS);
         String base = null;
         String health = "/health";
+        PluginManifest m = null;
         try {
-            PluginManifest m = mapper.readValue(manifestJson, PluginManifest.class);
+            m = mapper.readValue(manifestJson, PluginManifest.class);
             if (m.usesLocal()) {
                 base = endpoint;
                 if (m.local() != null && m.local().health() != null) health = m.local().health();
@@ -118,8 +119,16 @@ public class PluginHealthMonitor {
         } catch (Exception e) {
             return new Status(null, "unknown", now);
         }
+        if (m == null) {
+            return new Status(null, "unknown", now);
+        }
         if (base == null || base.isBlank()) {
             return new Status(null, "unconfigured", now);
+        }
+        String reason = com.qqbot.plugin.remote.RemoteFetch.checkEndpoint(
+                base, m.usesLocal(), m.outboundHosts());
+        if (reason != null) {
+            return new Status(null, "unreachable", now);
         }
         String url = base.replaceAll("/+$", "") + (health.startsWith("/") ? health : "/" + health);
         try {

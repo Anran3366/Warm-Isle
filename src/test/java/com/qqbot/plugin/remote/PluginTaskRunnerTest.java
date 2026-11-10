@@ -40,7 +40,7 @@ class PluginTaskRunnerTest {
             HostedExecutor executor = mock(HostedExecutor.class);
             InstalledPlugin plugin = new InstalledPlugin("install-1", "menran.sing", "1.0.0",
                     "hosted", "store", null, "installed", null, null, null);
-            when(executor.baseUrl(plugin))
+            when(executor.checkedBase(plugin))
                     .thenReturn("http://127.0.0.1:" + server.getAddress().getPort());
             when(executor.parseTaskPayload(eq(plugin), anyString()))
                     .thenReturn(PluginOutput.text("唱完了", "唱完了", Map.of()));

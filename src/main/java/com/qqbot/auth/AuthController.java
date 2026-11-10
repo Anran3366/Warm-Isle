@@ -27,14 +27,17 @@ public class AuthController {
     private final QrLoginService qr;
     private final com.qqbot.config.BotProperties props;
     private final org.springframework.core.env.Environment env;
+    private final LoginThrottle throttle;
 
     public AuthController(AuthService auth, QrLoginService qr,
                           com.qqbot.config.BotProperties props,
-                          org.springframework.core.env.Environment env) {
+                          org.springframework.core.env.Environment env,
+                          LoginThrottle throttle) {
         this.auth = auth;
         this.qr = qr;
         this.props = props;
         this.env = env;
+        this.throttle = throttle;
     }
 
     public record LoginRequest(String password) {
@@ -71,7 +74,15 @@ public class AuthController {
     }
 
     @PostMapping("/login")
-    public ResponseEntity<?> login(@RequestBody LoginRequest body, HttpServletResponse response) {
+    public ResponseEntity<?> login(@RequestBody LoginRequest body, HttpServletResponse response,
+                                   HttpServletRequest request) {
+        String ip = clientIp(request);
+        long wait = throttle.retryAfterSeconds(ip);
+        if (wait > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("code", "LOGIN_LOCKED",
+                            "message", "失败次数过多，请 " + Math.max(1, wait / 60) + " 分钟后再试"));
+        }
         if (!auth.configured()) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", "AUTH_NOT_CONFIGURED",
@@ -79,9 +90,11 @@ public class AuthController {
         }
         String token = auth.login(body == null ? null : body.password());
         if (token == null) {
+            throttle.failure(ip);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(Map.of("code", "AUTH_FAILED", "message", "密码错误"));
         }
+        throttle.success(ip);
         long ttlSeconds = Duration.ofDays(props.getAdmin().getSessionTtlDays()).toSeconds();
         ResponseCookie cookie = ResponseCookie.from(COOKIE_NAME, token)
                 .httpOnly(true)
@@ -127,13 +140,23 @@ public class AuthController {
 
     /** 手机端提交授权码 */
     @PostMapping("/qr/{token}/approve")
-    public ResponseEntity<?> qrApprove(@PathVariable String token, @RequestBody LoginRequest body) {
+    public ResponseEntity<?> qrApprove(@PathVariable String token, @RequestBody LoginRequest body,
+                                       HttpServletRequest request) {
+        String ip = clientIp(request);
+        long wait = throttle.retryAfterSeconds(ip);
+        if (wait > 0) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(Map.of("code", "LOGIN_LOCKED",
+                            "message", "失败次数过多，请 " + Math.max(1, wait / 60) + " 分钟后再试"));
+        }
         try {
             if (qr.approve(token, body == null ? null : body.password())) {
+                throttle.success(ip);
                 return ResponseEntity.ok(Map.of("ok", true));
             }
+            throttle.failure(ip);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(Map.of("code", "AUTH_FAILED", "message", "授权码错误"));
+                    .body(Map.of("code", "AUTH_FAILED", "message", "授权码错误或二维码已过期"));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", "QR_FAILED", "message", String.valueOf(e.getMessage())));
@@ -172,6 +195,14 @@ public class AuthController {
                 .build();
         response.addHeader("Set-Cookie", cookie.toString());
         return ResponseEntity.ok(Map.of("ok", true));
+    }
+
+    private static String clientIp(HttpServletRequest request) {
+        String real = request.getHeader("X-Real-IP");
+        if (real != null && !real.isBlank() && real.length() <= 64) {
+            return real.trim();
+        }
+        return request.getRemoteAddr() == null ? "unknown" : request.getRemoteAddr();
     }
 
     static String readToken(HttpServletRequest request) {

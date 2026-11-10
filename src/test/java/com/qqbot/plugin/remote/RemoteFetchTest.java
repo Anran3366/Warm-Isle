@@ -60,6 +60,21 @@ class RemoteFetchTest {
     }
 
     @Test
+    void hostedInvokeEndpointMustBePublicHttps443() {
+        assertNotNull(RemoteFetch.checkEndpoint("https://127.0.0.1", false, List.of("127.0.0.1")));
+        assertNotNull(RemoteFetch.checkEndpoint("http://api.example.com", false, List.of("api.example.com")));
+        assertNotNull(RemoteFetch.checkEndpoint("https://api.example.com:8443", false, List.of("api.example.com")));
+        assertNotNull(RemoteFetch.checkEndpoint("https://169.254.169.254", false, List.of("169.254.169.254")));
+    }
+
+    @Test
+    void localInvokeAllowsPrivateButNotMetadata() {
+        assertNull(RemoteFetch.checkEndpoint("http://127.0.0.1:8080", true, List.of()));
+        assertNull(RemoteFetch.checkEndpoint("http://192.168.1.10:9000", true, List.of()));
+        assertNotNull(RemoteFetch.checkEndpoint("http://169.254.169.254", true, List.of()));
+    }
+
+    @Test
     void formatSniffing() {
         assertTrue(RemoteFetch.looksLike("audio", "ID3\u0004something".getBytes()));
         assertTrue(RemoteFetch.looksLike("audio", "RIFF....WAVEfmt ".getBytes()), "wav");

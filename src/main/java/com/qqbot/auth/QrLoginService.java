@@ -68,9 +68,12 @@ public class QrLoginService {
         if (!auth.checkPassword(password)) {
             return false;
         }
+        // 过期/已处理/不存在的 token 一律不能批准；状态判断和写入放在同一条 SQL 里
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(
-                "UPDATE login_qr SET status='approved' WHERE token=? AND status='pending'")) {
+                "UPDATE login_qr SET status='approved' WHERE token=? AND status='pending' "
+                        + "AND expires_at > ?")) {
             ps.setString(1, token);
+            ps.setString(2, LocalDateTime.now().format(TS));
             return ps.executeUpdate() > 0;
         }
     }
@@ -78,8 +81,9 @@ public class QrLoginService {
     /** 确认后由 PC 领取会话；只能领一次 */
     public String claim(String token) throws Exception {
         try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(
-                "DELETE FROM login_qr WHERE token=? AND status='approved'")) {
+                "DELETE FROM login_qr WHERE token=? AND status='approved' AND expires_at > ?")) {
             ps.setString(1, token);
+            ps.setString(2, LocalDateTime.now().format(TS));
             if (ps.executeUpdate() == 0) {
                 return null;
             }

@@ -85,11 +85,7 @@ public class HostedExecutor {
                                 Map<String, String> params, String invokeId) {
         PluginManifest manifest = plugin.manifest();
         boolean local = manifest.usesLocal();
-        String base = baseUrl(plugin);
-        if (base == null) {
-            throw new DataExecutor.PluginException("UNAVAILABLE",
-                    local ? "这个插件还没填本地地址，请先在插件页配置" : "插件没有声明服务地址");
-        }
+        String base = checkedBase(plugin);
         long timeout = timeoutOf(manifest, actionName);
         URI target = append(base, "/v1/invoke");
         Map<String, Object> payload = payload(plugin, actionName, params, timeout);
@@ -259,6 +255,21 @@ public class HostedExecutor {
         body.put("params", params == null ? Map.of() : params);
         body.put("context", ctx);
         return body;
+    }
+
+    /** 校验后的入口地址：hosted 必须是公网 HTTPS:443，local 允许私网但拒绝元数据。 */
+    public String checkedBase(InstalledPlugin plugin) {
+        String base = baseUrl(plugin);
+        boolean local = plugin.manifest().usesLocal();
+        if (base == null || base.isBlank()) {
+            throw new DataExecutor.PluginException("UNAVAILABLE",
+                    local ? "这个插件还没填本地地址，请先在插件页配置" : "插件没有声明服务地址");
+        }
+        String reason = RemoteFetch.checkEndpoint(base, local, plugin.manifest().outboundHosts());
+        if (reason != null) {
+            throw new DataExecutor.PluginException("UNAVAILABLE", reason);
+        }
+        return base;
     }
 
     String baseUrl(InstalledPlugin plugin) {
