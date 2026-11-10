@@ -143,6 +143,39 @@ public class PluginController {
         return Map.of("ok", true);
     }
 
+    /**
+     * 插件详情：把包内 manifest 原样吐给前端，由后台渲染成「这个插件要什么、连哪里、能做什么」。
+     * 只读，不改任何状态。
+     */
+    @GetMapping("/{id}")
+    public Map<String, Object> detail(@PathVariable String id) {
+        InstalledPlugin p = registry.find(id);
+        if (p == null) {
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.NOT_FOUND, "插件未安装: " + id);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("id", p.pluginId());
+        out.put("installId", p.installId());
+        out.put("version", p.version());
+        out.put("runtime", p.runtime());
+        out.put("source", p.source());
+        out.put("sha256", p.sha256());
+        out.put("status", p.status());
+        out.put("endpoint", p.endpoint());
+        out.put("dir", p.dir() == null ? null : p.dir().toString());
+        out.put("manifest", p.manifest());
+        // 每个账号是否启用（后台按账号开关，详情里要能看出「给谁开了」）
+        Map<String, Boolean> enabled = new LinkedHashMap<>();
+        if (props.isEnabled()) {
+            for (Long botId : registry.allBotIds()) {
+                enabled.put(String.valueOf(botId), registry.enabled(botId, id));
+            }
+        }
+        out.put("enabledFor", enabled);
+        return out;
+    }
+
     @GetMapping("/runs")
     public List<Map<String, Object>> runs(@RequestParam(defaultValue = "50") int limit) {
         List<Map<String, Object>> out = new ArrayList<>();

@@ -43,7 +43,7 @@
         <el-table-column label="插件" min-width="220">
           <template #default="{ row }">
             <div class="plugin-name">
-              <b>{{ row.name }}</b>
+              <el-button link type="primary" class="plugin-link" @click="openDetail(row)">{{ row.name }}</el-button>
               <el-tag size="small" effect="plain">{{ row.runtime }}</el-tag>
               <el-tag v-if="row.status !== 'installed'" size="small" type="danger">{{ row.status }}</el-tag>
             </div>
@@ -120,11 +120,129 @@
         <el-button type="primary" :loading="installing" @click="confirmInstall">确认安装</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="detailVisible" :title="detailTitle" size="600px" class="detail-drawer">
+      <div v-loading="detailLoading" class="detail-body">
+        <template v-if="detail">
+          <div class="detail-section">
+            <h4>基本信息</h4>
+            <el-descriptions :column="1" size="small" border>
+              <el-descriptions-item label="标识"><code>{{ detail.id }}</code></el-descriptions-item>
+              <el-descriptions-item label="版本">{{ detail.version }}</el-descriptions-item>
+              <el-descriptions-item label="运行形态">{{ runtimeLabel }}</el-descriptions-item>
+              <el-descriptions-item label="作者">{{ detail.manifest?.author?.name || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="许可">{{ detail.manifest?.license || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="来源">{{ detail.source === 'upload' ? '本地上传' : detail.source }}</el-descriptions-item>
+              <el-descriptions-item label="给谁开了">{{ enabledText }}</el-descriptions-item>
+            </el-descriptions>
+          </div>
+
+          <div class="detail-section">
+            <h4>连接方式</h4>
+            <el-descriptions :column="1" size="small" border>
+              <el-descriptions-item label="类型">{{ connectionType }}</el-descriptions-item>
+              <el-descriptions-item v-for="r in endpointRows" :key="r.label" :label="r.label">
+                <code class="addr">{{ r.value }}</code>
+              </el-descriptions-item>
+              <el-descriptions-item label="联网白名单">
+                {{ outbound.length ? outbound.join('、') : '不联网' }}
+              </el-descriptions-item>
+            </el-descriptions>
+            <p v-if="!endpointRows.length" class="detail-note">
+              数据型插件：素材（音频 / 图片 / 文本）全部在包里，运行时不连任何外部服务，也没有需要填写的地址。
+            </p>
+          </div>
+
+          <div class="detail-section">
+            <h4>怎么触发</h4>
+            <el-descriptions :column="1" size="small" border>
+              <el-descriptions-item label="意图">{{ detail.manifest?.intent?.id || '-' }}</el-descriptions-item>
+              <el-descriptions-item label="会接这些话">
+                <span class="example-chips">
+                  <el-tag v-for="ex in examples" :key="ex" size="small" effect="plain">{{ ex }}</el-tag>
+                  <span v-if="!examples.length" class="muted">-</span>
+                </span>
+              </el-descriptions-item>
+            </el-descriptions>
+            <div v-if="actions.length" class="action-list">
+              <div v-for="a in actions" :key="a.name" class="action-item">
+                <div class="action-head">
+                  <code>{{ a.name }}</code>
+                  <span class="muted">{{ (a.returns || ['text']).join(' + ') }}</span>
+                  <span class="muted">超时 {{ a.timeoutMs || 15000 }}ms</span>
+                </div>
+                <div class="action-desc">{{ a.description }}</div>
+                <div v-if="paramsOf(a).length" class="action-params">
+                  <el-tag
+                    v-for="p in paramsOf(a)"
+                    :key="p.name"
+                    size="small"
+                    :type="p.required ? 'warning' : 'info'"
+                    effect="plain"
+                  >
+                    {{ p.name }}{{ p.required ? '（必填）' : '（可选）' }}
+                  </el-tag>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div v-if="catalogEntries.length" class="detail-section">
+            <h4>能做什么（{{ catalogEntries.length }} 项）</h4>
+            <el-table :data="catalogEntries" size="small" border>
+              <el-table-column prop="value" label="名称" width="120" />
+              <el-table-column label="也认这些叫法" min-width="150">
+                <template #default="{ row }">{{ (row.aliases || []).join('、') || '-' }}</template>
+              </el-table-column>
+              <el-table-column label="时长" width="72">
+                <template #default="{ row }">
+                  {{ row.durationMs ? Math.round(row.durationMs / 1000) + 's' : '-' }}
+                </template>
+              </el-table-column>
+            </el-table>
+          </div>
+
+          <div class="detail-section">
+            <h4>限制</h4>
+            <el-descriptions :column="2" size="small" border>
+              <el-descriptions-item label="每人每天">{{ detail.manifest?.quota?.perUserPerDay ?? '-' }}</el-descriptions-item>
+              <el-descriptions-item label="全局每小时">{{ detail.manifest?.quota?.globalPerHour ?? '-' }}</el-descriptions-item>
+              <el-descriptions-item label="语音">{{ voiceText }}</el-descriptions-item>
+              <el-descriptions-item label="写记忆">{{ memoryWriteText }}</el-descriptions-item>
+            </el-descriptions>
+          </div>
+
+          <div v-if="configFields.length" class="detail-section">
+            <h4>插件声明的可调项（{{ configFields.length }}）</h4>
+            <el-table :data="configFields" size="small" border>
+              <el-table-column label="配置" min-width="130">
+                <template #default="{ row }">
+                  <b>{{ row.label || row.key }}</b>
+                  <div class="muted">{{ row.key }}</div>
+                </template>
+              </el-table-column>
+              <el-table-column label="类型" width="80">
+                <template #default="{ row }">{{ row.type || 'text' }}</template>
+              </el-table-column>
+              <el-table-column label="默认值" width="90">
+                <template #default="{ row }">{{ fmtDefault(row) }}</template>
+              </el-table-column>
+            </el-table>
+          </div>
+
+          <div class="detail-section">
+            <h4>安装位置</h4>
+            <code class="addr">{{ detail.dir }}</code>
+            <div class="muted" style="margin-top: 6px">sha256 {{ (detail.sha256 || '').slice(0, 16) }}…</div>
+          </div>
+        </template>
+      </div>
+    </el-drawer>
   </div>
 </template>
 
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 
 interface InstalledRow {
@@ -157,6 +275,107 @@ const runs = ref<any[]>([])
 const preview = ref<PreviewInfo | null>(null)
 const previewVisible = ref(false)
 const pendingFile = ref<File | null>(null)
+
+// ── 插件详情（只读展示包内 manifest，不改状态）────────────────────
+const detailVisible = ref(false)
+const detailLoading = ref(false)
+const detail = ref<any>(null)
+
+const detailTitle = computed(() =>
+  detail.value ? `${detail.value.manifest?.name || detail.value.id} · 插件详情` : '插件详情',
+)
+
+const runtimeLabel = computed(() => {
+  const m = detail.value?.manifest
+  if (!m) return '-'
+  const map: Record<string, string> = {
+    data: '数据型（查表，素材在包里）',
+    prompt: '提示词型（宿主代调模型）',
+    hosted: '作者服务（远端 HTTP）',
+    local: '本机服务（本机进程）',
+    process: '独立进程',
+  }
+  return map[m.runtime] || m.runtime
+})
+
+const connectionType = computed(() => {
+  const m = detail.value?.manifest
+  if (!m) return '-'
+  if (m.runtime === 'data') return '无 —— 数据型，完全离线'
+  if (m.runtime === 'prompt') return '无 —— 由宿主调用模型'
+  if (m.runtime === 'hosted') return '作者部署的远端服务'
+  if (m.runtime === 'local') return '本机进程（宿主转发）'
+  return m.runtime
+})
+
+const endpointRows = computed<{ label: string; value: string }[]>(() => {
+  const d = detail.value
+  const m = d?.manifest
+  if (!m) return []
+  const rows: { label: string; value: string }[] = []
+  if (m.runtime === 'local' && m.local) {
+    if (m.local.endpointHint) rows.push({ label: '本地地址', value: m.local.endpointHint })
+    if (m.local.invoke) rows.push({ label: '调用路径', value: m.local.invoke })
+    if (m.local.health) rows.push({ label: '健康检查', value: m.local.health })
+  }
+  if (m.runtime === 'hosted' && (d.endpoint || m.hosted?.endpoint)) {
+    rows.push({ label: '服务地址', value: d.endpoint || m.hosted.endpoint })
+    if (m.hosted?.health) rows.push({ label: '健康检查', value: m.hosted.health })
+  }
+  if (!rows.length && d.endpoint) rows.push({ label: '端点', value: d.endpoint })
+  return rows
+})
+
+const outbound = computed<string[]>(() => detail.value?.manifest?.permissions?.network?.outbound || [])
+const examples = computed<string[]>(() => detail.value?.manifest?.intent?.examples || [])
+const actions = computed<any[]>(() => detail.value?.manifest?.actions || [])
+const catalogEntries = computed<any[]>(() => detail.value?.manifest?.catalog?.entries || [])
+const configFields = computed<any[]>(() => detail.value?.manifest?.config || [])
+
+const voiceText = computed(() => {
+  const s = detail.value?.manifest?.voice?.strategy
+  if (!s) return '不发语音'
+  if (s === 'audio') return '包里自带音频'
+  if (s === 'tts') return '宿主 TTS 合成'
+  return s
+})
+
+const memoryWriteText = computed(() => {
+  const mem = detail.value?.manifest?.memory
+  if (!mem || !mem.policy || mem.policy === 'none') return '不写'
+  return `${mem.policy} · ${mem.keyTemplate || ''}`
+})
+
+const enabledText = computed(() => {
+  const e = detail.value?.enabledFor || {}
+  const ids = Object.keys(e).filter((k) => e[k])
+  return ids.length ? `账号 ${ids.join('、')}` : '未启用'
+})
+
+function paramsOf(a: any): any[] {
+  if (!a?.params) return []
+  return Object.entries(a.params as Record<string, any>).map(([name, v]) => ({ name, ...(v as any) }))
+}
+
+function fmtDefault(row: any): string {
+  const v = row?.default
+  if (v === null || v === undefined || v === '') return '—'
+  return typeof v === 'boolean' ? (v ? '开' : '关') : String(v)
+}
+
+async function openDetail(row: any) {
+  detailVisible.value = true
+  detailLoading.value = true
+  detail.value = null
+  try {
+    detail.value = await call<any>(`/api/plugins/${encodeURIComponent(row.id)}`)
+  } catch (e: any) {
+    ElMessage.error(e.message || '读取详情失败')
+    detailVisible.value = false
+  } finally {
+    detailLoading.value = false
+  }
+}
 
 // 插件接口统一走真实后端（不进 mock 层，避免开发态被假数据挡住）
 async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -353,5 +572,65 @@ onMounted(load)
   margin: 12px 0 0;
   font-size: 12px;
   color: var(--el-text-color-secondary);
+}
+
+.plugin-link {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 0;
+}
+.detail-body {
+  padding-bottom: 24px;
+}
+.detail-section {
+  margin-bottom: 22px;
+}
+.detail-section h4 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--el-text-color-regular);
+}
+.detail-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+}
+.addr {
+  font-size: 12px;
+  word-break: break-all;
+}
+.example-chips {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+}
+.action-item {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--el-fill-color-lighter);
+}
+.action-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.action-desc {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.action-params {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 6px;
 }
 </style>

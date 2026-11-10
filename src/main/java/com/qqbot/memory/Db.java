@@ -496,6 +496,8 @@ public class Db {
                 for (String ddl : com.qqbot.plugin.PluginSchema.BOT_DDL) {
                     s.execute(ddl);
                 }
+                // 增量列：CREATE TABLE IF NOT EXISTS 不会给老库补列
+                ensurePluginColumns(s);
                 s.execute("CREATE TABLE IF NOT EXISTS schema_migrations("
                         + "version INTEGER PRIMARY KEY, applied_at TEXT)");
                 for (int i = 0; i < MIGRATIONS.length; i++) {
@@ -523,8 +525,31 @@ public class Db {
         }
     }
 
-    public Connection open() throws SQLException {
-        Long ctx = com.qqbot.bot.BotContext.get();
+    /**
+     * 插件表的增量列（老库补列）。当前只有 {@code plugin_state.config}。
+     * 失败只记日志，不阻断启动 —— 缺列时读写配置会各自兜底。
+     */
+    private void ensurePluginColumns(Statement s) {
+        try {
+            java.util.Set<String> cols = new java.util.HashSet<>();
+            try (ResultSet rs = s.executeQuery("PRAGMA table_info(plugin_state)")) {
+                while (rs.next()) {
+                    cols.add(rs.getString("name"));
+                }
+            }
+            if (cols.isEmpty()) {
+                return;
+            }
+            if (!cols.contains("config")) {
+                s.execute("ALTER TABLE plugin_state ADD COLUMN config TEXT");
+                log.info("插件表补列: plugin_state.config");
+            }
+        } catch (Exception e) {
+            log.warn("插件表补列失败（不影响启动）: {}", e.getMessage());
+        }
+    }
+
+    public Connection open() throws SQLException {        Long ctx = com.qqbot.bot.BotContext.get();
         if (ctx == null) {
             Long first = globalDb.firstAccountId();
             if (first == null) {

@@ -2,6 +2,7 @@ package com.qqbot.plugin.model;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
 import java.util.Map;
@@ -37,6 +38,7 @@ public record PluginManifest(
         MemorySpec memory,
         Quota quota,
         VoiceSpec voice,
+        List<ConfigField> config,
         String changelog) {
 
     @JsonIgnore
@@ -99,6 +101,22 @@ public record PluginManifest(
     @JsonIgnore
     public String memoryPolicy() {
         return memory == null || memory.policy() == null ? "none" : memory.policy();
+    }
+
+    /** 作者声明过的配置项；为空表示这个插件没有可调参数 */
+    @JsonIgnore
+    public List<ConfigField> configFields() {
+        return config == null ? List.of() : config;
+    }
+
+    @JsonIgnore
+    public ConfigField configField(String key) {
+        for (ConfigField f : configFields()) {
+            if (f != null && key != null && key.equals(f.key())) {
+                return f;
+            }
+        }
+        return null;
     }
 
     /** 声明过的出站域名（小写，含 hosted.endpoint 推导值由调用方补） */
@@ -204,5 +222,33 @@ public record PluginManifest(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record VoiceSpec(String strategy) {
+    }
+
+    /**
+     * 插件配置项定义（宿主据此在后台渲染表单，并按 {@code type} 校验取值）。
+     *
+     * <p>{@code type}：{@code number} / {@code switch} / {@code select} / {@code text}。
+     * 值按「账号 × 插件 × key」存在 bot 库的 {@code plugin_state.config} 里，
+     * 未设置时取 {@code default}。
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ConfigField(String key, String label, String type,
+                              @JsonProperty("default") Object defaultValue,
+                              Number min, Number max, List<ConfigOption> options,
+                              String description, String unit) {
+
+        @JsonIgnore
+        public String typeOrDefault() {
+            return type == null || type.isBlank() ? "text" : type.toLowerCase();
+        }
+
+        @JsonIgnore
+        public String effectiveDefault() {
+            return defaultValue == null ? "" : String.valueOf(defaultValue);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ConfigOption(String value, String label) {
     }
 }

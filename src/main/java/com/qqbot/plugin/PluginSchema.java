@@ -50,6 +50,7 @@ public final class PluginSchema {
               enabled       INTEGER NOT NULL DEFAULT 0,
               permissions   TEXT,                   -- 用户确认过的权限快照（JSON）
               manifest_hash TEXT,                   -- 升级后比对，变化则要求重新确认
+              config        TEXT,                   -- 后台改过的配置项（JSON，仅存非默认值）
               updated_at    TEXT NOT NULL
             )
             """,
