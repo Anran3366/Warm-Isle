@@ -109,7 +109,17 @@ function validate(text, posts, topic) {
   if (posts.some(p => norm(p.title) === norm(fm.title))) throw new Error('标题重复')
   if (posts.some(p => p.slug === fm.slug)) throw new Error('slug 重复')
   if (parsed.content.replace(/\s/g, '').length < 1200) throw new Error('正文太短')
-  if (!/^##\s/m.test(parsed.content)) throw new Error('缺少二级标题')
+  const headings = [...parsed.content.matchAll(/^#{2,3}\s+(.+)$/gm)].map(m => m[1].trim())
+  if (headings.length < 4) throw new Error('二级标题少于 4 个')
+  for (const h of headings) {
+    if (h.length > 24) throw new Error('标题过长，像一句话而不是标题：' + h)
+    if (/[。，,；;！？!?]/.test(h)) throw new Error('标题里不能有句读：' + h)
+    if (/https?:\/\//i.test(h)) throw new Error('标题里不能放链接：' + h)
+  }
+  // 正文只允许站内链接；官网/Gitee/GitHub/QQ 群统一由系统页脚追加
+  if (/gitee\.com|github\.com|web\.mziran\.cn|store\.mziran\.cn|601921002/i.test(parsed.content)) {
+    throw new Error('正文包含外链或群号，应由系统页脚统一追加')
+  }
   return { fm, body: parsed.content.trim() }
 }
 async function generate(topic, posts) {
@@ -134,8 +144,10 @@ ${recent}
 4. 至少一个表格或有序列表；代码只在准确时出现；
 5. 加 3 个读者真正会问的 FAQ，放在 front-matter 的 faq 里（q/a）；
 6. front-matter 必填：title、slug（英文小写短横线）、date（${today()}）、tags（数组）、summary（50-90字）、faq；
-7. 正文末尾不要加页脚，系统会统一追加；
-8. 不要写“本文由 AI 生成”。
+7. 每个 ## 标题不超过 20 个汉字，必须是短语，不能是完整句子，不能带句号/逗号/问号，不能放链接；
+8. 正文不要写官网、Gitee、GitHub、商店地址或 QQ 群号，系统会统一追加页脚；
+9. 末尾用「## 小结」加一段自然总结，不要把总结写成标题；
+10. 不要写“本文由 AI 生成”。
 
 只输出 Markdown，从 --- 开始，不要代码围栏。`;
   const text = stripFence(await chat([
@@ -148,7 +160,9 @@ ${recent}
   fm.updated = today()
   fm.keywords = fm.keywords || (Array.isArray(fm.tags) ? fm.tags.join(',') : '')
   if (!Array.isArray(fm.faq) || fm.faq.length < 3) fm.faq = fallbackFaq(fm.title, fm.summary)
-  if (!body.includes('601921002')) body += FOOTER
+  // 去掉模型自己写的结尾分隔线：它紧贴段落时会被 Markdown 当成 setext 标题下划线
+  body = body.replace(/\n+---\s*$/, '').trim()
+  body += FOOTER
   return matter.stringify(body, fm)
 }
 async function publish(content, slug) {
