@@ -1,3 +1,13 @@
+# 暖屿插件开发手册 v2.3
+
+> **暖屿 Warm Isle** 是一个会记住你的 QQ AI 陪伴机器人。
+>
+> 官网：<https://web.mziran.cn> · 个人主页：<https://mziran.cn> · Gitee：<https://gitee.com/menran/warm_isle> · GitHub：<https://github.com/Anran3366/Warm-Isle> · QQ 交流群：**601921002** · 插件商店：<https://store.mziran.cn>
+>
+> 协议端：NapCat 与 SnowLuma 是并列的两个 OneBot v11 选择，没有默认主协议端。
+>
+> 本文是手册的 Markdown 版；同目录附 `plugin-dev-manual-v2.3.docx` / `.pdf`。
+
 ## 1  手册说明
 
 暖屿的插件不是编译进主程序的 Java 类，而是一个 zip 包：里面放 manifest、说明文档和素材，装上就能用。插件作者不需要拿到主程序源码，也不需要改一行 Java。
