@@ -1,0 +1,70 @@
+# 插件灰度测试实例（staging）
+#
+# 与生产（/opt/qqbot-src/deploy/linux/docker-compose.yml）完全隔离：
+#   - 独立 compose project（ai-companion-staging）
+#   - 独立数据目录 ./data-staging/（库、插件、日志分开，测试聊天不进生产记忆）
+#   - 独立端口：QQ WS 3101、WebUI 6199、后台 8082（全部只绑 127.0.0.1）
+#   - 不挂 docker.sock
+#   - 只通过外部网络 ai-companion_default 借用生产已跑的 guard（只读调用）
+#
+# 生产容器（qqbot/napcat/wsproxy/guard/caddy）**不重启、不改配置、不共享卷**。
+
+name: ai-companion-staging
+
+services:
+  napcat-staging:
+    image: ${NAPCAT_IMAGE:-mlikiowa/napcat-docker:latest}
+    container_name: napcat-staging
+    restart: unless-stopped
+    mem_limit: 800m
+    environment:
+      - NAPCAT_UID=1000
+      - NAPCAT_GID=1000
+    ports:
+      - "127.0.0.1:3101:3001"
+      - "127.0.0.1:6199:6099"
+    volumes:
+      - ./data-staging/napcat/config:/app/napcat/config
+      - ./data-staging/napcat/qq:/app/.config/QQ
+      - ./data-staging/napcat/cache:/app/napcat/cache
+    shm_size: "256m"
+
+  wsproxy-staging:
+    image: alpine:3.20
+    container_name: wsproxy-staging
+    restart: unless-stopped
+    # 生产用自建缓冲代理；staging 量极小，直接转发即可
+    command: sh -c "apk add --no-cache socat >/dev/null 2>&1; socat TCP-LISTEN:3002,fork,reuseaddr TCP:napcat-staging:3001"
+    expose:
+      - "3002"
+    depends_on:
+      - napcat-staging
+    mem_limit: 64m
+
+  qqbot-staging:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: qqbot-staging
+    restart: unless-stopped
+    mem_limit: 640m
+    environment:
+      - TZ=Asia/Shanghai
+      - NAPCAT_WS_URL=ws://wsproxy-staging:3002
+      - IMAGE_GUARD_URL=http://guard:8081
+      - PLUGIN_ENABLED=true
+      - PLUGIN_DIR=/app/data/plugins
+      - PLUGIN_STORE_URL=
+    volumes:
+      - ./data-staging/qqbot:/app/data
+      - ./data-staging/logs:/app/logs
+      - ./data-staging/plugins:/app/data/plugins
+    ports:
+      - "127.0.0.1:8082:8080"
+    networks:
+      - default
+      - ai-companion_default
+
+networks:
+  ai-companion_default:
+    external: true
