@@ -57,6 +57,8 @@ rm -f  "$OUT/a.tar" "$OUT/sl-qr.png" "$OUT/sl-qr2.png"
 rm -f  "$OUT/scripts/sanitize-oss.sh"
 # 站点源码（个人主页 + 官网）不进入开源仓
 rm -rf "$OUT/site"
+# staging 分发包里含 73MB jar 与部署编排，不属于源码仓
+rm -rf "$OUT/dist-staging" "$OUT/dist-staging.tar.gz"
 # SaaS 商业代码：不得开源
 rm -rf "$OUT/saas" "$OUT/deploy/linux/provisioner" "$OUT/src/main/java/com/qqbot/billing"
 rm -f  "$OUT/deploy/linux/docker-compose.saas.yml" \
