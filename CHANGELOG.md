@@ -15,6 +15,16 @@
 
 ---
 
+## 2026-11-10 17:10
+
+- 设备：dev-machine · macOS · user · DSH Agent
+- 变更：插件商店 v2.3 上线并归档——开放发布 + 集中审核、四类 runtime、Ed25519 验签与密钥轮换、
+  hosted/local 服务版本巡检、已安装升级与 changelog、导航可升级角标；唱歌包 1.0.2；
+  新增插件开发手册（md/docx/pdf）；README 与部署/多账号/运维文档统一为
+  「NapCat 与 SnowLuma 同级、按账号任选」；公开快照重建为单提交并去除真实 QQ/邮箱
+- 影响：前端 / 后端 / 商店 / 文档 / 部署
+- 提交：e75b015（公开快照）、317966c（私有仓）
+
 ## 2026-11-06 12:10
 
 - 设备：AnRandeMacBook-Pro.local · macOS 15.1.1 · anran · WorkBuddy Agent
