@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-10 17:15
+
+- 设备：dev-machine · macOS · user · DSH Agent
+- 变更：博客每日自动发文——systemd timer 每天 10:00 触发 `daily-post.mjs`，
+  DeepSeek 从 40 个主题池生成文章并查重标题/slug，发布后 Ping IndexNow；
+  博客新增 FAQPage JSON-LD、`/blog/llms.txt`、IndexNow key、AI 爬虫放行规则
+- 影响：博客 / SEO / 运维
+- 提交：本次
+
 ## 2026-11-10 17:10
 
 - 设备：dev-machine · macOS · user · DSH Agent
