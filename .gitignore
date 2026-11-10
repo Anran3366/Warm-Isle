@@ -83,3 +83,5 @@ store-app/node_modules/
 store-app/data/
 store-app/deploy/.env.store
 store-app/deploy/signing.key
+
+/pid
