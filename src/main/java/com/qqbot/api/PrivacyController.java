@@ -21,7 +21,8 @@ public class PrivacyController {
 
     @DeleteMapping("/users/{qqId}")
     public Map<String, Object> delete(@PathVariable long qqId) {
-        int rows = users.deleteAll(qqId);
-        return Map.of("ok", true, "qqId", qqId, "deletedRows", rows);
+        UserDataService.Result result = users.deleteAll(qqId);
+        return Map.of("ok", result.complete(), "qqId", qqId,
+                "deletedRows", result.rows(), "failedTables", result.failedTables());
     }
 }

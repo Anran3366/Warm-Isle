@@ -50,8 +50,8 @@ public class BotContextFilter extends OncePerRequestFilter {
             chain.doFilter(request, response);
             return;
         }
-        boolean publicPath = path.startsWith("/api/auth/") || path.equals("/api/ping")
-                || path.equals("/api/health");
+        boolean publicPath = path.startsWith("/api/auth/") || path.startsWith("/api/setup")
+                || path.equals("/api/ping") || path.equals("/api/health");
         // 二维码是 <img src> 请求，浏览器没法带 X-Bot-Id；账号 id 已在路径里，不需要上下文
         boolean noContextNeeded = path.matches("/api/account/\\d+/qrcode");
 

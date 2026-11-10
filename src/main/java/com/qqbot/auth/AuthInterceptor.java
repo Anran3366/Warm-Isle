@@ -32,14 +32,20 @@ public class AuthInterceptor implements HandlerInterceptor {
             return true;
         }
         String path = request.getRequestURI();
-        if (path.startsWith("/api/auth/login") || path.startsWith("/api/auth/qr")
+        if (path.startsWith("/api/setup")
+                || path.startsWith("/api/auth/login") || path.startsWith("/api/auth/qr")
                 || path.startsWith("/api/public/")
                 || path.equals("/api/ping") || path.equals("/api/health")) {
             return true;
         }
         if (!auth.configured()) {
-            // 没配密码时不锁死，避免自己把自己关在门外
-            return true;
+            // 没配密码时只开放初始化页，不再把整个后台放出去
+            response.setStatus(HttpStatus.SERVICE_UNAVAILABLE.value());
+            response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+            response.setCharacterEncoding("UTF-8");
+            response.getWriter().write(mapper.writeValueAsString(
+                    Map.of("code", "SETUP_REQUIRED", "message", "请先完成初始化配置")));
+            return false;
         }
         if (auth.valid(AuthController.readToken(request))) {
             return true;

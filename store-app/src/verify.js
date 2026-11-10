@@ -62,7 +62,10 @@ export async function inspectZip(buffer) {
     issues.push(issue('file', 'TOO_MANY_FILES', `文件数超过 ${LIMITS.maxEntries}`))
   }
 
+  // 不能只信 zip 中央目录声明的大小：unzipper 真正解压时会展开实际内容。
+  // 逐个流式读出，边读边计数，超过单文件/总上限立刻停，防止声明 1KB、实际 30MB 的炸弹。
   let total = 0
+  const actualSizes = new Map()
   for (const f of files) {
     if (!isSafeEntryPath(f.path)) {
       issues.push(issue(f.path, 'UNSAFE_PATH', '路径不合法（绝对路径 / 上跳 / 反斜杠）'))
@@ -72,18 +75,37 @@ export async function inspectZip(buffer) {
     if (!ALLOWED_EXT.has(ext)) {
       issues.push(issue(f.path, 'FORBIDDEN_FILE', `不允许的文件类型 ${ext || '(无扩展名)'}`))
     }
-    const size = f.uncompressedSize || 0
-    total += size
-    if (size > LIMITS.maxFileBytes) {
-      issues.push(issue(f.path, 'FILE_TOO_LARGE', '单文件超过 10MB'))
+    const declared = f.uncompressedSize || 0
+    let actual = 0
+    try {
+      const stream = f.stream()
+      for await (const chunk of stream) {
+        actual += chunk.length
+        if (actual > LIMITS.maxFileBytes || total + actual > LIMITS.maxUnzippedBytes) {
+          stream.destroy()
+          break
+        }
+      }
+    } catch (e) {
+      issues.push(issue(f.path, 'ENTRY_UNREADABLE', '条目无法解压: ' + e.message))
+      continue
     }
-    const ratio = size / Math.max(f.compressedSize || 1, 1)
-    if (size > 1024 * 1024 && ratio > LIMITS.maxRatio) {
+    actualSizes.set(f.path, actual)
+    total += actual
+    if (actual > LIMITS.maxFileBytes) {
+      issues.push(issue(f.path, 'FILE_TOO_LARGE', '单文件解压后超过 10MB'))
+    }
+    if (actual > declared + 1024) {
+      issues.push(issue(f.path, 'SIZE_MISMATCH', '条目声明大小与实际解压大小不一致'))
+    }
+    const ratio = actual / Math.max(f.compressedSize || 1, 1)
+    if (actual > 1024 * 1024 && ratio > LIMITS.maxRatio) {
       issues.push(issue(f.path, 'SUSPICIOUS_RATIO', '压缩比异常，疑似 zip 炸弹'))
     }
-  }
-  if (total > LIMITS.maxUnzippedBytes) {
-    issues.push(issue('file', 'UNZIPPED_TOO_LARGE', '解压后总大小超过 120MB'))
+    if (total > LIMITS.maxUnzippedBytes) {
+      issues.push(issue('file', 'UNZIPPED_TOO_LARGE', '解压后总大小超过 120MB'))
+      break
+    }
   }
 
   const byName = new Map(files.map((f) => [f.path, f]))
@@ -118,7 +140,7 @@ export async function inspectZip(buffer) {
     manifest,
     readme,
     changelog,
-    files: files.map((f) => ({ path: f.path, size: f.uncompressedSize || 0 })),
+    files: files.map((f) => ({ path: f.path, size: actualSizes.get(f.path) || 0 })),
     sha256: crypto.createHash('sha256').update(buffer).digest('hex'),
     size: buffer.length,
   }

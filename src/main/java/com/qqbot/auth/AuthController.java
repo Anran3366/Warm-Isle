@@ -75,7 +75,7 @@ public class AuthController {
         if (!auth.configured()) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(Map.of("code", "AUTH_NOT_CONFIGURED",
-                            "message", "后台密码未配置：请在 .env 里设置 ADMIN_PASSWORD 并重启服务"));
+                            "message", "后台还没初始化：请打开 /#/setup 设置管理员密码"));
         }
         String token = auth.login(body == null ? null : body.password());
         if (token == null) {

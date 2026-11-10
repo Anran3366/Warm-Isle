@@ -161,6 +161,16 @@ scripts/                   # Windows 构建与数据库脚本
 docs/                      # STATUS / api-contract / runbook / 多账号设计
 ```
 
+## 首次部署
+
+没有配置 `ADMIN_PASSWORD` 时，后台会自动跳到 `/#/setup`：
+
+1. 设置管理员密码（至少 8 位）；
+2. 填 DeepSeek API Key、Base URL、模型（也可以稍后再填）；
+3. 如果部署方在 `.env` 里设置了 `SETUP_TOKEN`，页面还会要求输入同一个令牌。
+
+初始化完成后这个入口自动关闭；密码和模型 Key 写入 `shared.db`，不需要重启。之后再改密码走后台「设置」，改 DeepSeek 可以直接改 `shared.db` 的 `llm.apiKey`（或重新配置 `.env`）。
+
 ## 文档
 
 - [docs/STATUS.md](docs/STATUS.md) — 能力总览、接口一览、定时任务、已知限制

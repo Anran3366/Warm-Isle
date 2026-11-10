@@ -193,8 +193,14 @@ public class MessageDispatcher {
                 client.sendPrivate(userId,
                         "如果确定要删除，我会清空你的聊天记录、记忆和关系数据，且无法恢复。\n回复：确认删除我的数据");
             } else {
-                int rows = userData.deleteAll(userId);
-                client.sendPrivate(userId, "已经删除了，共清理 " + rows + " 条记录。以后重新聊，我会重新认识你。");
+                var result = userData.deleteAll(userId);
+                if (result.complete()) {
+                    client.sendPrivate(userId, "已经删除了，共清理 " + result.rows()
+                            + " 条记录。以后重新聊，我会重新认识你。");
+                } else {
+                    client.sendPrivate(userId, "清理了 " + result.rows() + " 条，但这几张表没删干净："
+                            + String.join("、", result.failedTables()) + "。可以稍后再试，或让部署者检查日志。");
+                }
             }
             return;
         }

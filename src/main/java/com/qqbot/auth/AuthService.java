@@ -144,6 +144,11 @@ public class AuthService {
 
     /** 密码是否已配置 */
     public boolean configured() {
+        // 自定义密码（shared.db）与环境变量密码都算已配置；只看 env 会让改过密码的实例在
+        // AuthInterceptor 里被当成“未配置”，重新变成全开放。
+        if (hasCustomPassword()) {
+            return true;
+        }
         String pwd = props.getAdmin().getPassword();
         return pwd != null && !pwd.isBlank();
     }

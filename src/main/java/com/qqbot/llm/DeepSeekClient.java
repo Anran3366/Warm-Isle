@@ -5,6 +5,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.qqbot.config.BotProperties;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -29,14 +30,34 @@ public class DeepSeekClient {
     private final BotProperties props;
     private final ObjectMapper mapper;
     private final com.qqbot.budget.BudgetGuard budget;
+    private final com.qqbot.memory.SharedSettings settings;
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .build();
 
-    public DeepSeekClient(BotProperties props, ObjectMapper mapper, com.qqbot.budget.BudgetGuard budget) {
+    @Autowired
+    public DeepSeekClient(BotProperties props, ObjectMapper mapper,
+                          com.qqbot.budget.BudgetGuard budget,
+                          com.qqbot.memory.SharedSettings settings) {
         this.props = props;
         this.mapper = mapper;
         this.budget = budget;
+        this.settings = settings;
+    }
+
+    /** 测试/旧装配兼容：没有 SharedSettings 时只用 .env。 */
+    public DeepSeekClient(BotProperties props, ObjectMapper mapper,
+                          com.qqbot.budget.BudgetGuard budget) {
+        this(props, mapper, budget, null);
+    }
+
+    /** 设置页写入的值优先，其次才是 .env；改 Key 不用重启。 */
+    private String setting(String key, String fallback) {
+        if (settings == null) {
+            return fallback;
+        }
+        String v = settings.get(key, null);
+        return v == null || v.isBlank() ? fallback : v;
     }
 
     /**
@@ -51,15 +72,15 @@ public class DeepSeekClient {
 
     /** 指定温度与输出上限（抽取/摘要用低温） */
     public LlmResult chat(List<Map<String, String>> messages, double temperature, int maxTokens) {
-        String apiKey = props.getLlm().getApiKey();
+        String apiKey = setting("llm.apiKey", props.getLlm().getApiKey());
         if (apiKey == null || apiKey.isBlank()) {
-            throw new IllegalStateException("未配置 DeepSeek API Key（.env 里的 DEEPSEEK_API_KEY）");
+            throw new IllegalStateException("未配置 DeepSeek API Key（初始化页面或 .env 的 DEEPSEEK_API_KEY）");
         }
         if (budget.exceeded()) {
             throw new BudgetExceededException("今日预算用尽");
         }
 
-        String model = props.getLlm().getModel();
+        String model = setting("llm.model", props.getLlm().getModel());
         try {
             ObjectNode body = mapper.createObjectNode();
             body.put("model", model);
@@ -73,7 +94,8 @@ public class DeepSeekClient {
                 item.put("content", m.get("content"));
             }
 
-            String url = props.getLlm().getBaseUrl().replaceAll("/+$", "") + "/chat/completions";
+            String url = setting("llm.baseUrl", props.getLlm().getBaseUrl())
+                    .replaceAll("/+$", "") + "/chat/completions";
             HttpRequest request = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofSeconds(90))
                     .header("Content-Type", "application/json")

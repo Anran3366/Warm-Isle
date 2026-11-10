@@ -15,6 +15,15 @@
 
 ---
 
+## 2026-11-10 17:35
+
+- 设备：dev-machine · macOS · user · DSH Agent
+- 变更：安全修复——首次部署初始化页（密码 + DeepSeek，支持 SETUP_TOKEN），未配置时只开放 setup；
+  商店包体绑定签名索引 sha256；商店 zip 按实际解压大小限流；隐私删除补 memory_vectors、
+  emoji_send_log、friend_request、bot_profile_log 等；AuthService 识别自定义密码
+- 影响：后端 / 商店 / 前端 / 隐私
+- 提交：本次
+
 ## 2026-11-10 17:15
 
 - 设备：dev-machine · macOS · user · DSH Agent

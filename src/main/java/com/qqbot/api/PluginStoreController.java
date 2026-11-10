@@ -165,6 +165,13 @@ public class PluginStoreController {
         if (id == null || version == null) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少 id / version");
         }
+        if (!id.matches("[a-z0-9][a-z0-9._-]{2,48}") || !version.matches("\\d+\\.\\d+\\.\\d+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "id / version 格式不合法");
+        }
+        StorePlugin signed = signedEntry(id, version);
+        if (signed == null) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "商店索引里没有这个最新版本，请刷新商店");
+        }
 
         PluginStoreClient.Package pkg;
         try {
@@ -173,11 +180,21 @@ public class PluginStoreController {
             throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, e.getMessage());
         }
 
+        // 关键：包体必须等于签名索引里声明的 sha256，而不是只信本次下载/响应头
+        if (signed.sha256() == null || !signed.sha256().equalsIgnoreCase(pkg.sha256())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT,
+                    "包体与商店签名索引不一致，已拒绝；请刷新商店后重试");
+        }
         PluginInstaller.InspectResult inspect = installer.inspect(pkg.bytes());
         try {
             Path dir = downloadDir();
             Files.createDirectories(dir);
-            Files.write(dir.resolve(cacheName(id, version)), pkg.bytes());
+            Path cacheFile = dir.resolve(cacheName(id, version));
+            Path tmp = cacheFile.resolveSibling(cacheFile.getFileName() + ".tmp");
+            Files.write(tmp, pkg.bytes());
+            Files.move(tmp, cacheFile, java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            Files.writeString(dir.resolve(cacheName(id, version) + ".sha"), signed.sha256());
         } catch (Exception e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "缓存包体失败: " + e.getMessage());
         }
@@ -216,11 +233,20 @@ public class PluginStoreController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "缺少 id / version / sha256");
         }
 
-        Path file = downloadDir().resolve(cacheName(id, version));
+        if (!id.matches("[a-z0-9][a-z0-9._-]{2,48}") || !version.matches("\\d+\\.\\d+\\.\\d+")) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "id / version 格式不合法");
+        }
+        Path dir = downloadDir();
+        Path file = dir.resolve(cacheName(id, version));
+        Path shaFile = dir.resolve(cacheName(id, version) + ".sha");
         byte[] bytes;
         try {
             bytes = Files.readAllBytes(file);
+            String signedSha = Files.readString(shaFile).trim();
             String actual = PluginStoreClient.sha256(bytes);
+            if (!actual.equalsIgnoreCase(signedSha)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "包体与签名索引不一致，请重新预览");
+            }
             if (!actual.equalsIgnoreCase(expectedSha)) {
                 throw new ResponseStatusException(HttpStatus.CONFLICT, "包体已变化，请重新预览");
             }
@@ -230,6 +256,11 @@ public class PluginStoreController {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "找不到预览缓存，请重新预览");
         }
 
+        PluginInstaller.InspectResult check = installer.inspect(bytes);
+        if (!check.ok() || check.manifest() == null
+                || !id.equals(check.manifest().id()) || !version.equals(check.manifest().version())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "包内 manifest 与要安装的版本不一致");
+        }
         PluginInstaller.InstallResult r = installer.install(bytes, "store");
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", r.ok());
@@ -251,7 +282,28 @@ public class PluginStoreController {
     }
 
     private static String cacheName(String id, String version) {
-        return id + "-" + version + ".zip";
+        // 调用方已做格式校验；这里再兜一层，绝不让 id/version 拼出目录
+        return id.replaceAll("[^a-z0-9._-]", "_") + "-"
+                + version.replaceAll("[^0-9.]", "_") + ".zip";
+    }
+
+    /** 只信任签名索引里的最新版本与 sha256；这是包体校验的信任锚。 */
+    private StorePlugin signedEntry(String id, String version) {
+        try {
+            StoreIndex idx = store.index();
+            if (idx.plugins() == null) {
+                return null;
+            }
+            for (StorePlugin p : idx.plugins()) {
+                if (id.equals(p.id()) && version.equals(p.latest())
+                        && p.sha256() != null && !p.sha256().isBlank()) {
+                    return p;
+                }
+            }
+        } catch (Exception ignored) {
+            // 下面统一按“索引不可用”处理
+        }
+        return null;
     }
 
     private static boolean compatible(String host, String minHost, int apiVersion) {

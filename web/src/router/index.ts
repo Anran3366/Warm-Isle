@@ -5,6 +5,7 @@ import MainLayout from '@/layouts/MainLayout.vue'
 const router = createRouter({
   history: createWebHashHistory(),
   routes: [
+    { path: '/setup', name: 'setup', component: () => import('@/views/SetupView.vue'), meta: { public: true } },
     { path: '/login', name: 'login', component: () => import('@/views/LoginView.vue'), meta: { public: true } },
     { path: '/m/:token', name: 'mobile-approve', component: () => import('@/views/MobileApproveView.vue'), meta: { public: true } },
     {
@@ -36,7 +37,31 @@ const router = createRouter({
   ]
 })
 
-router.beforeEach((to) => {
+let setupPromise: Promise<boolean> | null = null
+
+/** 初始化完成后清掉缓存，否则守卫会继续按“未配置”跳回 setup。 */
+export function resetSetupCheck() {
+  setupPromise = null
+}
+
+/** 后端未配置密码时，所有页面先跳到初始化页；失败时不阻塞（例如后端刚重启）。 */
+function setupRequired(): Promise<boolean> {
+  if (!setupPromise) {
+    setupPromise = fetch('/api/setup/status', { credentials: 'include', cache: 'no-store' })
+      .then(r => r.ok ? r.json() : { required: false })
+      .then(d => !!d.required)
+      .catch(() => false)
+  }
+  return setupPromise
+}
+
+router.beforeEach(async (to) => {
+  const required = await setupRequired()
+  if (required && to.name !== 'setup' && sessionStorage.getItem('dsh-admin') !== '1') {
+    return { name: 'setup' }
+  }
+  if (!required && to.name === 'setup') return { name: 'login' }
+
   const logged = sessionStorage.getItem('dsh-admin') === '1'
   if (!to.meta.public && !logged) return { name: 'login' }
   if (to.name === 'login' && logged) return { name: 'dashboard' }
