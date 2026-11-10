@@ -169,6 +169,8 @@ docs/                      # STATUS / api-contract / runbook / 多账号设计
 - [docs/api-contract.md](docs/api-contract.md) — 接口契约
 - [docs/runbook.md](docs/runbook.md) — 运维手册（部署、备份、排障、改密码）
 - [docs/multi-account-design.md](docs/multi-account-design.md) — 多账号设计
+- [docs/deploy-guide.md](docs/deploy-guide.md) — 部署与使用指南
+- [docs/prompt-changelog.md](docs/prompt-changelog.md) — 提示词变更记录
 - [AGENTS.md](AGENTS.md) — 多会话协作约定（改代码前务必读）
 - [CHANGELOG.md](CHANGELOG.md) — 每次改动必须追加一条（含设备信息）
 
@@ -181,9 +183,3 @@ AI 伴侣 · AI 女友 · 长期记忆 · 人设 / Persona · RAG 知识库 · �
 ## 技术栈
 
 Java 21 / Spring Boot 3 · SQLite（WAL） · Vue 3 + Element Plus + Vite · NapCat / SnowLuma（OneBot v11）· DeepSeek · MiMo TTS · ONNX Runtime（DirectML / CPU）· Docker Compose + Caddy
-
-## 文档
-
-- [部署与使用指南](docs/deploy-guide.md)
-- [提示词变更记录](docs/prompt-changelog.md)
-- [变更日志](CHANGELOG.md)
