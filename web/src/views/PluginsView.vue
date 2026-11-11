@@ -197,18 +197,89 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="storeStatus.canPublish" label="上架插件" name="publish">
-        <section class="card">
-          <div class="card-head">
-            <h3>上架新插件 / 新版本</h3>
-            <span class="muted">提交后进入所有者的待审队列，通过后所有部署者可见</span>
+        <section class="card publish-card">
+          <div class="card-head publish-head">
+            <div class="publish-title">
+              <div class="publish-icon"><el-icon><UploadFilled /></el-icon></div>
+              <div>
+                <h3>上架新插件 / 新版本</h3>
+                <p>提交后进入所有者的待审队列，通过后所有部署者可见。</p>
+              </div>
+            </div>
+            <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
           </div>
-          <div class="publish-row">
-            <input type="file" accept=".zip" @change="onPublishFile" />
-            <el-button type="primary" :loading="publishing" :disabled="!publishFile" @click="doPublish">
-              上传并体检
-            </el-button>
+
+          <div class="publish-grid">
+            <div class="publish-main">
+              <div
+                class="publish-drop"
+                :class="{ 'has-file': publishFile }"
+                @click="publishInput?.click()"
+                @dragover.prevent
+                @drop.prevent="onDropPublish"
+              >
+                <input ref="publishInput" type="file" accept=".zip" hidden @click.stop @change="onPublishFile" />
+                <div class="drop-icon"><el-icon><UploadFilled /></el-icon></div>
+                <strong>{{ publishFile ? '已选择插件包' : '把插件 zip 拖到这里' }}</strong>
+                <p>{{ publishFile ? '点击可重新选择，或拖入新的 zip' : '也可以点击选择文件，只支持 .zip' }}</p>
+              </div>
+
+              <div v-if="publishFile" class="publish-file">
+                <div class="file-badge">ZIP</div>
+                <div class="file-info">
+                  <div class="file-name" :title="publishFile.name">{{ publishFile.name }}</div>
+                  <div class="file-meta">{{ fmtBytes(publishFile.size) }} · 等待提交体检</div>
+                </div>
+                <el-button text size="small" @click.stop="clearPublish">移除</el-button>
+              </div>
+
+              <div class="publish-actions">
+                <el-button
+                  type="primary"
+                  size="large"
+                  :loading="publishing"
+                  :disabled="!publishFile"
+                  @click="doPublish"
+                >
+                  {{ publishing ? '正在上传并体检…' : '提交并体检' }}
+                </el-button>
+                <span class="publish-hint">体检通过才会进入待审队列</span>
+              </div>
+
+              <el-alert
+                v-if="publishResult"
+                class="publish-result"
+                :type="publishResult.ok ? 'success' : 'error'"
+                :closable="false"
+                show-icon
+                :title="publishResult.ok ? '提交成功，等待所有者审核' : '提交失败'"
+                :description="publishResult.text"
+              />
+            </div>
+
+            <aside class="publish-side">
+              <h4>上架前检查</h4>
+              <ul class="publish-checklist">
+                <li><span>✓</span>根目录有 <code>manifest.json</code></li>
+                <li><span>✓</span>id 带命名空间，版本是 semver</li>
+                <li><span>✓</span>不含可执行文件，素材在包内</li>
+                <li><span>✓</span>README 写明用法与权限</li>
+              </ul>
+
+              <div class="publish-flow">
+                <span>1 上传</span><i>→</i><span>2 所有者审核</span><i>→</i><span>3 部署者可见</span>
+              </div>
+
+              <a
+                class="publish-doc"
+                href="https://web.mziran.cn/blog/post/warm-isle-plugin-dev-manual"
+                target="_blank"
+                rel="noopener"
+              >
+                查看插件开发手册 →
+              </a>
+            </aside>
           </div>
-          <p v-if="publishMsg" class="muted">{{ publishMsg }}</p>
         </section>
       </el-tab-pane>
 
@@ -563,6 +634,7 @@
 <script setup lang="ts">
 import { computed, h, nextTick, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { UploadFilled } from '@element-plus/icons-vue'
 
 interface InstalledRow {
   id: string
@@ -601,8 +673,9 @@ const storeStatus = ref<{ enabled: boolean; url?: string; count?: number; needsP
 const pending = ref<any[]>([])
 const pendingLoading = ref(false)
 const publishFile = ref<File | null>(null)
+const publishInput = ref<HTMLInputElement | null>(null)
 const publishing = ref(false)
-const publishMsg = ref('')
+const publishResult = ref<{ ok: boolean; text: string } | null>(null)
 const storeAvailable = ref(true)
 const storeReason = ref('')
 const storePlugins = ref<any[]>([])
@@ -629,26 +702,52 @@ function onTabChange(name: string | number) {
   if (name === 'review') loadPending()
 }
 
+function setPublishFile(file: File | null) {
+  publishResult.value = null
+  if (!file) {
+    publishFile.value = null
+    return
+  }
+  if (!file.name.toLowerCase().endsWith('.zip')) {
+    publishFile.value = null
+    ElMessage.error('只支持 .zip 插件包')
+    return
+  }
+  publishFile.value = file
+}
+
 function onPublishFile(e: Event) {
   const input = e.target as HTMLInputElement
-  publishFile.value = input.files?.[0] || null
-  publishMsg.value = ''
+  setPublishFile(input.files?.[0] || null)
+  input.value = ''
+}
+
+function onDropPublish(e: DragEvent) {
+  setPublishFile(e.dataTransfer?.files?.[0] || null)
+}
+
+function clearPublish() {
+  publishFile.value = null
+  publishResult.value = null
 }
 
 async function doPublish() {
   if (!publishFile.value) return
   publishing.value = true
-  publishMsg.value = ''
+  publishResult.value = null
   try {
     const fd = new FormData()
     fd.append('file', publishFile.value)
     const r = await call<any>('/api/store/publish', { method: 'POST', body: fd })
-    publishMsg.value = `已提交 ${r.pluginId} v${r.version}，等待所有者审核`
+    publishResult.value = {
+      ok: true,
+      text: `${r.pluginId} v${r.version} 已进入待审队列，所有者通过后会出现在商店。`,
+    }
     publishFile.value = null
     ElMessage.success('已提交，等待审核')
   } catch (e: any) {
-    publishMsg.value = e.message || '上传失败'
-    ElMessage.error(publishMsg.value)
+    publishResult.value = { ok: false, text: e.message || '上传失败' }
+    ElMessage.error(publishResult.value.text)
   } finally {
     publishing.value = false
   }
@@ -1385,11 +1484,197 @@ onMounted(() => {
   margin-top: 6px;
 }
 
-.publish-row {
+.publish-card {
+  padding: 22px 24px 24px;
+}
+.publish-head {
+  align-items: flex-start;
+}
+.publish-title {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.publish-icon {
+  width: 42px;
+  height: 42px;
+  flex: 0 0 42px;
+  border-radius: 12px;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 20px;
+  background: linear-gradient(135deg, #6c8cf5, #4f6ef0);
+  box-shadow: 0 6px 16px rgba(79, 110, 240, .22);
+}
+.publish-title h3 {
+  margin: 0;
+}
+.publish-title p {
+  margin: 4px 0 0;
+  color: var(--el-text-color-secondary);
+  font-size: 12px;
+}
+.publish-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(240px, .8fr);
+  gap: 22px;
+  margin-top: 20px;
+}
+.publish-drop {
+  border: 1.5px dashed #c9d4ea;
+  border-radius: 14px;
+  background: #f8faff;
+  padding: 26px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: border-color .18s ease, background .18s ease, transform .18s ease;
+}
+.publish-drop:hover {
+  border-color: #6c8cf5;
+  background: #f2f6ff;
+}
+.publish-drop.has-file {
+  border-style: solid;
+  border-color: #9fb3ee;
+  background: #f5f8ff;
+}
+.drop-icon {
+  width: 38px;
+  height: 38px;
+  margin: 0 auto 10px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  background: #e8efff;
+  color: #4f6ef0;
+  font-size: 20px;
+}
+.publish-drop strong {
+  display: block;
+  font-size: 14px;
+  color: var(--el-text-color-primary);
+}
+.publish-drop p {
+  margin: 5px 0 0;
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.publish-file {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--el-border-color-lighter);
+  border-radius: 10px;
+  background: #fff;
+}
+.file-badge {
+  flex: 0 0 auto;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: #eef3ff;
+  color: #4f6ef0;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.file-info {
+  min-width: 0;
+  flex: 1;
+}
+.file-name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 13px;
+}
+.file-meta {
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--el-text-color-secondary);
+}
+.publish-actions {
   display: flex;
   align-items: center;
   gap: 12px;
+  margin-top: 14px;
+}
+.publish-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+.publish-result {
+  margin-top: 14px;
+}
+.publish-side {
+  border-left: 1px solid var(--el-border-color-lighter);
+  padding-left: 22px;
+}
+.publish-side h4 {
+  margin: 2px 0 10px;
+  font-size: 13px;
+}
+.publish-checklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 7px;
+}
+.publish-checklist li {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-regular);
+}
+.publish-checklist li span {
+  color: #67c23a;
+  font-weight: 700;
+}
+.publish-checklist code {
+  font-size: 11px;
+}
+.publish-flow {
+  display: flex;
+  align-items: center;
   flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 18px;
+  padding: 10px;
+  border-radius: 10px;
+  background: #fafbfe;
+  border: 1px solid var(--el-border-color-lighter);
+  font-size: 11px;
+  color: var(--el-text-color-regular);
+}
+.publish-flow i {
+  color: #b6c2d8;
+  font-style: normal;
+}
+.publish-doc {
+  display: inline-block;
+  margin-top: 12px;
+  color: #4f6ef0;
+  font-size: 12px;
+  text-decoration: none;
+}
+.publish-doc:hover {
+  text-decoration: underline;
+}
+@media (max-width: 760px) {
+  .publish-grid {
+    grid-template-columns: 1fr;
+  }
+  .publish-side {
+    border-left: none;
+    border-top: 1px solid var(--el-border-color-lighter);
+    padding-left: 0;
+    padding-top: 16px;
+  }
 }
 
 .changelog {
