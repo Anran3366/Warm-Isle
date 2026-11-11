@@ -15,6 +15,14 @@
 
 ---
 
+## 2026-11-11 10:05
+
+- 设备：dev-machine · macOS · user · DSH Agent
+- 变更：商店首页移除过期的「插件作者/作者中心」入口，改为「在自己的暖屿后台
+  上架插件 → 商店所有者审核」；删除已废弃的 STORE_INVITE_CODE 配置
+- 影响：商店 / 文档
+- 提交：本次
+
 ## 2026-11-10 17:45
 
 - 设备：dev-machine · macOS · user · DSH Agent

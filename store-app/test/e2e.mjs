@@ -27,7 +27,6 @@ const child = spawn(process.execPath, ['src/server.js'], {
     PORT: String(port),
     STORE_DATA_DIR: dataDir,
     STORE_ADMIN_TOKEN: adminToken,
-    STORE_INVITE_CODE: invite,
     STORE_TOTP_SECRET: '',
     STORE_PUBLIC_BASE: base,
   },
