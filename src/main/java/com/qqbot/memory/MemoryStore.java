@@ -222,6 +222,18 @@ public class MemoryStore {
         update("DELETE FROM memories WHERE id=?", id);
     }
 
+    /**
+     * 用户明确否认某个称呼：把「昵称/称呼/名字」类、值相同的 active 记忆归档。
+     * 只动称呼类，避免同名事件（比如也叫「超威」的宠物）被误删。
+     */
+    public int archiveByValue(long qqId, String value) {
+        if (value == null || value.isBlank()) {
+            return 0;
+        }
+        return update("UPDATE memories SET status='archived' WHERE qq_id=? AND status='active' "
+                + "AND value=? AND key IN ('昵称','称呼','名字')", qqId, value.trim());
+    }
+
     /** 用户说「别问了」→ 该用户所有待主动回忆跳过 */
     public int skipAllPending(long qqId) {
         return update("UPDATE memories SET follow_up_state='skipped' "

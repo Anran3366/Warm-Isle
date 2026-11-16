@@ -54,6 +54,9 @@ public class MessageDispatcher {
     @org.springframework.beans.factory.annotation.Autowired
     private com.qqbot.privacy.UserDataService userData;
 
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.memory.CorrectionGuard corrections;
+
     // 每个用户一个单线程队列：同一用户消息保序，不同用户互不阻塞
     private final Map<Long, ExecutorService> userWorkers = new ConcurrentHashMap<>();
     private final Map<Long, Long> workerLastUsed = new ConcurrentHashMap<>();
@@ -298,6 +301,9 @@ public class MessageDispatcher {
                 if (userText.isBlank()) {
                     return;
                 }
+
+                // 称呼纠正（「我不叫X」）必须在生成回复前生效，否则这一句还会叫错
+                corrections.observe(userId, userText);
 
                 // 话题屏蔽优先：命中就不走模型
                 com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.checkSemantic(userText);
