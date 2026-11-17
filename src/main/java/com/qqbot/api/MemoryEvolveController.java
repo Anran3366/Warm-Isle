@@ -7,11 +7,14 @@ import com.qqbot.memory.evolve.GrowthService;
 import com.qqbot.memory.evolve.MemoryAuditService;
 import com.qqbot.memory.evolve.MemoryConsolidator;
 import com.qqbot.memory.evolve.MemoryReflector;
+import com.qqbot.memory.evolve.MemoryTimelineService;
+import com.qqbot.memory.evolve.PersonProfileService;
 import com.qqbot.memory.evolve.ProfileSnapshotService;
 import com.qqbot.memory.evolve.RecallPlanner;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -32,12 +35,15 @@ public class MemoryEvolveController {
     private final GrowthService growth;
     private final ExpressionService expressions;
     private final ExpressionMiner miner;
+    private final PersonProfileService personProfile;
+    private final MemoryTimelineService timeline;
     private final SettingStore settings;
 
     public MemoryEvolveController(ProfileSnapshotService profile, RecallPlanner recallPlanner,
                                   MemoryReflector reflector, MemoryConsolidator consolidator,
                                   MemoryAuditService audit, GrowthService growth,
                                   ExpressionService expressions, ExpressionMiner miner,
+                                  PersonProfileService personProfile, MemoryTimelineService timeline,
                                   SettingStore settings) {
         this.profile = profile;
         this.recallPlanner = recallPlanner;
@@ -47,6 +53,8 @@ public class MemoryEvolveController {
         this.growth = growth;
         this.expressions = expressions;
         this.miner = miner;
+        this.personProfile = personProfile;
+        this.timeline = timeline;
         this.settings = settings;
     }
 
@@ -77,6 +85,34 @@ public class MemoryEvolveController {
     public Map<String, Object> recall(@RequestParam long qqId,
                                       @RequestParam(defaultValue = "在吗") String text) {
         return Map.of("block", recallPlanner.planBlock(qqId, text));
+    }
+
+    @GetMapping("/profile")
+    public Map<String, Object> profile(@RequestParam long qqId) {
+        return personProfile.get(qqId);
+    }
+
+    @PostMapping("/profile")
+    public Map<String, Object> saveProfile(@RequestParam long qqId,
+                                           @RequestBody Map<String, Object> body) {
+        return personProfile.save(qqId,
+                string(body.get("address")),
+                string(body.get("stage")),
+                strings(body.get("traits")),
+                strings(body.get("taboos")),
+                dates(body.get("importantDates")));
+    }
+
+    @PostMapping("/profile/backfill")
+    public Map<String, Object> backfillProfile(@RequestParam long qqId) {
+        int changed = personProfile.backfill(qqId);
+        return Map.<String, Object>of("updated", changed, "profile", personProfile.get(qqId));
+    }
+
+    @GetMapping("/timeline")
+    public Map<String, Object> timeline(@RequestParam long qqId,
+                                        @RequestParam(defaultValue = "100") int limit) {
+        return Map.of("items", timeline.timeline(qqId, limit));
     }
 
     @PostMapping("/reflect")
@@ -131,5 +167,40 @@ public class MemoryEvolveController {
     @GetMapping("/audit")
     public Map<String, Object> audit(@RequestParam long qqId) {
         return audit.audit(qqId);
+    }
+
+    private static String string(Object value) {
+        return value == null ? "" : String.valueOf(value).trim();
+    }
+
+    private static java.util.List<String> strings(Object value) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (value instanceof java.util.List<?> list) {
+            for (Object item : list) {
+                if (item != null) {
+                    out.add(String.valueOf(item));
+                }
+            }
+        }
+        return out;
+    }
+
+    private static java.util.List<Map<String, String>> dates(Object value) {
+        java.util.List<Map<String, String>> out = new java.util.ArrayList<>();
+        if (value instanceof java.util.List<?> list) {
+            for (Object item : list) {
+                if (item instanceof Map<?, ?> map) {
+                    Object md = map.get("md");
+                    Object label = map.get("label");
+                    Map<String, String> one = new LinkedHashMap<>();
+                    one.put("md", md == null ? "" : String.valueOf(md));
+                    one.put("label", label == null ? "" : String.valueOf(label));
+                    if (!one.get("md").isBlank()) {
+                        out.add(one);
+                    }
+                }
+            }
+        }
+        return out;
     }
 }

@@ -58,13 +58,15 @@ public class MemoryReflector {
     private final DeepSeekClient llm;
     private final GrowthService growth;
     private final ProfileSnapshotService profile;
+    private final PersonProfileService personProfile;
     private final MemoryConsolidator consolidator;
     private final Db db;
     private final ObjectMapper mapper = new ObjectMapper();
 
     public MemoryReflector(BotAccountRunner accounts, MessageStore messages, MemoryStore memories,
                            SettingStore settings, DeepSeekClient llm, GrowthService growth,
-                           ProfileSnapshotService profile, MemoryConsolidator consolidator, Db db) {
+                           ProfileSnapshotService profile, PersonProfileService personProfile,
+                           MemoryConsolidator consolidator, Db db) {
         this.accounts = accounts;
         this.messages = messages;
         this.memories = memories;
@@ -72,6 +74,7 @@ public class MemoryReflector {
         this.llm = llm;
         this.growth = growth;
         this.profile = profile;
+        this.personProfile = personProfile;
         this.consolidator = consolidator;
         this.db = db;
     }
@@ -155,6 +158,7 @@ public class MemoryReflector {
         int lessons = 0;
         int growths = 0;
         int conflicts = 0;
+        int profileUpdated = 0;
 
         for (JsonNode item : arr(root, "insights")) {
             String key = text(item, "key", 12);
@@ -213,15 +217,23 @@ public class MemoryReflector {
             conflicts += memories.setStatus(memoryId, "archived");
         }
 
+        try {
+            profileUpdated = personProfile.applyReflection(qqId,
+                    root.path("profile"), owned, denied);
+            profileUpdated += personProfile.backfill(qqId);
+        } catch (Exception e) {
+            log.debug("人物档案回填失败: {}", e.getMessage());
+        }
+
         settings.set(WATERMARK + qqId, now.format(TS));
-        if (insights + lessons + growths + conflicts > 0) {
+        if (insights + lessons + growths + conflicts + profileUpdated > 0) {
             profile.rebuild(qqId);
             consolidator.run(qqId);
         }
-        log.info("记忆反思 qqId={} 洞察={} 经验={} 成长={} 矛盾={}",
-                qqId, insights, lessons, growths, conflicts);
+        log.info("记忆反思 qqId={} 洞察={} 经验={} 成长={} 矛盾={} 档案={}",
+                qqId, insights, lessons, growths, conflicts, profileUpdated);
         return Map.of("insights", insights, "lessons", lessons,
-                "growth", growths, "conflicts", conflicts);
+                "growth", growths, "conflicts", conflicts, "profile", profileUpdated);
     }
 
     private String buildPrompt(long qqId, List<MessageRow> rows, List<Memory> active,
@@ -404,6 +416,9 @@ public class MemoryReflector {
             {"insights":[{"key":"话题（≤12字）","value":"一句洞察（≤40字）","confidence":0.8,"evidence":[12,34]}],
              "lessons":[{"situation":"场景（≤12字）","value":"下次怎么做（≤40字）","confidence":0.7,"evidence":[12]}],
              "growth":[{"content":"她学到的相处方式（≤40字）","evidence":[12]}],
+             "profile":{"address":"希望怎么称呼（≤14字，没有就空）","stage":"陌生/熟悉/亲近/暧昧/恋人（没有就空）",
+                        "traits":["稳定特征（≤12字，最多3条）"],"taboos":["雷区（≤14字，最多3条）"],
+                        "important_dates":[{"md":"08-12","label":"生日"}]},
              "conflicts":[{"memory_id":120,"reason":"为什么冲突"}]}
 
             规则：
@@ -412,5 +427,6 @@ public class MemoryReflector {
             3. insights 最多 4 条，lessons 最多 3 条，growth 最多 2 条。
             4. 只写对下次聊天真正有用的；泛泛而谈（“用户喜欢聊天”）不要。
             5. conflicts 只在两条记忆明显互相矛盾时写。
+            6. profile 只写有明确依据的；称呼以对方明确说的为准，stage 没把握就留空。
             """;
 }

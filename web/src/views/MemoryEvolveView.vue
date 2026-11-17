@@ -105,6 +105,54 @@
           <pre class="recall">{{ recallBlock || '（点预览）' }}</pre>
         </div>
       </el-tab-pane>
+
+      <el-tab-pane label="人物档案" name="profile-card">
+        <div class="card">
+          <div class="pane-head">
+            <span>称呼、阶段、特征、雷区、重要日期；反思会自动回填，也可以手改</span>
+            <el-button size="small" type="primary" :loading="savingProfile" @click="saveProfile">保存</el-button>
+          </div>
+          <el-form label-width="88px" class="profile-form">
+            <el-form-item label="怎么称呼">
+              <el-input v-model="profile.address" placeholder="不知道就叫「你」" style="width: 240px" />
+            </el-form-item>
+            <el-form-item label="关系阶段">
+              <el-select v-model="profile.stage" clearable style="width: 160px">
+                <el-option v-for="x in ['陌生','熟悉','亲近','暧昧','恋人']" :key="x" :label="x" :value="x" />
+              </el-select>
+            </el-form-item>
+            <el-form-item label="特征">
+              <el-input v-model="profile.traitsText" type="textarea" :rows="2" placeholder="逗号或换行分隔，例如：凌晨三四点还不睡、喜欢养小猫" />
+            </el-form-item>
+            <el-form-item label="雷区">
+              <el-input v-model="profile.taboosText" type="textarea" :rows="2" placeholder="例如：不要叫超威、别说教" />
+            </el-form-item>
+            <el-form-item label="重要日期">
+              <el-input v-model="profile.datesText" type="textarea" :rows="2" placeholder="每行一个：08-12 生日" />
+            </el-form-item>
+          </el-form>
+          <div class="muted">上次更新：{{ profile.updatedAt || '—' }}</div>
+        </div>
+      </el-tab-pane>
+
+      <el-tab-pane label="观测台" name="timeline">
+        <div class="card">
+          <div class="pane-head">
+            <span>洞察、相处经验、成长候选、未完成跟进，按时间倒序</span>
+            <el-button size="small" :loading="loadingTimeline" @click="loadTimeline">刷新</el-button>
+          </div>
+          <el-empty v-if="!timeline.length" description="还没有时间线，等今晚 00:20 反思" />
+          <div v-for="(t, i) in timeline" :key="i" class="timeline-row">
+            <div class="timeline-at">{{ t.at || '—' }}</div>
+            <el-tag size="small" :type="kindType(t.kind)">{{ kindLabel(t.kind) }}</el-tag>
+            <div class="timeline-main">
+              <span class="content">{{ t.title }}</span>
+              <span class="muted">{{ t.detail }}</span>
+            </div>
+            <el-tag v-if="t.status && t.status !== 'open'" size="small" effect="plain">{{ statusText(t.status) }}</el-tag>
+          </div>
+        </div>
+      </el-tab-pane>
     </el-tabs>
   </div>
 </template>
@@ -117,6 +165,7 @@ import { api } from '@/api/client'
 interface GrowthNote { id: number; content: string; evidence?: string; status: string; createdAt?: string }
 interface Expression { id: number; situation: string; text: string; status: string; useCount?: number; createdAt?: string }
 interface AuditItem { id: number; key?: string; value?: string; strength?: number; lastConfirmed?: string }
+interface TimelineItem { at: string; kind: string; title: string; detail: string; status: string; id: number }
 interface AuditReport {
   conflicts?: { key: string; values: { id: number; value: string }[] }[]
   fading?: AuditItem[]
@@ -133,6 +182,12 @@ const loading = ref(false)
 const growth = ref<GrowthNote[]>([])
 const expressions = ref<Expression[]>([])
 const audit = ref<AuditReport | null>(null)
+const timeline = ref<TimelineItem[]>([])
+const loadingTimeline = ref(false)
+const savingProfile = ref(false)
+const profile = ref({
+  address: '', stage: '', traitsText: '', taboosText: '', datesText: '', updatedAt: ''
+})
 const snapshot = ref('')
 const recallBlock = ref('')
 const probe = ref('在吗')
@@ -154,7 +209,7 @@ async function loadAll() {
   try {
     const st = await api<{ enabled: boolean }>('/memory/evolve/status')
     enabled.value = st.enabled
-    await Promise.all([loadGrowth(), loadExpressions(), loadSnapshot()])
+    await Promise.all([loadGrowth(), loadExpressions(), loadSnapshot(), loadProfile(), loadTimeline()])
   } finally {
     loading.value = false
   }
@@ -168,6 +223,55 @@ async function loadGrowth() {
 async function loadExpressions() {
   const r = await api<{ items: Expression[] }>(`/memory/evolve/expressions?qqId=${q()}`)
   expressions.value = r.items || []
+}
+
+async function loadProfile() {
+  const r = await api<{ address: string; stage: string; traits: string[]; taboos: string[]; importantDates: { md: string; label: string }[]; updatedAt: string }>(
+    `/memory/evolve/profile?qqId=${q()}`)
+  profile.value = {
+    address: r.address || '',
+    stage: r.stage || '',
+    traitsText: (r.traits || []).join('、'),
+    taboosText: (r.taboos || []).join('、'),
+    datesText: (r.importantDates || []).map(d => `${d.md} ${d.label}`.trim()).join('\n'),
+    updatedAt: r.updatedAt || ''
+  }
+}
+
+async function saveProfile() {
+  savingProfile.value = true
+  try {
+    const split = (s: string) => s.split(/[、,，\n]/).map(x => x.trim()).filter(Boolean)
+    const dates = profile.value.datesText.split('\n').map(line => {
+      const [md, ...rest] = line.trim().split(/\s+/)
+      return { md: md || '', label: rest.join(' ') }
+    }).filter(d => d.md)
+    const r = await api<{ updatedAt: string }>(`/memory/evolve/profile?qqId=${q()}`, {
+      method: 'POST',
+      body: {
+        address: profile.value.address,
+        stage: profile.value.stage,
+        traits: split(profile.value.traitsText),
+        taboos: split(profile.value.taboosText),
+        importantDates: dates
+      }
+    })
+    profile.value.updatedAt = r.updatedAt || ''
+    ElMessage.success('人物档案已保存')
+    await loadSnapshot()
+  } finally {
+    savingProfile.value = false
+  }
+}
+
+async function loadTimeline() {
+  loadingTimeline.value = true
+  try {
+    const r = await api<{ items: TimelineItem[] }>(`/memory/evolve/timeline?qqId=${q()}&limit=100`)
+    timeline.value = r.items || []
+  } finally {
+    loadingTimeline.value = false
+  }
 }
 
 async function loadSnapshot() {
@@ -250,8 +354,18 @@ function statusText(s: string) {
   return s === 'approved' ? '已采纳' : s === 'rejected' ? '已拒绝' : '待审'
 }
 
+function kindLabel(kind: string) {
+  return ({ insight: '洞察', lesson: '经验', growth: '成长', followup: '未完成' } as Record<string, string>)[kind] || kind
+}
+
+function kindType(kind: string) {
+  return kind === 'growth' ? 'success' : kind === 'followup' ? 'warning' : kind === 'lesson' ? 'info' : 'primary'
+}
+
 function onTab(name: string | number) {
   if (name === 'audit' && !audit.value) runAudit()
+  if (name === 'timeline' && !timeline.value.length) loadTimeline()
+  if (name === 'profile-card') loadProfile()
 }
 
 onMounted(loadAll)
@@ -272,5 +386,9 @@ onMounted(loadAll)
 .block-title { font-weight: 600; margin-bottom: 6px; }
 .line { font-size: 13px; color: var(--el-text-color-regular); padding: 3px 0; }
 .inline { display: flex; gap: 8px; align-items: center; }
+.profile-form { max-width: 720px; }
+.timeline-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px dashed var(--el-border-color-light); }
+.timeline-at { width: 150px; color: var(--el-text-color-secondary); font-size: 12px; padding-top: 2px; }
+.timeline-main { flex: 1; display: flex; flex-direction: column; gap: 4px; }
 .recall { background: var(--el-fill-color-light); border-radius: 8px; padding: 12px; white-space: pre-wrap; font-size: 13px; line-height: 1.6; }
 </style>

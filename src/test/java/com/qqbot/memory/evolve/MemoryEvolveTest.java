@@ -46,6 +46,8 @@ class MemoryEvolveTest {
     private ProfileSnapshotService profile;
     private MemoryConsolidator consolidator;
     private MemoryAuditService audit;
+    private PersonProfileService personProfile;
+    private MemoryTimelineService timeline;
 
     @BeforeEach
     void setUp() {
@@ -66,6 +68,8 @@ class MemoryEvolveTest {
         profile = new ProfileSnapshotService(db, memories, settings, moods);
         consolidator = new MemoryConsolidator(memories, facts, profile);
         audit = new MemoryAuditService(memories, growth, expressions, db);
+        personProfile = new PersonProfileService(db, memories, messages);
+        timeline = new MemoryTimelineService(db);
     }
 
     @AfterEach
@@ -112,6 +116,30 @@ class MemoryEvolveTest {
     }
 
     @Test
+    void profileAutoFillRespectsDeniedName() throws Exception {
+        var node = new ObjectMapper().readTree("""
+                {"address":"超威","stage":"熟悉","traits":["凌晨还不睡"],"taboos":["别说教"]}
+                """);
+        personProfile.applyReflection(QQ, node, java.util.Set.of(1L), java.util.Set.of("超威"));
+        personProfile.backfill(QQ);
+        Map<String, Object> p = personProfile.get(QQ);
+        assertEquals("", p.get("address"), "被否认的称呼不能写进档案");
+        assertEquals("熟悉", p.get("stage"));
+        assertTrue(((java.util.List<?>) p.get("traits")).contains("凌晨还不睡"));
+        assertTrue(((java.util.List<?>) p.get("taboos")).contains("别说教"));
+    }
+
+    @Test
+    void timelineAggregatesInsightGrowthAndFollowUp() {
+        memories.upsert(QQ, new MemoryStore.Draft("profile", "user", "洞察·加班后", "不想被追问",
+                "reflection:insight", 0.7, 0.8, 0, null, null, null));
+        growth.addPending(QQ, "他累的时候先别讲道理", "[1]");
+        var items = timeline.timeline(QQ, 50);
+        assertTrue(items.stream().anyMatch(i -> "insight".equals(i.get("kind"))));
+        assertTrue(items.stream().anyMatch(i -> "growth".equals(i.get("kind"))));
+    }
+
+    @Test
     void auditFindsConflictAndPending() {
         memories.upsert(QQ, new MemoryStore.Draft("profile", "user", "称呼", "A", "chat",
                 0.8, 0.9, 0, null, null, null));
@@ -151,7 +179,7 @@ class MemoryEvolveTest {
         };
 
         MemoryReflector reflector = new MemoryReflector(new BotAccountRunner(new GlobalDb(new BotProperties())),
-                messages, memories, settings, llm, growth, profile, consolidator, db);
+                messages, memories, settings, llm, growth, profile, new PersonProfileService(db, memories, messages), consolidator, db);
         Map<String, Object> result = reflector.reflect(QQ, true);
 
         assertEquals(1, ((Number) result.get("insights")).intValue(), "被否认的称呼应被过滤: " + result);

@@ -79,6 +79,15 @@ public class ProfileSnapshotService {
     private String build(long qqId) {
         String address = profileField(qqId, "address");
         String stage = profileField(qqId, "stage");
+        List<String> traits = new ArrayList<>();
+        for (String t : parseList(profileField(qqId, "traits"))) {
+            if (traits.size() >= 2) {
+                break;
+            }
+            if (!t.isBlank()) {
+                traits.add(t);
+            }
+        }
         List<Memory> candidates = new ArrayList<>();
 
         for (Memory m : memories.active(qqId)) {
@@ -100,7 +109,6 @@ public class ProfileSnapshotService {
             int byScore = Integer.compare(traitScore(b), traitScore(a));
             return byScore != 0 ? byScore : Double.compare(b.importance(), a.importance());
         });
-        List<String> traits = new ArrayList<>();
         List<String> usedKeys = new ArrayList<>();
         List<String> usedTopics = new ArrayList<>();
         for (Memory m : candidates) {
@@ -154,6 +162,10 @@ public class ProfileSnapshotService {
                 sb.append(cut(traits.get(i), 24));
             }
         }
+        String taboo = parseList(profileField(qqId, "taboos")).stream().findFirst().orElse("");
+        if (!taboo.isBlank() && sb.length() < 130) {
+            sb.append("；忌：").append(cut(taboo, 12));
+        }
         if (!recent.isBlank()) {
             sb.append("；近况：").append(cut(recent, 30));
         }
@@ -161,6 +173,22 @@ public class ProfileSnapshotService {
             sb.append("；心情：").append(cut(mood, 12));
         }
         return cut(sb.toString(), MAX_CHARS);
+    }
+
+    private List<String> parseList(String json) {
+        List<String> out = new ArrayList<>();
+        if (json == null || json.isBlank()) {
+            return out;
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = mapper.readTree(json);
+            if (node.isArray()) {
+                node.forEach(n -> out.add(n.asText("")));
+            }
+        } catch (Exception ignored) {
+            // 坏 JSON 当空
+        }
+        return out;
     }
 
     private String profileField(long qqId, String column) {
