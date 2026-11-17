@@ -73,12 +73,18 @@ public class MessageDispatcher {
     /** 同一个人 1.8 秒内连发的多条文字，等成一批再交给模型；图片/语音立即处理。 */
     private void enqueue(long botId, long userId, Incoming incoming) {
         BotProperties.Reply cfg = props.getReply();
+        String key = botId + ":" + userId;
         boolean media = !incoming.images().isEmpty() || !incoming.records().isEmpty();
-        if (!cfg.isDebounce() || media) {
+        boolean command = com.qqbot.chat.CommandText.isCommand(incoming.text());
+        // 媒体/指令不能被合并：先把同一用户 pending 的文字批按原顺序冲掉，再单独处理这一条。
+        // 不这样做，「把昵称改成X」+「在吗」合并后会因为正则锚在行尾而匹配不到，指令被静默吞掉。
+        if (!cfg.isDebounce() || media || command) {
+            if (cfg.isDebounce()) {
+                flushBatch(key);
+            }
             submitForUser(userId, () -> BotContext.run(botId, () -> handleIncoming(botId, userId, incoming)));
             return;
         }
-        String key = botId + ":" + userId;
         synchronized (debounceLock) {
             Batch batch = batches.computeIfAbsent(key, k -> new Batch(botId, userId));
             batch.append(incoming.text());
@@ -107,6 +113,9 @@ public class MessageDispatcher {
 
     @jakarta.annotation.PreDestroy
     public void shutdownDebounce() {
+        if (!batches.isEmpty()) {
+            log.warn("关机时丢弃 {} 个未处理的连发批次", batches.size());
+        }
         debounceScheduler.shutdownNow();
     }
 
@@ -395,18 +404,6 @@ public class MessageDispatcher {
                 // 称呼纠正（「我不叫X」）必须在生成回复前生效，否则这一句还会叫错
                 corrections.observe(userId, userText);
 
-                // 回复门控：很短/纯表情的消息，允许「已读不回」或只回很短一句
-                com.qqbot.chat.ReplyGate.Decision gate = replyGate.decide(
-                        userText, hasImage, hasVoice, incoming.count());
-                if (gate == com.qqbot.chat.ReplyGate.Decision.SKIP) {
-                    chatService.recordUserOnly(userId, userText, userKind);
-                    log.info("低信息量，已读不回 user={} text={}", userId, userText);
-                    return;
-                }
-                if (gate == com.qqbot.chat.ReplyGate.Decision.SHORT) {
-                    userText = userText + " （对方只发了很短一句，回一句极短的就行，别追问）";
-                }
-
                 // 话题屏蔽优先：命中就不走模型
                 com.qqbot.topic.TopicBlockService.Match blocked = topicBlock.checkSemantic(userText);
                 if (blocked != null) {
@@ -431,6 +428,18 @@ public class MessageDispatcher {
                 // 插件钩子：命中就短路，不发多余文字、媒体计划也不再跑（设计文档 §8.5）
                 if (plugins.tryHandle(botId, userId, userText, userKind)) {
                     return;
+                }
+                // 回复门控：只拦纯闲聊里很短/纯表情的消息，允许「已读不回」或只回很短一句。
+                // 放在话题屏蔽、插件钩子之后：安全和指令优先。
+                com.qqbot.chat.ReplyGate.Decision gate = replyGate.decide(
+                        userText, hasImage, hasVoice, incoming.count());
+                if (gate == com.qqbot.chat.ReplyGate.Decision.SKIP) {
+                    chatService.recordUserOnly(userId, userText, userKind);
+                    log.info("低信息量，已读不回 user={} text={}", userId, userText);
+                    return;
+                }
+                if (gate == com.qqbot.chat.ReplyGate.Decision.SHORT) {
+                    userText = userText + " （对方只发了很短一句，回一句极短的就行，别追问）";
                 }
                 // 先判断这条要不要带媒体，再让正文带着这个结论生成
                 com.qqbot.chat.MediaPlanner.Plan mediaPlan =
