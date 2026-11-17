@@ -224,13 +224,36 @@ auth_sessions(id, token_hash, created_at, expires_at)
 | 抽取 | 每天 **12:00:05**（谷价起点），窗口 = 前一日 12:00 → 当日 12:00 |
 | 水位线 | `last_extracted_at`，失败不推进；开机补跑 |
 | 事实卡 | 每天最多更新一次（保护前缀缓存） |
-| Prompt 顺序 | 人设（固定）→ 画像（每日）→ 检索记忆 → 最近 20 轮 → 当前消息 |
+| Prompt 顺序 | 人设（固定）→ 成长档案（已采纳）→ 常驻画像 / 四路召回 / 表达 → 最近 20 轮 → 当前消息 |
 | 主动-日程型 | 早安 8:30–9:30、晚安 22:30–23:30（随机） |
 | 主动-跟进型 | 关键词实时登记（生病/面试/考试…），到期带记忆发问 |
 | 主动-沉默型 | 6 小时无消息 + 活跃时段 + 未回复不追加 |
 | 防轰炸 | 日上限 3 条、间隔 ≥2h、23:30–8:00 静默、上条未回不追加 |
 
 ---
+
+## 7.2 记忆自进化（v3，2026-11-17 上线）
+
+在 v2「四类记忆 + 遗忘曲线 + 向量召回」之上，补三个循环：
+
+- **对话内**：`RecallPlanner` 包住 `MemoryRecall`，加常驻画像、纪念日、到期跟进、忽然想起、表达方式；附加段总长 ≤300 字，避免 prompt 变长反而稀释重点。
+- **每天 00:20**：`MemoryReflector` 读当天对话 / 摘要 / 新记忆 / 复盘问题，产出 `insights`、`lessons`、`growth`、`conflicts`；每条必须引用已有记忆 id，没有证据直接丢；否认过的称呼过滤。`MemoryConsolidator` 随后合并同 key 冲突、去重、校准 facts。
+- **每周日 02:10**：`ExpressionMiner` 从「她说过、对方接住了」的句子里挖表达方式，默认 pending，人工审核后注入。
+
+配套：
+
+| 能力 | 实现 |
+| --- | --- |
+| 常驻画像 L0 | `ProfileSnapshotService`，≤160 字，缓存 12h，反思/巩固后重建 |
+| 成长档案 | `growth_notes` 表；只注入 approved，≤3 条 / 120 字 |
+| 表达方式 | `expressions` 表；按二元组重叠挑 1–2 条，≤100 字 |
+| 人物档案 | `friend_profile` 加 address/stage/traits/taboos/important_dates；反思 + 确定性 backfill |
+| 证据链 | `memory_evidence` 表；洞察 ← 旧记忆 id |
+| 记忆体检 | `MemoryAuditService`：矛盾 / 快忘 / 过时 / 重复 / 待审 |
+| 观测台 | `MemoryTimelineService`：洞察 / 经验 / 成长 / 未完成 |
+| 星图 | 节点带 strength/evidence/conflict；证据边金虚线、矛盾边红虚线 |
+
+接口前缀 `/api/memory/evolve`；后台页面 `/memory/evolve`。开关 `memory.evolve.enabled`，默认开。
 
 ## 7.5 图片理解
 
@@ -287,6 +310,7 @@ QQ 发图 → NapCat image 段 → 下载 → 本地 CLIP 敏感预筛
 | **P3 前端增强** | 12 项 | ✅ 已完成并合并 |
 | **计划外：多账号** | 独立容器 + 独立库 + 扫码管理 | ✅ 上线（含 NapCat/SnowLuma 双协议） |
 | **计划外：记忆 v2** | 四类记忆 + 向量召回 + 星图 | ✅ P1–P3 上线（P4 设定注入待做） |
+| **计划外：记忆 v3** | L0 画像 + 反思 + 巩固 + 成长 + 表达 + 人物档案 + 观测台 + 星图证据/矛盾 | ✅ 2026-11-17 上线（插件契约待做） |
 | **计划外：知识库增强** | 向量重排 + 回复指引库 + 风格语料 | ✅ 上线 |
 | **计划外：开源** | Gitee warm_isle + GitHub 镜像 | ✅ 已发布（AGPL-3.0 单提交快照） |
 | **计划外：官网** | mziran.cn / web.mziran.cn | ✅ 上线（含备案与实时星图） |

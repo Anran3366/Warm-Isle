@@ -2,7 +2,7 @@
 
 > **新会话请先读这份文件**，再读 `docs/STATUS.md`（能力清单）和 `AGENTS.md`（环境与规则）。
 > 每次有阶段性进展或换会话前，更新本文件的「当前进度」一节。
-> 最后更新：2026-11-06 10:30
+> 最后更新：2026-11-17 13:20
 
 ---
 
@@ -50,6 +50,8 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 在线检测 | 端到端探测 + 连接自愈 | `e4883f0` `a1d84ef` |
 | 开源发布 | Gitee <https://gitee.com/menran/warm_isle> · GitHub 镜像 <https://github.com/Anran3366/Warm-Isle>（AGPL-3.0，单提交快照；2026-10-28 同步记忆 v2 与聊天修复） | `43b8224` |
 | NapCat 稳定性 | 探活失败强断重连、心跳静默判活、离线消息补发、看门狗退避、镜像可钉版本 | 见 CHANGELOG 2026-10-26 10:15 |
+| 记忆自进化 v3 | L0 画像 / 四路召回 / 00:20 反思 / 巩固 / 成长 / 表达 / 人物档案 / 观测台 / 星图证据 | `0d28882` `da77dcb` |
+| 体验修复 | 保留用户自定义人设小节；指令绕开连发合并；门控后移；入口 no-cache；记忆页选人不再手输 QQ | `e39667f` `983d850` `843e746` |
 | 接入方式可选 | ProtocolBackend 抽象 + NapCat/SnowLuma 两套实现，后台选协议端建号 | 见 CHANGELOG 2026-10-26 13:52 |
 | 记忆 v2 P1 | memories/episodes 表、facts 迁移、检索注入（top 8~12 / ≤1200 字）、`/api/memories` | `928971f` |
 | 记忆 v2 P2 | 00:05 夜间整理：episode、可行动性打分、follow_up 规划、过期/衰减 | `f772464` |
@@ -226,6 +228,13 @@ docker compose up -d --build --force-recreate qqbot →
 ```
 
 不要「先构建、后 rebase」，否则会部署旧树产物。
+
+## 3.6 2026-11-17 补充
+
+- 记忆 v3 迁移通过 `Db.MIGRATIONS` 自动执行，新增四张表与 `friend_profile` 五列；只加不删，失败下次启动重试。
+- 反思 00:20、表达挖掘周日 02:10；开关 `memory.evolve.enabled`，关掉即退回旧记忆块。
+- 前端入口 `/`、`/index.html`、`/sw.js` 已设 no-cache；发版后如果菜单看不到，先强刷，不要怀疑没部署。
+- 后台「记忆进化」页在 `/memory/evolve`，人物用下拉选，不再手输 QQ。
 
 ## 4. 环境事实（详见 AGENTS.md）
 
