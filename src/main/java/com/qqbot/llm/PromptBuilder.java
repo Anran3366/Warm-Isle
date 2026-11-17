@@ -54,6 +54,14 @@ public class PromptBuilder {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.qqbot.plugin.registry.CapabilityPrompt capabilityPrompt;
 
+    /** 记忆自进化：四路召回 + 常驻印象；未装配时退回原 MemoryRecall */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.qqbot.memory.evolve.RecallPlanner recallPlanner;
+
+    /** 已采纳的成长档案（≤3 条 / 120 字） */
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.qqbot.memory.evolve.GrowthService growthService;
+
     public PromptBuilder(BotProperties props, FactStore facts, PersonaStore personas,
                          com.qqbot.chat.FamiliarityService familiarity,
                          com.qqbot.chat.LifeEventService lifeEvents,
@@ -91,8 +99,16 @@ public class PromptBuilder {
         boolean dynamic = props.getPrompt().isDynamic();
         PersonaExamples personaExamples = parsePersonaExamples(personaText());
         String personaText = personaExamples.persona();
-        // 记忆 v2：按这句话检索，而不是把全部事实塞进去
-        String memoryBlock = memoryBlock(userId, userText);
+        // 记忆 v2：按这句话检索，而不是把全部事实塞进去；自进化开启时再补常驻印象/跟进/表达
+        String memoryBlock = recallPlanner == null
+                ? memoryBlock(userId, userText)
+                : recallPlanner.planBlock(userId, userText);
+        String growthBlock = "";
+        try {
+            growthBlock = growthService == null ? "" : growthService.approvedBlock(userId);
+        } catch (Exception ignored) {
+            // 成长档案失败不影响回复
+        }
         // 动态模式下不再用事实卡兜底：没命中就不注入画像
         String factsBlock = (!dynamic && memoryBlock.isEmpty()) ? profileBlock(userId) : "";
         String styleBlock = styleBlock();
@@ -138,6 +154,7 @@ public class PromptBuilder {
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n\n" + rulesText
+                + (growthBlock.isEmpty() ? "" : "\n\n" + growthBlock)
                 + (moodLine.isEmpty() ? "" : "\n" + moodLine)
                 + (familiarityLine.isEmpty() ? "" : "\n" + familiarityLine)
                 + (lifeLine.isEmpty() ? "" : "\n" + lifeLine)

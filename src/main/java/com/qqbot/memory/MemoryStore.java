@@ -545,6 +545,43 @@ public class MemoryStore {
                 + "AND follow_up_at IS NOT NULL AND follow_up_at<>'' AND follow_up_at <= ?", qqId, ts(nowT));
     }
 
+    /** 自进化：把一条记忆标成归档/停用 */
+    public int setStatus(long id, String status) {
+        return update("UPDATE memories SET status=? WHERE id=?", status, id);
+    }
+
+    /** 反思用：某时间之后确认过的 active 记忆（默认最近 24h） */
+    public List<Memory> confirmedSince(long qqId, String since) {
+        return query("qq_id=? AND status='active' AND last_confirmed>=?", qqId, since);
+    }
+
+    /** 证据校验：这批 id 里哪些确实属于该用户 */
+    public java.util.Set<Long> ownedIds(long qqId, java.util.Collection<Long> ids) {
+        java.util.Set<Long> out = new java.util.HashSet<>();
+        if (ids == null || ids.isEmpty()) {
+            return out;
+        }
+        String marks = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        java.util.List<Object> args = new java.util.ArrayList<>();
+        args.add(qqId);
+        args.addAll(ids);
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT id FROM memories WHERE qq_id=? AND id IN (" + marks + ")")) {
+            for (int i = 0; i < args.size(); i++) {
+                ps.setObject(i + 1, args.get(i));
+            }
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(rs.getLong(1));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("校验记忆归属失败: {}", e.getMessage());
+        }
+        return out;
+    }
+
     public Memory byId(long id) {
         List<Memory> list = query("id=?", id);
         return list.isEmpty() ? null : list.get(0);
