@@ -1,7 +1,20 @@
 <template>
   <div class="evolve-page">
     <div class="card toolbar">
-      <el-input v-model="qqId" placeholder="QQ 号" style="width: 170px" />
+      <el-select
+        v-model="qqId"
+        filterable
+        placeholder="选择要查看的人"
+        style="width: 230px"
+        @change="loadAll"
+      >
+        <el-option
+          v-for="u in users"
+          :key="u.qqId"
+          :label="`${u.name}（${u.qqId}）`"
+          :value="String(u.qqId)"
+        />
+      </el-select>
       <el-button :loading="loading" @click="loadAll">刷新</el-button>
       <el-switch v-model="enabled" active-text="记忆自进化" @change="toggle" />
       <span class="hint">每天 00:20 反思 · 周日 02:10 挖掘表达</span>
@@ -162,6 +175,7 @@ import { onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { api } from '@/api/client'
 
+interface UserOption { qqId: string; name: string; total: number; active: number }
 interface GrowthNote { id: number; content: string; evidence?: string; status: string; createdAt?: string }
 interface Expression { id: number; situation: string; text: string; status: string; useCount?: number; createdAt?: string }
 interface AuditItem { id: number; key?: string; value?: string; strength?: number; lastConfirmed?: string }
@@ -177,6 +191,7 @@ interface AuditReport {
 
 const tab = ref('growth')
 const qqId = ref(localStorage.getItem('activeQq') || '')
+const users = ref<UserOption[]>([])
 const enabled = ref(true)
 const loading = ref(false)
 const growth = ref<GrowthNote[]>([])
@@ -200,9 +215,17 @@ function q(): string {
   return String(qqId.value || '').trim()
 }
 
+async function loadUsers() {
+  const list = await api<UserOption[]>('/memories/graph/users')
+  users.value = list || []
+  if (!users.value.some(u => String(u.qqId) === qqId.value)) {
+    qqId.value = users.value.length ? String(users.value[0].qqId) : ''
+  }
+}
+
 async function loadAll() {
   if (!q()) {
-    ElMessage.warning('先填 QQ 号')
+    ElMessage.warning('还没有聊过天的人，先让机器人聊几句')
     return
   }
   loading.value = true
@@ -368,7 +391,10 @@ function onTab(name: string | number) {
   if (name === 'profile-card') loadProfile()
 }
 
-onMounted(loadAll)
+onMounted(async () => {
+  await loadUsers()
+  await loadAll()
+})
 </script>
 
 <style scoped>
