@@ -51,6 +51,7 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 开源发布 | Gitee <https://gitee.com/menran/warm_isle> · GitHub 镜像 <https://github.com/Anran3366/Warm-Isle>（AGPL-3.0，单提交快照；2026-10-28 同步记忆 v2 与聊天修复） | `43b8224` |
 | NapCat 稳定性 | 探活失败强断重连、心跳静默判活、离线消息补发、看门狗退避、镜像可钉版本 | 见 CHANGELOG 2026-10-26 10:15 |
 | 记忆自进化 v3 | L0 画像 / 四路召回 / 00:20 反思 / 巩固 / 成长 / 表达 / 人物档案 / 观测台 / 星图证据 | `0d28882` `da77dcb` |
+| 插件框架 v3 | config / storage.tables / schedules / 每插件独立 SQLite / 后台自动表单与历史 / 周报插件 | 本次 |
 | 体验修复 | 保留用户自定义人设小节；指令绕开连发合并；门控后移；入口 no-cache；记忆页选人不再手输 QQ | `e39667f` `983d850` `843e746` |
 | 接入方式可选 | ProtocolBackend 抽象 + NapCat/SnowLuma 两套实现，后台选协议端建号 | 见 CHANGELOG 2026-10-26 13:52 |
 | 记忆 v2 P1 | memories/episodes 表、facts 迁移、检索注入（top 8~12 / ≤1200 字）、`/api/memories` | `928971f` |
