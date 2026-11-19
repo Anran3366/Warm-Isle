@@ -54,6 +54,8 @@ mvn -q -DskipTests package        # 产物 target/qqbot.jar（内含前端）
 | 插件框架 v3 | config / storage.tables / schedules / 每插件独立 SQLite / 后台自动表单与历史 / 周报插件 | 本次 |
 | 插件 imports v4 | imports / 上传解析 / 人设+事实提取 / 按 QQ 绑定 / DeepSeek 导入插件 | 本次 |
 | 插件手册 v4 | schema 4 / api 3 / config / storage / schedules / imports / 按 QQ 人设 | 本次 |
+| 导入异步队列 | 分块落盘 / 进度 / 重启续跑 / 重试 | 本次 |
+| 商店源码 | `store-app/` 入库 | 本次 |
 | 体验修复 | 保留用户自定义人设小节；指令绕开连发合并；门控后移；入口 no-cache；记忆页选人不再手输 QQ | `e39667f` `983d850` `843e746` |
 | 接入方式可选 | ProtocolBackend 抽象 + NapCat/SnowLuma 两套实现，后台选协议端建号 | 见 CHANGELOG 2026-10-26 13:52 |
 | 记忆 v2 P1 | memories/episodes 表、facts 迁移、检索注入（top 8~12 / ≤1200 字）、`/api/memories` | `928971f` |
