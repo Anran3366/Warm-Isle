@@ -48,6 +48,11 @@ public class EmojiPicker {
         if (userText == null || userText.isBlank()) {
             return null;
         }
+        // 图片/语音描述是系统拼上去的字幕，不是用户自己在点单。
+        // 字幕里常带「这是一张表情包」，会被下面的 indexOf("表情") 误判成点名。
+        if (isAutoCaption(userText)) {
+            return null;
+        }
         int idx = userText.indexOf("表情");
         if (idx <= 0) {
             return null;
@@ -61,6 +66,10 @@ public class EmojiPicker {
                 cut = Math.max(cut, i + marker.length());
             }
         }
+        // 没有请求动词：只是提到了「表情」两个字，不算点单
+        if (cut <= 0) {
+            return null;
+        }
         String kw = head.substring(cut).trim();
         kw = kw.replaceAll("^(一张|一个|个|张|这种|那种|的|个)", "");
         kw = kw.replaceAll("[的了吧呀嘛]$", "");
@@ -68,10 +77,23 @@ public class EmojiPicker {
         if (kw.length() < 2 || kw.length() > 8) {
             return null;
         }
+        // 表情名不会带标点、括号、空白；带这些说明是从句子里硬截出来的一段话
+        if (kw.matches(".*[：:，,。.！!？?、（）()【】\\[\\]「」『』《》<>\\s].*")) {
+            return null;
+        }
         if (kw.matches("(好看|可爱|那种|这种|一张|一个)")) {
             return null;
         }
         return kw;
+    }
+
+    /** 系统拼在用户消息后面的图片/语音描述，不是用户自己说的话 */
+    private static boolean isAutoCaption(String text) {
+        return text.contains("【图片】")
+                || text.contains("【语音】")
+                || text.contains("（用户发来图片")
+                || text.contains("（对方发来语音")
+                || text.contains("（对方发来一条语音");
     }
 
     /** @return 选中的表情，或 null（点名要的找不到时也返回 null） */

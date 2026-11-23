@@ -19,6 +19,8 @@ public class ChatEmojiReplier {
     private static final Logger log = LoggerFactory.getLogger(ChatEmojiReplier.class);
     private static final int MIN_REPLIES_BETWEEN = 8;
     private static final int PER_EMOJI_DAILY_LIMIT = 2;
+    /** 点名要的表情库里没有时，多久内不再重复提示（防刷屏） */
+    private static final long MISSING_TELL_COOLDOWN_MS = 6 * 3600_000L;
 
     private final EmojiPicker picker;
     private final EmojiSelector selector;
@@ -55,11 +57,17 @@ public class ChatEmojiReplier {
             if (emoji == null) {
                 String kw = EmojiPicker.requestKeyword(userText);
                 if (kw != null && client.isConnected()) {
-                    // 点名要的表情没有，就直说，别拿别的糊弄
-                    client.sendPrivate(userId, "我这儿没有「" + kw + "」的表情包，回头我找一张存进去");
-                    messages.add(userId, "assistant", "（表情包缺失）没有「" + kw + "」", "emoji");
+                    // 点名要的表情没有，就说一次；同一条请求别每条消息都念一遍
+                    long now = System.currentTimeMillis();
+                    long next = parseLong(settings.get("emoji.missingUntil", "0"));
+                    if (now >= next) {
+                        client.sendPrivate(userId, "我这儿没有「" + kw + "」的表情包，回头我找一张存进去");
+                        messages.add(userId, "assistant", "（表情包缺失）没有「" + kw + "」", "emoji");
+                        settings.set("emoji.missingUntil", String.valueOf(now + MISSING_TELL_COOLDOWN_MS));
+                    }
                 }
-                settings.set("emoji.sinceLast", String.valueOf(since));
+                // 失败也要重新计数，否则过了阈值以后每条消息都会再试一次
+                settings.set("emoji.sinceLast", "0");
                 return;
             }
             byte[] bytes = emojiService.read(emoji);
@@ -150,6 +158,14 @@ public class ChatEmojiReplier {
             return Integer.parseInt(s);
         } catch (Exception e) {
             return 0;
+        }
+    }
+
+    private long parseLong(String s) {
+        try {
+            return Long.parseLong(s);
+        } catch (Exception e) {
+            return 0L;
         }
     }
 }
