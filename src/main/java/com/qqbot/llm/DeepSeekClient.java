@@ -23,7 +23,7 @@ import java.util.Map;
  * 只依赖 JDK HttpClient，避免额外 SDK。
  */
 @Component
-public class DeepSeekClient {
+public class DeepSeekClient implements com.qqbot.agent.ToolChat {
 
     private static final Logger log = LoggerFactory.getLogger(DeepSeekClient.class);
 
@@ -140,6 +140,86 @@ public class DeepSeekClient {
                         cost(promptTokens, completionTokens), qqId);
             }
             return new LlmResult(content.trim(), promptTokens, completionTokens);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new RuntimeException("调用 DeepSeek 被中断", e);
+        } catch (Exception e) {
+            throw new RuntimeException("调用 DeepSeek 失败: " + e.getMessage(), e);
+        }
+    }
+
+
+    /** 带工具的一次补全：tools 是 JSON Schema 数组，返回模型要调的工具 */
+    @Override
+    public com.qqbot.agent.ToolChatResult chat(java.util.List<java.util.Map<String, Object>> messages,
+                                               java.util.List<java.util.Map<String, Object>> tools,
+                                               long qqId) {
+        String apiKey = setting("llm.apiKey", props.getLlm().getApiKey());
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("未配置 DeepSeek API Key（初始化页面或 .env 的 DEEPSEEK_API_KEY）");
+        }
+        if (budget.exceeded()) {
+            throw new BudgetExceededException("今日预算用尽");
+        }
+        String model = setting("llm.model", props.getLlm().getModel());
+        try {
+            ObjectNode body = mapper.createObjectNode();
+            body.put("model", model);
+            body.put("temperature", props.getLlm().getTemperature());
+            body.put("max_tokens", props.getLlm().getMaxTokens());
+            body.put("stream", false);
+
+            ArrayNode arr = body.putArray("messages");
+            for (java.util.Map<String, Object> m : messages) {
+                ObjectNode item = arr.addObject();
+                item.put("role", String.valueOf(m.get("role")));
+                Object content = m.get("content");
+                if (content == null) {
+                    item.putNull("content");
+                } else {
+                    item.put("content", String.valueOf(content));
+                }
+                if (m.get("tool_calls") instanceof java.util.List<?> calls) {
+                    item.set("tool_calls", mapper.valueToTree(calls));
+                }
+                if (m.get("tool_call_id") != null) {
+                    item.put("tool_call_id", String.valueOf(m.get("tool_call_id")));
+                }
+            }
+            body.set("tools", mapper.valueToTree(tools));
+
+            String url = setting("llm.baseUrl", props.getLlm().getBaseUrl())
+                    .replaceAll("/+$", "") + "/chat/completions";
+            HttpRequest request = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(90))
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", "Bearer " + apiKey)
+                    .POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)))
+                    .build();
+            HttpResponse<String> response = http.send(request, HttpResponse.BodyHandlers.ofString());
+            if (response.statusCode() != 200) {
+                throw new RuntimeException("DeepSeek 返回 " + response.statusCode() + ": " + truncate(response.body()));
+            }
+            JsonNode root = mapper.readTree(response.body());
+            JsonNode message = root.path("choices").path(0).path("message");
+            String content = message.path("content").asText("");
+            java.util.List<com.qqbot.agent.ToolCall> calls = new java.util.ArrayList<>();
+            for (JsonNode tc : message.path("tool_calls")) {
+                calls.add(new com.qqbot.agent.ToolCall(
+                        tc.path("id").asText(""),
+                        tc.path("function").path("name").asText(""),
+                        tc.path("function").path("arguments").asText("{}")));
+            }
+            JsonNode usageNode = root.path("usage");
+            int promptTokens = usageNode.path("prompt_tokens").asInt();
+            int completionTokens = usageNode.path("completion_tokens").asInt();
+            log.info("LLM 完成(工具) model={} tokens: prompt={} completion={} calls={}",
+                    model, promptTokens, completionTokens, calls.size());
+            if (usage != null) {
+                usage.add(model, promptTokens, completionTokens,
+                        cost(promptTokens, completionTokens), qqId);
+            }
+            return new com.qqbot.agent.ToolChatResult(content, calls, promptTokens, completionTokens);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new RuntimeException("调用 DeepSeek 被中断", e);

@@ -89,6 +89,31 @@ public class DrawService {
         });
     }
 
+    /** 同步画一张并发出去：工具调用用这个，模型能马上拿到结果 */
+    public boolean drawNow(long userId, DrawScene scene, OneBotClient client) {
+        if (!enabled() || client == null) {
+            return false;
+        }
+        String key = "draw." + userId + "." + LocalDate.now();
+        int used = parseInt(settings.get(key, "0"));
+        int limit = Math.max(1, props.getDraw().getDailyPerUser());
+        if (used >= limit) {
+            return false;
+        }
+        try {
+            byte[] png = Doodle.render(scene, System.nanoTime());
+            save(userId, png);
+            client.sendPrivateImage(userId, png);
+            messages.add(userId, "assistant", "（我画了一张涂鸦：" + scene.label() + "）", "draw");
+            settings.set(key, String.valueOf(used + 1));
+            log.info("画了一张(工具) user={} scene={} bytes={}", userId, scene.label(), png.length);
+            return true;
+        } catch (Exception e) {
+            log.warn("画图失败(工具) user={}: {}", userId, e.getMessage());
+            return false;
+        }
+    }
+
     /** 不开模型、只渲染（后台预览 / 测试用） */
     public byte[] renderOnly(DrawScene scene) {
         try {

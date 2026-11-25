@@ -39,6 +39,9 @@ qqbot:
     split-delay-ms: ${REPLY_SPLIT_DELAY_MS:1200}
     typing-ms: ${REPLY_TYPING_MS:600}
     adaptive: ${REPLY_ADAPTIVE:true}
+  # Agent 工具调用：模型自己选能力（关掉则回到提示词标记）
+  agent:
+    enabled: ${AGENT_ENABLED:false}
   # 涂鸦：纯本地 Java2D 渲染，不联网、不计费；配额只用来防刷屏
   draw:
     enabled: ${DRAW_ENABLED:true}

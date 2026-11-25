@@ -22,6 +22,7 @@ public class BotProperties {
     private final Reply reply = new Reply();
     private final Bot bot = new Bot();
     private final Draw draw = new Draw();
+    private final Agent agent = new Agent();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -64,6 +65,23 @@ public class BotProperties {
 
     public Draw getDraw() {
         return draw;
+    }
+
+    public Agent getAgent() {
+        return agent;
+    }
+
+    /** Agent 工具调用：让模型自己决定用哪个能力，而不是靠提示词 */
+    public static class Agent {
+        private boolean enabled = false;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
     }
 
     /** 涂鸦：纯本地渲染，不联网、不计费；配额只用来防刷屏 */

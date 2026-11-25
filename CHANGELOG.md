@@ -15,6 +15,20 @@
 
 ---
 
+## 2026-11-25 11:26
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：接入 Agent 工具调用（P0）——
+  - 新增 `com.qqbot.agent`：`Tool` / `ToolRegistry` / `AgentRunner`（最多 3 轮循环）/ `ToolChat` 抽象；
+  - `DeepSeekClient.chatWithTools`：请求带 `tools`，解析 `tool_calls` 与用量；
+  - 两个工具：`draw_picture`（同步渲染并发图）、`send_emoji`（按意图挑表情）；
+  - `ChatService` 在 `qqbot.agent.enabled=true` 时走 Agent，工具没给出正文自动退回普通补全；
+  - `PromptBuilder` 追加“优先调用工具、别写标记”的规则；旧标记保留为兜底；
+  - `ToolRegistry` 启动时打印已注册工具；`AGENT_ENABLED=true` 已写入部署 `.env`；
+  - 测试：`AgentRunnerTest`（工具执行、正文+工具省一轮、未知工具不崩）。
+- 影响：后端 / 配置
+- 提交：本次
+
 ## 2026-11-25 11:06
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

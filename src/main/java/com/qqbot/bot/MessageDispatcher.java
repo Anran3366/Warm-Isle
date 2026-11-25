@@ -455,7 +455,8 @@ public class MessageDispatcher {
                         // 补路径失败不影响回复
                     }
                 }
-                boolean drawRequested = looksLikeDrawRequest(userText);
+                boolean agentOn = props.getAgent().isEnabled();
+                boolean drawRequested = !agentOn && looksLikeDrawRequest(userText);
                 String emojiIntent = null;
                 String drawIntent = null;
                 boolean wantsVoice = false;
@@ -467,6 +468,7 @@ public class MessageDispatcher {
                     wantsVoice = parsed.wantsVoice();
                     reply = parsed.text();
                 }
+
                 // 用户明确要画，模型却没给标记：别让它说"不会"，直接按能力兜底画一张
                 if (drawRequested && drawIntent == null) {
                     drawIntent = userText;

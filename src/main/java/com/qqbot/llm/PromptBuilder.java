@@ -143,12 +143,21 @@ public class PromptBuilder {
 
         String rulesText = SPEAKING_RULES;
         if (dynamic) {
+            // (动态拼装在下面继续处理)
             PromptSections.Ctx ctx = new PromptSections.Ctx(userText, moodValue(userId),
                     countUser(userId), !memoryBlock.isEmpty(),
                     mediaPlan != null && (mediaPlan.wantsEmoji() || mediaPlan.wantsVoice()),
                     userText != null && (userText.startsWith("【图片】") || userText.startsWith("【语音】")));
             personaText = PromptSections.personaFor(personaText, ctx);
             rulesText = PromptSections.rulesFor(SPEAKING_RULES, ctx);
+        }
+        if (props.getAgent().isEnabled()) {
+            rulesText = rulesText + """
+
+            工具（重要）：
+            - 你有一组可以自己调用的工具（画图、发表情包）。需要时直接调用工具，不要在正文里写 [[画:…]]、[[表情:…]] 这类标记；工具调用失败再考虑用文字带过。
+            - 调用工具后不要假装结果：图片/表情由工具发出，你只负责说一句得体的话。
+            """;
         }
 
         String system = personaText

@@ -28,6 +28,9 @@ public class ChatService {
     private final PromptBuilder promptBuilder;
     private final DeepSeekClient llm;
     private final BotProperties props;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.agent.AgentRunner agent;
     private final com.qqbot.llm.TimeGuard timeGuard;
 
     public ChatService(MessageStore messages,
@@ -185,7 +188,24 @@ public class ChatService {
         List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes, mediaPlan);
         LlmResult result;
         try {
-            result = llm.chat(prompt, userId);
+            if (props.getAgent().isEnabled() && agent != null) {
+                List<Map<String, Object>> msgs = new ArrayList<>();
+                for (Map<String, String> m : prompt) {
+                    msgs.add(new java.util.LinkedHashMap<>(m));
+                }
+                Long ctxBot = com.qqbot.bot.BotContext.get();
+                com.qqbot.agent.AgentRunner.Outcome out = agent.run(msgs,
+                        new com.qqbot.agent.ToolContext(ctxBot == null ? 0L : ctxBot, userId, userText, userKind),
+                        userId);
+                if (!out.delivered() && (out.text() == null || out.text().isBlank())) {
+                    // 工具没给出正文也没发东西：退回普通补全，别让用户收不到回复
+                    result = llm.chat(prompt, userId);
+                } else {
+                    result = new LlmResult(out.text() == null ? "" : out.text(), 0, 0);
+                }
+            } else {
+                result = llm.chat(prompt, userId);
+            }
         } catch (com.qqbot.llm.BudgetExceededException e) {
             log.warn("今日预算用尽，跳过模型调用");
             String fallback = "我这会儿有点卡，等下再回你哈";
