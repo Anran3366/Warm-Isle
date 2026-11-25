@@ -25,6 +25,9 @@ public final class ReplyMarkers {
     /** [[语音]] 或 [[语音:想哄哄你]] */
     private static final Pattern VOICE = Pattern.compile("\\[\\[语音(?:[:：]([^\\]]{0,30}))?\\]\\]");
 
+    /** [[画:雨夜]]：想画一张涂鸦 */
+    private static final Pattern DRAW = Pattern.compile("\\[\\[画[:：]([^\\]]{0,40})\\]\\]");
+
     private ReplyMarkers() {
     }
 
@@ -33,18 +36,21 @@ public final class ReplyMarkers {
      * @param emojiIntent 表情意图（可为空）
      * @param voiceHint  语音意图说明（可为空；wantsVoice 表示有没有标记）
      * @param wantsVoice 模型是否想发语音
+     * @param drawIntent 想画什么（可为空；null 表示没想画）
      */
-    public record Parsed(String text, String emojiIntent, String voiceHint, boolean wantsVoice) {
+    public record Parsed(String text, String emojiIntent, String voiceHint, boolean wantsVoice,
+                         String drawIntent) {
     }
 
     public static Parsed parse(String reply) {
         if (reply == null) {
-            return new Parsed("", null, null, false);
+            return new Parsed("", null, null, false, null);
         }
         String text = reply == null ? "" : reply.trim();
         String emojiIntent = null;
         String voiceHint = null;
         boolean wantsVoice = false;
+        String drawIntent = null;
 
         // 整句就是一个伪媒体标记 → 取括号里的内容当正文，别把括号发给用户
         Matcher fake = FAKE_MEDIA.matcher(text);
@@ -78,7 +84,14 @@ public final class ReplyMarkers {
         }
         text = vm.reset().replaceAll("");
 
-        return new Parsed(text.trim(), emojiIntent, voiceHint, wantsVoice);
+        Matcher dm = DRAW.matcher(text);
+        if (dm.find()) {
+            String v = dm.group(1) == null ? "" : dm.group(1).trim();
+            drawIntent = v.isEmpty() ? null : v;
+        }
+        text = dm.reset().replaceAll("");
+
+        return new Parsed(text.trim(), emojiIntent, voiceHint, wantsVoice, drawIntent);
     }
 
     /** 只剥标记、不看意图（存历史用） */

@@ -53,6 +53,7 @@ public class MessageDispatcher {
     private final BotProperties props;
     private final com.qqbot.settings.WhitelistService whitelist;
     private final com.qqbot.settings.AccessService access;
+    private final com.qqbot.draw.DrawService draw;
 
     @org.springframework.beans.factory.annotation.Autowired
     private com.qqbot.privacy.UserDataService userData;
@@ -220,7 +221,8 @@ public class MessageDispatcher {
                              BotProperties props,
                              com.qqbot.settings.WhitelistService whitelist,
                              com.qqbot.settings.AccessService access,
-                             com.qqbot.plugin.PluginGateway plugins) {
+                             com.qqbot.plugin.PluginGateway plugins,
+                             com.qqbot.draw.DrawService draw) {
         this.chatService = chatService;
         this.registry = registry;
         this.proactive = proactive;
@@ -244,6 +246,7 @@ public class MessageDispatcher {
         this.whitelist = whitelist;
         this.access = access;
         this.plugins = plugins;
+        this.draw = draw;
     }
 
     public void onEvent(long botId, JsonNode event) {
@@ -453,13 +456,19 @@ public class MessageDispatcher {
                     }
                 }
                 String emojiIntent = null;
+                String drawIntent = null;
                 boolean wantsVoice = false;
                 boolean forcedVoice = false;
                 if (reply != null) {
                     com.qqbot.chat.ReplyMarkers.Parsed parsed = com.qqbot.chat.ReplyMarkers.parse(reply);
                     emojiIntent = parsed.emojiIntent();
+                    drawIntent = parsed.drawIntent();
                     wantsVoice = parsed.wantsVoice();
                     reply = parsed.text();
+                }
+                // 只给了 [[画:…]] 而没写正文：补一句"在画了"，别让用户干等
+                if (drawIntent != null && (reply == null || reply.isBlank())) {
+                    reply = "等我一下，我画给你。";
                 }
                 // 模型自己写的标记优先；没有标记才用媒体计划
                 if (emojiIntent == null && mediaPlan != null && mediaPlan.wantsEmoji()) {
@@ -499,6 +508,9 @@ public class MessageDispatcher {
                             emojiReplier.maybeSend(userId, userText, client);
                         } else if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < 0.35) {
                             emojiReplier.maybeSend(userId, userText, client);
+                        }
+                        if (drawIntent != null && !drawIntent.isBlank()) {
+                            draw.submit(userId, drawIntent, client);
                         }
                     }
                 }

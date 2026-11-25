@@ -39,6 +39,10 @@ qqbot:
     split-delay-ms: ${REPLY_SPLIT_DELAY_MS:1200}
     typing-ms: ${REPLY_TYPING_MS:600}
     adaptive: ${REPLY_ADAPTIVE:true}
+  # 涂鸦：纯本地 Java2D 渲染，不联网、不计费；配额只用来防刷屏
+  draw:
+    enabled: ${DRAW_ENABLED:true}
+    daily-per-user: ${DRAW_DAILY_PER_USER:8}
   admin:
     password: ${ADMIN_PASSWORD:}
     session-ttl-days: 7

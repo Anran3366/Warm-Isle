@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-11-25 10:59
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：小满会画画了——纯本地程序化涂鸦，零 API、零成本——
+  - 新增 `com.qqbot.draw`：`DrawScene`（雨夜/心/蛋糕/花/月亮/咖啡 6 种场景）、`Doodle`（Java2D 手绘渲染，768×768，纸张颗粒+抖动墨线）、`DrawService`（配额、异步、落盘、发送）；
+  - `ReplyMarkers` 支持 `[[画:类型]]`，正文里剥掉、不进历史；
+  - `PromptBuilder` 明确"只会这六种、画不了复杂画面、不许自称画好了"；
+  - `MessageDispatcher` 解析到画意图后补一句"等我一下"，异步出图补发；
+  - 配置 `qqbot.draw.enabled` / `daily-per-user`（默认 8 张/人/天，只防刷屏）；
+  - 测试：`DoodleTest`（6 场景渲染 + 同种子确定性）、`ReplyMarkersDrawTest`。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-25 10:26
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

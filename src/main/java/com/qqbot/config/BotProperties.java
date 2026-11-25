@@ -21,6 +21,7 @@ public class BotProperties {
     private final Voice voice = new Voice();
     private final Reply reply = new Reply();
     private final Bot bot = new Bot();
+    private final Draw draw = new Draw();
 
     /** 允许私聊的 QQ 号白名单；为空表示不限制（调试用） */
     private List<Long> whitelist = new ArrayList<>();
@@ -59,6 +60,33 @@ public class BotProperties {
 
     public Bot getBot() {
         return bot;
+    }
+
+    public Draw getDraw() {
+        return draw;
+    }
+
+    /** 涂鸦：纯本地渲染，不联网、不计费；配额只用来防刷屏 */
+    public static class Draw {
+        private boolean enabled = true;
+        /** 每人每天最多画几张 */
+        private int dailyPerUser = 8;
+
+        public boolean isEnabled() {
+            return enabled;
+        }
+
+        public void setEnabled(boolean enabled) {
+            this.enabled = enabled;
+        }
+
+        public int getDailyPerUser() {
+            return dailyPerUser;
+        }
+
+        public void setDailyPerUser(int dailyPerUser) {
+            this.dailyPerUser = dailyPerUser;
+        }
     }
 
     /** 多账号：默认账号（迁移旧库时用） */
