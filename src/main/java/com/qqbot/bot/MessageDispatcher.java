@@ -439,7 +439,7 @@ public class MessageDispatcher {
                     return;
                 }
                 if (gate == com.qqbot.chat.ReplyGate.Decision.SHORT) {
-                    userText = userText + " （对方只发了很短一句，回一句极短的就行，别追问）";
+                    userText = userText + com.qqbot.chat.ReplyMarkers.SHORT_HINT;
                 }
                 // 先判断这条要不要带媒体，再让正文带着这个结论生成
                 com.qqbot.chat.MediaPlanner.Plan mediaPlan =

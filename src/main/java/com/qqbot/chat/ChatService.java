@@ -190,7 +190,7 @@ public class ChatService {
             log.warn("今日预算用尽，跳过模型调用");
             String fallback = "我这会儿有点卡，等下再回你哈";
             try {
-                messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
+                messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
                 messages.add(userId, "assistant", fallback, "budget");
             } catch (Exception ignored) {
                 // 记录失败不影响兜底回复
@@ -246,7 +246,7 @@ public class ChatService {
         try {
             // 历史里不保留 [[表情:…]] / [[语音]] 标记，避免模型模仿这种格式
             String stored = ReplyMarkers.strip(replyText).trim();
-            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
+            messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", stored, "text");
         } catch (Exception e) {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
@@ -313,7 +313,7 @@ public class ChatService {
 
     public void recordExchange(long userId, String userText, String reply, String kind, String userKind) {
         try {
-            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
+            messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
             messages.add(userId, "assistant", reply, kind);
         } catch (Exception e) {
             log.warn("记录对话失败: {}", e.getMessage());
@@ -327,7 +327,7 @@ public class ChatService {
 
     public void recordUserOnly(long userId, String userText, String userKind) {
         try {
-            messages.add(userId, "user", userText, userKind == null ? "text" : userKind);
+            messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
         } catch (Exception e) {
             log.warn("记录消息失败: {}", e.getMessage());
         }

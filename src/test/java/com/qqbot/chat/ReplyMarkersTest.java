@@ -72,4 +72,12 @@ class ReplyMarkersTest {
     void duplicateGuardIgnoresMarkers() {
         assertTrue(ChatService.isDuplicateReply("早点睡吧，别熬夜了[[语音]]", "早点睡吧，别熬夜了"));
     }
+
+    @Test
+    void shortHintIsStrippedBeforeStoring() {
+        assertEquals("牛", ReplyMarkers.stripHint("牛" + ReplyMarkers.SHORT_HINT));
+        assertEquals("👀", ReplyMarkers.stripHint("👀" + ReplyMarkers.SHORT_HINT));
+        assertEquals("今天好累", ReplyMarkers.stripHint("今天好累"), "普通消息不受影响");
+        assertNull(ReplyMarkers.stripHint(null));
+    }
 }

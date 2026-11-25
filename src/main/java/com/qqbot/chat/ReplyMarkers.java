@@ -85,4 +85,18 @@ public final class ReplyMarkers {
     public static String strip(String reply) {
         return parse(reply).text();
     }
+
+    /**
+     * 短消息旁路提示：只喂给模型，不进历史。
+     * 拼在 userText 后面给模型看，落库前用 {@link #stripHint(String)} 剥掉。
+     */
+    public static final String SHORT_HINT = " （对方只发了很短一句，回一句极短的就行，别追问）";
+
+    /** 把只该给模型看的旁路提示从用户原文里剥掉（存历史 / 记忆提取前用） */
+    public static String stripHint(String userText) {
+        if (userText == null || userText.isBlank()) {
+            return userText;
+        }
+        return userText.replace(SHORT_HINT, "").trim();
+    }
 }

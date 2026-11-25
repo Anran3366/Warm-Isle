@@ -15,6 +15,17 @@
 
 ---
 
+## 2026-11-25 10:26
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：短消息旁路提示不再落库——
+  - `MessageDispatcher` 的「对方只发了很短一句…」改由 `ReplyMarkers.SHORT_HINT` 统一提供；
+  - `ChatService` 记录用户消息前调用 `ReplyMarkers.stripHint`，提示只喂模型、不进历史，也不会被记忆提取带走；
+  - 单测补 `shortHintIsStrippedBeforeStoring`；
+  - 清理历史库中 8 条已被污染的记录（备份 `/tmp/before-hint-clean.db`）。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-23 11:32
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
