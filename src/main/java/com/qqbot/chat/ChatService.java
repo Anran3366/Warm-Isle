@@ -267,7 +267,9 @@ public class ChatService {
             // 历史里不保留 [[表情:…]] / [[语音]] 标记，避免模型模仿这种格式
             String stored = ReplyMarkers.strip(replyText).trim();
             messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
-            messages.add(userId, "assistant", stored, "text");
+            if (!stored.isBlank()) {
+                messages.add(userId, "assistant", stored, "text");
+            }
         } catch (Exception e) {
             log.warn("落库失败（不影响回复）: {}", e.getMessage());
         }

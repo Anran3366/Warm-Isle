@@ -41,7 +41,7 @@ public class AgentRunner {
         List<String> called = new ArrayList<>();
         String lastText = "";
         for (int step = 0; step < MAX_STEPS; step++) {
-            ToolChatResult r = chat.chat(messages, registry.specs(), qqId);
+            ToolChatResult r = chat.chat(messages, registry.specs(ctx.botId()), qqId);
             lastText = r.content();
             if (!r.wantsTools()) {
                 return new Outcome(r.content(), false, called);
@@ -71,7 +71,7 @@ public class AgentRunner {
     }
 
     private ToolResult invoke(ToolCall call, ToolContext ctx) {
-        Tool tool = registry.find(call.name());
+        Tool tool = registry.find(call.name(), ctx.botId());
         if (tool == null) {
             return ToolResult.fail("没有叫 " + call.name() + " 的工具");
         }

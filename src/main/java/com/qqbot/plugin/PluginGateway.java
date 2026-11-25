@@ -60,7 +60,6 @@ public class PluginGateway {
     private final MessageStore messages;
     private final VoiceFileService voiceFiles;
     private final ImageGuardClient imageGuard;
-    private final com.qqbot.chat.ChatService chatService;
     private final PluginStoreClient storeClient;
     private final Db db;
 
@@ -70,7 +69,7 @@ public class PluginGateway {
                          QuotaService quota, VoiceBudget voiceBudget, CircuitBreaker breaker,
                          PluginMemoryWriter memoryWriter, OneBotRegistry registry,
                          MessageStore messages, VoiceFileService voiceFiles,
-                         ImageGuardClient imageGuard, com.qqbot.chat.ChatService chatService,
+                         ImageGuardClient imageGuard,
                          PluginStoreClient storeClient,
                          Db db) {
         this.props = props;
@@ -87,7 +86,6 @@ public class PluginGateway {
         this.messages = messages;
         this.voiceFiles = voiceFiles;
         this.imageGuard = imageGuard;
-        this.chatService = chatService;
         this.storeClient = storeClient;
         this.db = db;
     }
@@ -128,7 +126,8 @@ public class PluginGateway {
         // 到这里才确定插件真的处理（或至少会回一句话）；privacy/熔断返回 false 时
         // 交给 ChatService 记用户消息，不能在这里先记一遍造成重复。
         try {
-            chatService.recordUserOnly(qqId, text, userKind);
+            messages.add(qqId, "user", com.qqbot.chat.ReplyMarkers.stripHint(text),
+                    userKind == null ? "text" : userKind);
         } catch (Exception e) {
             log.debug("记录用户消息失败: {}", e.getMessage());
         }
@@ -216,6 +215,114 @@ public class PluginGateway {
         memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
         logRun(plugin, decision, "ok", null, latency);
         return true;
+    }
+
+    /** 只读路由：给 Agent 的保底通道判断用，不产生副作用 */
+    public RouteDecision route(long botId, long qqId, String text) {
+        return router.route(botId, qqId, text);
+    }
+
+    /**
+     * @param ok        是否成功
+     * @param summary   给模型看的短结果
+     * @param text      文本类插件的返回正文（交给模型组织语言，不直接发）
+     * @param delivered 语音类结果已经发出去了，正文不用再发
+     */
+    public record ToolInvoke(boolean ok, String summary, String text, boolean delivered) {
+        static ToolInvoke ok(String summary) {
+            return new ToolInvoke(true, summary, null, false);
+        }
+
+        static ToolInvoke text(String text) {
+            return new ToolInvoke(true, "插件返回了内容", text, false);
+        }
+
+        static ToolInvoke delivered(String summary) {
+            return new ToolInvoke(true, summary, null, true);
+        }
+
+        static ToolInvoke fail(String summary) {
+            return new ToolInvoke(false, summary, null, false);
+        }
+    }
+
+    /** Agent 工具调用：跳过意图路由，直接执行声明过的 action */
+    public ToolInvoke invokeTool(long botId, long qqId, InstalledPlugin plugin, String action,
+                                 Map<String, String> params) {
+        if (plugin == null || !plugin.usable()) {
+            return ToolInvoke.fail("插件不存在或不可用");
+        }
+        if (props.isPrivacyMode() && PermissionCatalog.blockedInPrivacyMode(plugin.manifest())) {
+            return ToolInvoke.fail("隐私模式下不能用这个插件");
+        }
+        if (breaker.isOpen(plugin.pluginId())) {
+            return ToolInvoke.fail("这个插件暂时不可用");
+        }
+        OneBotClient client = registry.get(botId);
+        if (client == null || !client.isConnected()) {
+            return ToolInvoke.fail("机器人没连上");
+        }
+        if (!quota.allow(qqId, plugin.manifest())) {
+            return ToolInvoke.fail("今天用得有点多啦，明天再弄这个");
+        }
+        boolean audio = plugin.manifest().returnsAudio();
+        if (audio && !voiceBudget.reserve(qqId, true)) {
+            return ToolInvoke.fail("今天唱得有点多啦");
+        }
+        quota.consume(qqId, plugin.manifest());
+        long started = System.currentTimeMillis();
+        Map<String, String> actual = params == null ? Map.of() : params;
+        RouteDecision decision = new RouteDecision(RouteDecision.Kind.EXECUTE, plugin, action,
+                actual, 1.0, null);
+        PluginOutput output;
+        try {
+            output = execute(plugin, action, actual, qqId);
+        } catch (HostedExecutor.PendingTask pending) {
+            client.sendPrivate(qqId, pending.ackText());
+            logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
+            scheduleAsync(botId, client, qqId, plugin, decision, pending, audio);
+            return ToolInvoke.ok("任务比较久，已经在后台处理，好了会发过来");
+        } catch (DataExecutor.PluginException e) {
+            if (audio) {
+                voiceBudget.release(qqId);
+            }
+            quota.release(qqId, plugin.manifest());
+            if (countsForBreaker(e.code())) {
+                breaker.failure(plugin.pluginId());
+            }
+            logRun(plugin, decision, "error", e.code(), System.currentTimeMillis() - started);
+            return ToolInvoke.fail(hintOf(e));
+        } catch (Exception e) {
+            if (audio) {
+                voiceBudget.release(qqId);
+            }
+            quota.release(qqId, plugin.manifest());
+            breaker.failure(plugin.pluginId());
+            logRun(plugin, decision, "error", "INTERNAL", System.currentTimeMillis() - started);
+            log.warn("插件工具调用失败 {}: {}", plugin.pluginId(), e.getMessage());
+            return ToolInvoke.fail("这次没成，等会儿再试");
+        }
+
+        if ("text".equals(output.kind())) {
+            breaker.success(plugin.pluginId());
+            logRun(plugin, decision, "ok", null, System.currentTimeMillis() - started);
+            return ToolInvoke.text(output.text());
+        }
+        boolean sent = send(client, qqId, output);
+        if (!sent) {
+            if (audio) {
+                voiceBudget.release(qqId);
+            }
+            quota.release(qqId, plugin.manifest());
+            breaker.failure(plugin.pluginId());
+            logRun(plugin, decision, "error", "SEND_FAILED", System.currentTimeMillis() - started);
+            return ToolInvoke.fail("没发出去");
+        }
+        breaker.success(plugin.pluginId());
+        recordHistory(qqId, output);
+        memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
+        logRun(plugin, decision, "ok", null, System.currentTimeMillis() - started);
+        return audio ? ToolInvoke.delivered("已经用语音发过去了") : ToolInvoke.ok("已经发过去了");
     }
 
     /** 定时/后台触发：不走 intent 路由，直接执行声明过的 action。 */

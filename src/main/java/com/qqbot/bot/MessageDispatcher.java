@@ -429,8 +429,17 @@ public class MessageDispatcher {
                 moods.observe(userId, userText);
                 moodJudge.judge(userId, userText);
                 emotional.observe(userId, userText);
-                // 插件钩子：命中就短路，不发多余文字、媒体计划也不再跑（设计文档 §8.5）
-                if (plugins.tryHandle(botId, userId, userText, userKind)) {
+                // 插件：Agent 模式下先让模型自己调（插件已注册成工具）；
+                // 只有完全命中意图（score >= 0.9）时才走老路由兜底，保证明确指令不掉链子。
+                if (props.getAgent().isEnabled()) {
+                    if (userText.length() <= 40) {
+                        var decision = plugins.route(botId, userId, userText);
+                        if (decision.handled() && decision.score() >= 0.9
+                                && plugins.tryHandle(botId, userId, userText, userKind)) {
+                            return;
+                        }
+                    }
+                } else if (plugins.tryHandle(botId, userId, userText, userKind)) {
                     return;
                 }
                 // 回复门控：只拦纯闲聊里很短/纯表情的消息，允许「已读不回」或只回很短一句。

@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-11-25 12:37
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：插件能力接入 Agent（P1）——
+  - `ToolRegistry` 支持运行时 `ToolProvider`，每请求按账号生成工具，上限 24 个；
+  - 新增 `PluginToolProvider`：把已启用插件的 actions 自动映射成工具（`plugin_<id>_<action>`），参数按 manifest 的 params 生成 JSON Schema；
+  - `PluginGateway.invokeTool`：跳过意图路由直接执行，复用配额/隐私/熔断/发送/记录；文本类插件把结果交给模型组织语言，语音类直接投递；
+  - Agent 模式改为模型优先；只有完全命中意图（score≥0.9）才走老路由兜底；
+  - `PluginGateway` 去掉对 `ChatService` 的依赖（改用 `MessageStore`），消除 ChatService→Agent→ToolRegistry→PluginGateway→ChatService 的循环依赖；
+  - 测试：`ToolRegistryTest`（动态合并、provider 异常隔离、上限）。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-25 11:37
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
