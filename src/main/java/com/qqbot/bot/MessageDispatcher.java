@@ -372,7 +372,8 @@ public class MessageDispatcher {
                 if (handleProfileCommand(botId, userId, userText, incoming.images())) {
                     return;
                 }
-                if (memeService.tryHandle(userId, userText, registry.get(botId))) {
+                if (!props.getAgent().isEnabled()
+                        && memeService.tryHandle(userId, userText, registry.get(botId))) {
                     return;
                 }
 

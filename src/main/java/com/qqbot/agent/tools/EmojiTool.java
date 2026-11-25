@@ -31,7 +31,8 @@ public class EmojiTool implements Tool {
     @Override
     public String description() {
         return "从表情库里挑一张表情包发给用户。intent 写一句简短意图，例如「想抱抱」「无语」「晚安」。"
-                + "不要每条都发——只在真的贴切、这一句需要的时候偶尔发一张。";
+                + "不要每条都发——只在真的贴切、这一句需要的时候偶尔发一张。"
+                + "本地表情库很小；用户点名要某个具体梗图时，改用 find_meme。";
     }
 
     @Override

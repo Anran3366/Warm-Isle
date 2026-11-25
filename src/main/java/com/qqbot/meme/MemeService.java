@@ -139,6 +139,28 @@ public class MemeService {
         }
     }
 
+    /**
+     * 工具调用入口：只搜索并发送图片，不补那句"等我翻翻"。
+     * 找不到就返回 false，让模型如实说没找到。
+     */
+    public boolean sendByKeyword(long userId, String keyword, OneBotClient client) {
+        if (client == null || keyword == null || keyword.isBlank()) {
+            return false;
+        }
+        try {
+            byte[] image = findImage(userId, keyword);
+            if (image == null) {
+                return false;
+            }
+            client.sendPrivateImage(userId, image);
+            messages.add(userId, "assistant", "（我发了一张表情包：" + keyword + "）", "meme");
+            return true;
+        } catch (Exception e) {
+            log.warn("表情包搜索失败: {}", e.getMessage());
+            return false;
+        }
+    }
+
     /** 落库并触发 SSE（BotContext 由调用方设置）；失败不影响发送 */
     private void recordExchange(long userId, String text, String reply, String spokenLine) {
         try {

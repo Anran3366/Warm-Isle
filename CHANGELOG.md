@@ -15,6 +15,17 @@
 
 ---
 
+## 2026-11-25 11:37
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：表情包搜索接入 Agent——
+  - `MemeService.sendByKeyword`：只搜图并发送，找不到返回 false，不再补「等我翻翻」这种空头承诺；
+  - 新增 `find_meme` 工具（网上搜梗图），工具注册数 2 → 3；
+  - Agent 模式下 `MessageDispatcher` 不再让 `MemeService.tryHandle` 抢在模型前面拦截；
+  - `send_emoji` 描述里注明本地库很小，具体梗图走 `find_meme`。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-25 11:28
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
