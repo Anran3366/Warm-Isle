@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-11-25 11:06
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：画画能力接入对话与主动消息——
+  - 画画规则独立成「画画」段，用户提到「画」才注入（`PromptSections.drawTopic`），否则模型根本不知道有 `[[画:…]]`；
+  - 用户明确要画、模型却没给标记时，`MessageDispatcher` 直接按能力兜底画一张；模型说「画不了/不会画」会被替换成「我画得比较简单，给你涂一个」，不再出现拒绝；
+  - 主动消息里出现「画了张图」时，`ProactiveService.sendBubbles` 自动补一张真图（`mentionsDrawing`），配额不拦；
+  - `ProactiveComposer` 禁止「翻到/找到照片」的说法，只能说自己画的；
+  - `DrawService` 支持 quiet 模式（主动消息超配额不提示）；
+  - 测试：`MessageDispatcherDrawTest`、`ProactiveDrawTest`、`PromptSectionsTest.activatesDrawRuleWhenAsked`。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-25 10:59
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

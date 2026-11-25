@@ -59,6 +59,9 @@ public final class PromptSections {
         if (mediaTopic(ctx)) {
             add(picked, blocks, "表情、语音、图片");
         }
+        if (drawTopic(ctx)) {
+            add(picked, blocks, "画画");
+        }
         if (ctx.hasMemory()) {
             add(picked, blocks, "记性与分寸");
         }
@@ -150,6 +153,7 @@ public final class PromptSections {
     };
     private static final String[] PUSH_WORDS = {"换个话题", "你主动点", "没意思", "无聊", "不知道聊什么", "你说呢"};
     private static final String[] MEDIA_WORDS = {"表情", "语音", "图片", "照片", "发个", "发张", "来张"};
+    private static final String[] DRAW_WORDS = {"画", "涂鸦", "画一张", "画个", "画只"};
     private static final String[] IDENTITY_WORDS = {"你是谁", "你叫什么", "你多大", "你几岁", "干什么的", "做什么工作", "在哪", "是不是ai", "机器人", "你是人吗"};
     private static final String[] INTIMACY_WORDS = {"女朋友", "男朋友", "表白", "喜欢你", "爱你", "亲", "抱", "老公", "老婆", "恋爱", "在一起"};
 
@@ -170,6 +174,11 @@ public final class PromptSections {
     static boolean mediaTopic(Ctx ctx) {
         return ctx.mediaPlanned() || ctx.imageInput()
                 || containsAny(ctx.userText(), MEDIA_WORDS);
+    }
+
+    /** 提到「画」就把画画规则带上，否则模型不知道有 [[画:…]] 这个能力 */
+    static boolean drawTopic(Ctx ctx) {
+        return containsAny(ctx.userText(), DRAW_WORDS);
     }
 
     static boolean identityQuestion(Ctx ctx) {

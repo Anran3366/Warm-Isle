@@ -48,6 +48,15 @@ public class DrawService {
 
     /** 模型想画：正文已经发出去了，这里异步画完再补一张图 */
     public void submit(long userId, String intent, OneBotClient client) {
+        submit(userId, intent, client, false);
+    }
+
+    /** 主动消息里说要画：配额超了就别出声，别破坏氛围 */
+    public void submitQuiet(long userId, String intent, OneBotClient client) {
+        submit(userId, intent, client, true);
+    }
+
+    private void submit(long userId, String intent, OneBotClient client, boolean quiet) {
         if (!enabled() || client == null) {
             return;
         }
@@ -55,7 +64,8 @@ public class DrawService {
         String key = "draw." + userId + "." + LocalDate.now();
         int used = parseInt(settings.get(key, "0"));
         int limit = Math.max(1, props.getDraw().getDailyPerUser());
-        if (used >= limit) {
+        // 主动消息里已经说了「画了张图」，配额不能成为不发的理由；聊天里则照常拦
+        if (used >= limit && !quiet) {
             client.sendPrivate(userId, "今天画得够多啦，明天再给你画。");
             return;
         }
@@ -72,7 +82,9 @@ public class DrawService {
                 // 失败不占额度
                 settings.set(key, String.valueOf(Math.max(0, used)));
                 log.warn("画图失败 user={}: {}", userId, e.getMessage());
-                client.sendPrivate(userId, "没画出来，等会儿再试。");
+                if (!quiet) {
+                    client.sendPrivate(userId, "没画出来，等会儿再试。");
+                }
             }
         });
     }

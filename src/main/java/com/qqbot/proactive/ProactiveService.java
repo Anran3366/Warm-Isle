@@ -48,6 +48,7 @@ public class ProactiveService {
     private final EmojiPicker emojiPicker;
     private final EmojiService emojiService;
     private final ProactiveRecallService recalls;
+    private final com.qqbot.draw.DrawService draw;
     private final Random random = ThreadLocalRandom.current();
 
     public ProactiveService(ProactiveStore store, FollowupStore followups,
@@ -55,7 +56,8 @@ public class ProactiveService {
                             IntentDetector intents, ProactiveComposer composer, PushConfig config,
                             com.qqbot.bot.OneBotRegistry registry,
                             EmojiPicker emojiPicker, EmojiService emojiService,
-                            ProactiveRecallService recalls) {
+                            ProactiveRecallService recalls,
+                            com.qqbot.draw.DrawService draw) {
         this.store = store;
         this.followups = followups;
         this.emotional = emotional;
@@ -67,6 +69,7 @@ public class ProactiveService {
         this.emojiPicker = emojiPicker;
         this.emojiService = emojiService;
         this.recalls = recalls;
+        this.draw = draw;
     }
 
     // ---------------- 调度 ----------------
@@ -374,6 +377,19 @@ public class ProactiveService {
         return set;
     }
 
+    /** 主动消息里是不是在说"我画了张图" */
+    static boolean mentionsDrawing(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        if (text.contains("计划") || text.contains("规划") || text.contains("动画") || text.contains("漫画")) {
+            return false;
+        }
+        boolean draws = text.contains("画");
+        boolean image = text.contains("图") || text.contains("一张");
+        return draws && image;
+    }
+
     private boolean sendBubbles(long qqId, List<String> bubbles, String type, String hook, String channel) {
         Long ctx = com.qqbot.bot.BotContext.get();
         OneBotClient client = ctx != null ? registry.get(ctx) : null;
@@ -412,6 +428,10 @@ public class ProactiveService {
             return false;
         }
         store.recordProactive(qqId, type, all.toString(), channel, hook, bubbles.size());
+        // 说了「画了张图」就必须真发一张，不能只在嘴上说
+        if (mentionsDrawing(all.toString())) {
+            draw.submitQuiet(qqId, all.toString(), client);
+        }
         try {
             messages.add(qqId, "assistant", all.toString(), "proactive");
         } catch (Exception ignored) {

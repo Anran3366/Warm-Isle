@@ -87,4 +87,12 @@ class PromptSectionsTest {
         String out = PromptSections.personaFor(persona, ctx("在吗"));
         assertTrue(out.contains("复盘补充"), "用户自己加的小节不能被动态筛选丢掉: " + out);
     }
+
+    @Test
+    void activatesDrawRuleWhenAsked() {
+        String r = PromptSections.rulesFor(RULES, ctx("给我画个蛋糕"));
+        assertTrue(r.contains("画画"));
+        assertTrue(r.contains("[[画:"), "要告诉模型怎么表达画图意图");
+        assertFalse(PromptSections.rulesFor(RULES, ctx("今天天气不错")).contains("画画"));
+    }
 }

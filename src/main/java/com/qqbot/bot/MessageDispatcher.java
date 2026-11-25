@@ -455,6 +455,7 @@ public class MessageDispatcher {
                         // 补路径失败不影响回复
                     }
                 }
+                boolean drawRequested = looksLikeDrawRequest(userText);
                 String emojiIntent = null;
                 String drawIntent = null;
                 boolean wantsVoice = false;
@@ -465,6 +466,13 @@ public class MessageDispatcher {
                     drawIntent = parsed.drawIntent();
                     wantsVoice = parsed.wantsVoice();
                     reply = parsed.text();
+                }
+                // 用户明确要画，模型却没给标记：别让它说"不会"，直接按能力兜底画一张
+                if (drawRequested && drawIntent == null) {
+                    drawIntent = userText;
+                }
+                if (drawRequested && reply != null && refusesDrawing(reply)) {
+                    reply = "我画得比较简单，给你涂一个。";
                 }
                 // 只给了 [[画:…]] 而没写正文：补一句"在画了"，别让用户干等
                 if (drawIntent != null && (reply == null || reply.isBlank())) {
@@ -517,6 +525,31 @@ public class MessageDispatcher {
             } catch (Exception e) {
                 log.error("处理消息失败 user={}", userId, e);
             }
+    }
+
+    /** 用户是不是在让机器人画一张 */
+    static boolean looksLikeDrawRequest(String text) {
+        if (text == null || text.isBlank()) {
+            return false;
+        }
+        // 动画 / 漫画 / 计划 这些词里的「画」不算
+        if (text.contains("动画") || text.contains("漫画") || text.contains("计划") || text.contains("规划")) {
+            return false;
+        }
+        if (!text.contains("画")) {
+            return false;
+        }
+        return text.contains("画一") || text.contains("画个") || text.contains("画张")
+                || text.contains("画只") || text.contains("画幅") || text.contains("画下")
+                || text.contains("给我画") || text.contains("帮我画") || text.contains("能画")
+                || text.contains("会画") || text.contains("画吧") || text.contains("画个画");
+    }
+
+    /** 模型说「不会画 / 画不了」——按产品要求，这句不能留 */
+    static boolean refusesDrawing(String reply) {
+        return reply != null && java.util.regex.Pattern
+                .compile("画不了|不会画|画不出|没法画|画不好|没那个本事")
+                .matcher(reply).find();
     }
 
     private boolean allowed(long userId) {
