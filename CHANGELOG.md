@@ -15,6 +15,17 @@
 
 ---
 
+## 2026-11-26 15:40
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：图片识图缓存 + 额度可配——
+  - `ImageService` 按图片指纹（QQ `file`）缓存识别结果 24 小时，重复表情包不再下载/调视觉/占额度；
+  - 每日识图额度 30 → 100，单条最多 3 → 6，改用环境变量 `IMAGE_DAILY_LIMIT` / `IMAGE_MAX_PER_MESSAGE`；
+  - `MessageDispatcher` 把图片指纹传给 `ImageService`；
+  - 解决"连发一堆同款表情包后额度耗尽，机器人看不见图只能瞎接"的问题。
+- 影响：后端 / 配置
+- 提交：本次
+
 ## 2026-11-26 15:32
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

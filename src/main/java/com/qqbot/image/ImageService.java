@@ -50,6 +50,14 @@ public class ImageService {
     private final ImageGuardClient guard;
     private final com.qqbot.emoji.EmojiAutoCollector autoCollector;
     private final com.qqbot.budget.BudgetGuard budget;
+
+    /** 同一张图（按 QQ 的 file 指纹）24 小时内只识别一次，重复表情包不耗额度 */
+    private static final long CACHE_TTL_MS = 24 * 3600_000L;
+    private static final int CACHE_MAX = 500;
+    private final java.util.Map<String, CachedDesc> visionCache = new java.util.concurrent.ConcurrentHashMap<>();
+
+    private record CachedDesc(String desc, long at) {
+    }
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(10))
             .followRedirects(HttpClient.Redirect.NORMAL)
@@ -75,6 +83,13 @@ public class ImageService {
     }
 
     public Result describe(long qqId, List<String> urls, boolean textEmpty) {
+        return describe(qqId, urls, urls, textEmpty);
+    }
+
+    /**
+     * @param keys 图片指纹（QQ 的 file 字段），用来复用识别结果；为空时退回 url
+     */
+    public Result describe(long qqId, List<String> urls, List<String> keys, boolean textEmpty) {
         if (!props.getImage().isEnabled() || urls == null || urls.isEmpty()) {
             return Result.empty();
         }
@@ -85,20 +100,24 @@ public class ImageService {
         }
 
         int used = quotaUsed(qqId);
-        if (used >= props.getImage().getDailyLimit()) {
-            log.info("qqId={} 今日图片额度已用完（{}）", qqId, used);
-            return new Result("", false, "quota");
-        }
-
         int limit = Math.min(props.getImage().getMaxPerMessage(), urls.size());
         List<String> descriptions = new ArrayList<>();
         int processed = 0;
 
         for (int i = 0; i < limit; i++) {
+            String url = urls.get(i);
+            String key = keys != null && i < keys.size() && keys.get(i) != null && !keys.get(i).isBlank()
+                    ? keys.get(i) : url;
+            CachedDesc cached = visionCache.get(key);
+            if (cached != null && System.currentTimeMillis() - cached.at() < CACHE_TTL_MS) {
+                descriptions.add(cached.desc());
+                continue;   // 命中缓存：不下载、不调 vision、不占额度
+            }
             if (used + processed >= props.getImage().getDailyLimit()) {
+                log.info("qqId={} 今日图片额度已用完（{}/{}）", qqId, used + processed,
+                        props.getImage().getDailyLimit());
                 break;
             }
-            String url = urls.get(i);
             byte[] raw = download(url);
             if (raw == null) {
                 continue;
@@ -125,6 +144,10 @@ public class ImageService {
                 return new Result("", true, "sensitive");
             }
             descriptions.add(desc);
+            if (visionCache.size() > CACHE_MAX) {
+                visionCache.clear();
+            }
+            visionCache.put(key, new CachedDesc(desc, System.currentTimeMillis()));
             autoCollector.maybeCollect(raw, detectExt(raw), textEmpty, desc);
         }
 

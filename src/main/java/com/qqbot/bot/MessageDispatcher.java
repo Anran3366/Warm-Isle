@@ -507,7 +507,8 @@ public class MessageDispatcher {
                 }
 
                 if (hasImage) {
-                    ImageService.Result img = imageService.describe(userId, incoming.images(), incoming.text().isBlank());
+                    ImageService.Result img = imageService.describe(userId, incoming.images(),
+                            incoming.imageKeys(), incoming.text().isBlank());
                     if (img.blocked()) {
                         OneBotClient c = registry.get(botId);
                         if (c != null) {

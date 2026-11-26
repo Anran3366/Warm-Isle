@@ -58,8 +58,8 @@ qqbot:
     daily-limit: ${VOICE_DAILY_LIMIT:3}
   image:
     enabled: true
-    max-per-message: 3
-    daily-limit: 30
+    max-per-message: ${IMAGE_MAX_PER_MESSAGE:6}
+    daily-limit: ${IMAGE_DAILY_LIMIT:100}
     max-bytes: 8388608
     max-edge: 1024
     jpeg-quality: 0.8
