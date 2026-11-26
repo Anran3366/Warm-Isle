@@ -62,6 +62,9 @@ public final class PromptSections {
         if (drawTopic(ctx)) {
             add(picked, blocks, "画画");
         }
+        if (ctx.imageInput()) {
+            add(picked, blocks, "连发图片");
+        }
         if (ctx.hasMemory()) {
             add(picked, blocks, "记性与分寸");
         }

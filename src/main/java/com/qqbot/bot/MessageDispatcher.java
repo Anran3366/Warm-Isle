@@ -12,6 +12,10 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
@@ -71,12 +75,39 @@ public class MessageDispatcher {
 
     // ---- 连发合并（防抖）----
 
-    /** 同一个人 1.8 秒内连发的多条文字，等成一批再交给模型；图片/语音立即处理。 */
+    /** 图片连发窗口：最后一张之后等这么久再回 */
+    private static final long MEDIA_WINDOW_MS = 1200;
+    /** 图片批最长等这么久，避免一直有人在发就一直不回 */
+    private static final long MEDIA_MAX_MS = 4000;
+    /** 同一张图在这么久内重复出现，会告诉模型"第几次" */
+    private static final long IMAGE_MEMORY_MS = 10 * 60_000L;
+
+    private final Map<String, MediaBatch> mediaBatches = new ConcurrentHashMap<>();
+    private final Object mediaLock = new Object();
+    private final Map<Long, Deque<ImageSeen>> imageHistory = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService mediaScheduler =
+            Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "bot-media-batch");
+                t.setDaemon(true);
+                return t;
+            });
+
+    /** 同一个人短时间连发的多条文字/图片，等成一批再交给模型；语音保持立即处理。 */
     private void enqueue(long botId, long userId, Incoming incoming) {
         BotProperties.Reply cfg = props.getReply();
         String key = botId + ":" + userId;
-        boolean media = !incoming.images().isEmpty() || !incoming.records().isEmpty();
+        boolean hasImages = !incoming.images().isEmpty();
+        boolean hasVoice = !incoming.records().isEmpty();
         boolean command = com.qqbot.chat.CommandText.isCommand(incoming.text());
+
+        // 图片连发当成一句话：先收一批，最后一张之后 1.2 秒再回
+        if (hasImages && !hasVoice && cfg.isDebounce()) {
+            flushBatch(key);
+            enqueueMedia(botId, userId, key, incoming);
+            return;
+        }
+
+        boolean media = hasVoice;
         // 媒体/指令不能被合并：先把同一用户 pending 的文字批按原顺序冲掉，再单独处理这一条。
         // 不这样做，「把昵称改成X」+「在吗」合并后会因为正则锚在行尾而匹配不到，指令被静默吞掉。
         if (!cfg.isDebounce() || media || command) {
@@ -106,10 +137,104 @@ public class MessageDispatcher {
         if (batch == null) {
             return;
         }
-        Incoming merged = new Incoming(batch.text.toString().trim(), java.util.List.of(),
-                java.util.List.of(), batch.count);
+        Incoming merged = new Incoming(batch.text.toString().trim(), List.of(),
+                List.of(), batch.count, List.of(), "");
         submitForUser(batch.userId, () -> BotContext.run(batch.botId,
                 () -> handleIncoming(batch.botId, batch.userId, merged)));
+    }
+
+    private void enqueueMedia(long botId, long userId, String key, Incoming incoming) {
+        synchronized (mediaLock) {
+            MediaBatch batch = mediaBatches.computeIfAbsent(key, k -> new MediaBatch(botId, userId));
+            batch.items.add(incoming);
+            if (batch.future != null) {
+                batch.future.cancel(false);
+            }
+            long wait = Math.min(MEDIA_WINDOW_MS, Math.max(0, MEDIA_MAX_MS - batch.ageMs()));
+            batch.future = mediaScheduler.schedule(() -> flushMedia(key), wait, TimeUnit.MILLISECONDS);
+        }
+    }
+
+    private void flushMedia(String key) {
+        MediaBatch batch;
+        synchronized (mediaLock) {
+            batch = mediaBatches.remove(key);
+        }
+        if (batch == null) {
+            return;
+        }
+        List<String> images = new ArrayList<>();
+        List<String> records = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
+        StringBuilder text = new StringBuilder();
+        for (Incoming item : batch.items) {
+            images.addAll(item.images());
+            records.addAll(item.records());
+            keys.addAll(item.imageKeys());
+            if (!item.text().isBlank()) {
+                text.append(item.text()).append('\n');
+            }
+        }
+        int repeat = rememberImages(batch.userId, keys);
+        StringBuilder note = new StringBuilder("（这轮连发：" + images.size() + " 张图片");
+        if (repeat > 1) {
+            note.append("，同一张最多已出现 ").append(repeat).append(" 次");
+        }
+        note.append("；把它们当成一句话理解，只回一次，不要逐张点评）");
+        Incoming merged = new Incoming(text.toString().trim(), images, records,
+                batch.items.size(), keys, note.toString());
+        submitForUser(batch.userId, () -> BotContext.run(batch.botId,
+                () -> handleIncoming(batch.botId, batch.userId, merged)));
+    }
+
+    /** 记下这批图片的指纹，返回"同一张最多第几次出现"（含这一批） */
+    private int rememberImages(long userId, List<String> keys) {
+        if (keys.isEmpty()) {
+            return 0;
+        }
+        Deque<ImageSeen> q = imageHistory.computeIfAbsent(userId, k -> new ArrayDeque<>());
+        long now = System.currentTimeMillis();
+        int max = 0;
+        synchronized (q) {
+            while (!q.isEmpty() && now - q.peekFirst().at() > IMAGE_MEMORY_MS) {
+                q.pollFirst();
+            }
+            for (String key : keys) {
+                int seen = 0;
+                for (ImageSeen s : q) {
+                    if (s.key().equals(key)) {
+                        seen++;
+                    }
+                }
+                seen++;
+                max = Math.max(max, seen);
+                q.addLast(new ImageSeen(key, now));
+            }
+            while (q.size() > 200) {
+                q.pollFirst();
+            }
+        }
+        return max;
+    }
+
+    private record ImageSeen(String key, long at) {
+    }
+
+    private static final class MediaBatch {
+        private final long botId;
+        private final long userId;
+        private final List<Incoming> items = new ArrayList<>();
+        private final long firstAt = System.currentTimeMillis();
+        private ScheduledFuture<?> future;
+
+        private MediaBatch(long botId, long userId) {
+            this.botId = botId;
+            this.userId = userId;
+        }
+
+        private long ageMs() {
+            return System.currentTimeMillis() - firstAt;
+        }
     }
 
     @jakarta.annotation.PreDestroy
@@ -117,7 +242,11 @@ public class MessageDispatcher {
         if (!batches.isEmpty()) {
             log.warn("关机时丢弃 {} 个未处理的连发批次", batches.size());
         }
+        if (!mediaBatches.isEmpty()) {
+            log.warn("关机时丢弃 {} 个未处理的图片批次", mediaBatches.size());
+        }
         debounceScheduler.shutdownNow();
+        mediaScheduler.shutdownNow();
     }
 
     private static final class Batch {
@@ -398,6 +527,9 @@ public class MessageDispatcher {
                     // 让历史记录里能看出「这里发过图」
                     userText = "【图片】" + userText;
                 }
+                if (!incoming.note().isBlank()) {
+                    userText = (userText + " " + incoming.note()).trim();
+                }
                 boolean hasVoice = incoming.records() != null && !incoming.records().isEmpty();
                 String userKind = hasVoice ? "voice" : (hasImage ? "image" : "text");
 
@@ -624,16 +756,23 @@ public class MessageDispatcher {
         return false;
     }
 
-    private record Incoming(String text, java.util.List<String> images, java.util.List<String> records,
-                            int count) {
+    private record Incoming(String text, List<String> images, List<String> records,
+                            int count, List<String> imageKeys, String note) {
+        private Incoming {
+            images = images == null ? List.of() : images;
+            records = records == null ? List.of() : records;
+            imageKeys = imageKeys == null ? List.of() : imageKeys;
+            note = note == null ? "" : note;
+        }
     }
 
     /** 拆出文本与图片地址；图片交给 ImageService 转成文字描述 */
     private Incoming extract(JsonNode event) {
         JsonNode message = event.path("message");
         StringBuilder sb = new StringBuilder();
-        java.util.List<String> images = new java.util.ArrayList<>();
-        java.util.List<String> records = new java.util.ArrayList<>();
+        List<String> images = new ArrayList<>();
+        List<String> records = new ArrayList<>();
+        List<String> keys = new ArrayList<>();
         if (message.isArray()) {
             for (JsonNode seg : message) {
                 String type = seg.path("type").asText();
@@ -641,11 +780,13 @@ public class MessageDispatcher {
                     sb.append(seg.path("data").path("text").asText(""));
                 } else if ("image".equals(type)) {
                     String url = seg.path("data").path("url").asText("");
+                    String file = seg.path("data").path("file").asText("");
                     if (url.isBlank()) {
-                        url = seg.path("data").path("file").asText("");
+                        url = file;
                     }
                     if (!url.isBlank()) {
                         images.add(url);
+                        keys.add(file.isBlank() ? url : file);
                     }
                 } else if ("record".equals(type)) {
                     String file = seg.path("data").path("file").asText("");
@@ -662,7 +803,7 @@ public class MessageDispatcher {
         } else if (message.isTextual()) {
             sb.append(message.asText());
         }
-        return new Incoming(sb.toString().trim(), images, records, 1);
+        return new Incoming(sb.toString().trim(), images, records, 1, keys, "");
     }
 
     private void bumpCounter() {

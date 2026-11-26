@@ -15,6 +15,18 @@
 
 ---
 
+## 2026-11-26 15:32
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：连发图片当成一句话——
+  - `MessageDispatcher` 增加图片批：最后一张之后 1.2 秒再回，最长等 4 秒；多张图的描述合成一轮，只回一次；
+  - 每批提示模型「这轮连发 N 张图片，同一张最多已出现 K 次，当成一句话理解」，次数来自图片指纹（`file`/url）最近 10 分钟的去重计数；
+  - 提示只喂模型，`ReplyMarkers.stripHint` 负责在落库前剥掉；
+  - `PromptBuilder` 新增「连发图片」规则段，`PromptSections` 在图片输入时注入；
+  - 前端静态资源用本地构建的 dist 重新部署（修登录后 DashboardView 懒加载 404），并加 `ReplyMarkersTest` 用例。
+- 影响：后端 / 前端
+- 提交：本次
+
 ## 2026-11-26 09:16
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

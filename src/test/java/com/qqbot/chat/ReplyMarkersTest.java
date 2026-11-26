@@ -80,4 +80,10 @@ class ReplyMarkersTest {
         assertEquals("今天好累", ReplyMarkers.stripHint("今天好累"), "普通消息不受影响");
         assertNull(ReplyMarkers.stripHint(null));
     }
+
+    @Test
+    void stripsMediaBurstNote() {
+        String raw = "【图片】（用户发来图片：说爱我） （这轮连发：5 张图片，同一张最多已出现 3 次；把它们当成一句话理解，只回一次，不要逐张点评）";
+        assertEquals("【图片】（用户发来图片：说爱我）", ReplyMarkers.stripHint(raw));
+    }
 }
