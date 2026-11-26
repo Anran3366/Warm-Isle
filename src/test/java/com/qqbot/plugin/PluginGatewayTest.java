@@ -96,7 +96,7 @@ class PluginGatewayTest {
 
         gateway = new PluginGateway(props, router, dataExecutor, prompt, hosted, taskRunner,
                 quota, voiceBudget, breaker, memoryWriter, registry, messages, voiceFiles,
-                mock(ImageGuardClient.class), chatService, storeClient, db);
+                mock(ImageGuardClient.class), storeClient, db);
 
         when(props.isEnabled()).thenReturn(true);
         when(props.isPrivacyMode()).thenReturn(false);

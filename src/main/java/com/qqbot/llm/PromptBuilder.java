@@ -32,6 +32,9 @@ public class PromptBuilder {
     private static final int MAX_FACTS = 60;
 
     private final BotProperties props;
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.qqbot.memory.MessageStore recentMediaStore;
     private final FactStore facts;
     private final PersonaStore personas;
     private final com.qqbot.memory.MemoryRecall memoryRecall;
@@ -160,6 +163,8 @@ public class PromptBuilder {
             """;
         }
 
+        String recentMediaBlock = recentMediaBlock(userId);
+
         String system = personaText
                 + (styleBlock.isEmpty() ? "" : "\n\n" + styleBlock)
                 + "\n\n" + rulesText
@@ -171,6 +176,7 @@ public class PromptBuilder {
                 + (timeHint.isEmpty() ? "" : "\n" + timeHint)
                 + (mediaHint.isEmpty() ? "" : "\n" + mediaHint)
                 + (capabilityBlock.isEmpty() ? "" : "\n\n" + capabilityBlock)
+                + (recentMediaBlock.isEmpty() ? "" : "\n\n" + recentMediaBlock)
                 + (memoryBlock.isEmpty()
                         ? (factsBlock.isEmpty() ? "" : "\n\n" + factsBlock)
                         : "\n\n" + memoryBlock)
@@ -240,6 +246,68 @@ public class PromptBuilder {
     /** 最近一次实际使用的 prompt 分段；还没有对话时给空结构 */
     public LastPrompt preview() {
         return last != null ? last : new LastPrompt("", "", "", "", "", 0);
+    }
+
+    /** 最近发过的媒体：让模型知道"我已经发过了"，避免又承诺一次 */
+    private String recentMediaBlock(long userId) {
+        if (recentMediaStore == null) {
+            return "";
+        }
+        try {
+            var items = recentMediaStore.recentMedia(userId, 3);
+            if (items.isEmpty()) {
+                return "";
+            }
+            StringBuilder sb = new StringBuilder("你最近发过（已经发出去的东西别再承诺一次，也别装没发）：");
+            for (var m : items) {
+                sb.append("\n- ").append(describeMedia(m)).append("，").append(mediaAgo(m.createdAt()));
+            }
+            return sb.toString();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private static String describeMedia(com.qqbot.memory.MessageStore.MediaItem m) {
+        String c = m.content() == null ? "" : m.content();
+        return switch (m.kind()) {
+            case "meme" -> "一张表情包" + innerOf(c);
+            case "draw" -> "一张手绘涂鸦" + innerOf(c);
+            case "voice" -> "一条语音";
+            default -> "一张图";
+        };
+    }
+
+    private static String innerOf(String content) {
+        int i = content.indexOf('：');
+        if (i < 0) {
+            return "";
+        }
+        String s = content.substring(i + 1).replace("）", "").trim();
+        if (s.isEmpty()) {
+            return "";
+        }
+        return "（" + (s.length() > 20 ? s.substring(0, 20) : s) + "）";
+    }
+
+    private static String mediaAgo(String createdAt) {
+        try {
+            var t = java.time.LocalDateTime.parse(createdAt,
+                    java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+            long mins = java.time.Duration.between(t, java.time.LocalDateTime.now()).toMinutes();
+            if (mins < 2) {
+                return "刚刚";
+            }
+            if (mins < 60) {
+                return mins + " 分钟前";
+            }
+            if (mins < 24 * 60) {
+                return (mins / 60) + " 小时前";
+            }
+            return (mins / (24 * 60)) + " 天前";
+        } catch (Exception e) {
+            return "";
+        }
     }
 
     /** 表情包/语音这类「系统代发」的记录，不能直接进对话历史（模型会照抄） */

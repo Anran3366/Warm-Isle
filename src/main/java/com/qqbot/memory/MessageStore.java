@@ -256,6 +256,30 @@ public class MessageStore {
     }
 
     /** 最近一条消息的 kind */
+    /** 最近发出去的媒体（表情包/图/涂鸦/语音），用于告诉模型"你已经发过了" */
+    public record MediaItem(String kind, String content, String createdAt) {
+    }
+
+    public java.util.List<MediaItem> recentMedia(long qqId, int limit) {
+        java.util.List<MediaItem> out = new java.util.ArrayList<>();
+        try (Connection c = db.open();
+             PreparedStatement ps = c.prepareStatement(
+                     "SELECT kind, content, created_at FROM messages WHERE qq_id=? AND role='assistant' "
+                             + "AND kind IN ('meme','image','draw','voice') ORDER BY id DESC LIMIT ?")) {
+            ps.setLong(1, qqId);
+            ps.setInt(2, Math.max(1, Math.min(5, limit)));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    out.add(new MediaItem(rs.getString("kind"), rs.getString("content"),
+                            rs.getString("created_at")));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("读取最近媒体失败: {}", e.getMessage());
+        }
+        return out;
+    }
+
     public String lastKind(long qqId) {
         try (Connection c = db.open();
              PreparedStatement ps = c.prepareStatement(

@@ -51,18 +51,33 @@ public class ProactiveComposer {
         String generated = generate(qqId, situation, topic);
         String last = proactiveStore.lastContent(qqId);
 
+        String result = null;
         if (generated != null && !generated.isBlank()) {
             String text = generated.trim();
             // 和上一条主动消息一模一样就重写一次
             if (!text.equals(last)) {
-                return text;
-            }
-            String retry = generate(qqId, situation + "。注意不要和上一次说的话重复，换个说法。", topic);
-            if (retry != null && !retry.isBlank() && !retry.trim().equals(last)) {
-                return retry.trim();
+                result = text;
+            } else {
+                String retry = generate(qqId, situation + "。注意不要和上一次说的话重复，换个说法。", topic);
+                if (retry != null && !retry.isBlank() && !retry.trim().equals(last)) {
+                    result = retry.trim();
+                }
             }
         }
-        return fallback(topic, situation);
+        if (result == null) {
+            result = fallback(topic, situation);
+        }
+        // 像在接话 / 空头承诺发图：重写一次，还不行就用安全兜底
+        if (ProactiveGuard.bad(result)) {
+            String retry = generate(qqId, situation + ProactiveGuard.RETRY_HINT, topic);
+            if (retry != null && !retry.isBlank() && !ProactiveGuard.bad(retry.trim())) {
+                result = retry.trim();
+            }
+        }
+        if (ProactiveGuard.bad(result)) {
+            result = "在忙什么呢？突然有点想跟你说句话。";
+        }
+        return result;
     }
 
     /**
@@ -78,8 +93,10 @@ public class ProactiveComposer {
                         Map.of("role", "user", "content", "请直接输出这条消息。"));
                 LlmResult r = llm.chat(prompt, 1.0, 80);
                 String text = r.content() == null ? "" : r.content().trim();
-                if (!text.isBlank() && !text.equals(last) && !containsSymptom(text)) {
-                    return sanitize(text);
+                String clean = sanitize(text);
+                if (!clean.isBlank() && !clean.equals(last) && !containsSymptom(clean)
+                        && !ProactiveGuard.bad(clean)) {
+                    return clean;
                 }
             } catch (Exception e) {
                 log.warn("生成日程消息失败: {}", e.getMessage());

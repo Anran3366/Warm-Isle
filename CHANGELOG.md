@@ -15,6 +15,19 @@
 
 ---
 
+## 2026-11-26 09:16
+
+- 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent
+- 变更：修「已经发过还承诺再发」——
+  - `MessageStore.recentMedia`：按用户取最近 3 条表情包/图/涂鸦/语音；
+  - `PromptBuilder` 把「你最近发过：一张表情包（哭哭 委屈），2 小时前」注入 system，模型知道已经发过，不再说"我这就给你弄一张"；
+  - `ProactiveGuard`：主动消息出口校验，回应式开头（真的嘛/是啊/对啊/嗯）或"发你/弄一张/翻翻"类空头承诺，重写一次，仍不合格用安全兜底；
+  - `ProactiveComposer.compose/composeScheduled` 接入校验；
+  - `ChatService` 改为**先生成前落用户消息**，工具发图记录不再排在用户消息前面（修历史顺序）；
+  - `PluginGatewayTest` 适配构造参数变化。
+- 影响：后端
+- 提交：本次
+
 ## 2026-11-25 12:37
 
 - 设备：VM-0-17-ubuntu · Ubuntu 26.04 · root · DSH Agent

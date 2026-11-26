@@ -185,6 +185,15 @@ public class ChatService {
             history = List.of();
         }
 
+        // 先把用户消息落库，再生成：这样工具发图/发表情时写入的媒体记录排在它后面，
+        // 历史顺序不会出现"先发图、后提问"。
+        try {
+            messages.add(userId, "user", ReplyMarkers.stripHint(userText),
+                    userKind == null ? "text" : userKind);
+        } catch (Exception e) {
+            log.warn("记录用户消息失败: {}", e.getMessage());
+        }
+
         List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes, mediaPlan);
         LlmResult result;
         try {
@@ -210,7 +219,6 @@ public class ChatService {
             log.warn("今日预算用尽，跳过模型调用");
             String fallback = "我这会儿有点卡，等下再回你哈";
             try {
-                messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
                 messages.add(userId, "assistant", fallback, "budget");
             } catch (Exception ignored) {
                 // 记录失败不影响兜底回复
@@ -266,7 +274,6 @@ public class ChatService {
         try {
             // 历史里不保留 [[表情:…]] / [[语音]] 标记，避免模型模仿这种格式
             String stored = ReplyMarkers.strip(replyText).trim();
-            messages.add(userId, "user", ReplyMarkers.stripHint(userText), userKind == null ? "text" : userKind);
             if (!stored.isBlank()) {
                 messages.add(userId, "assistant", stored, "text");
             }
