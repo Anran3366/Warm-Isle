@@ -19,6 +19,9 @@ const SCAN_CACHE_DIR = path.join(DATA_DIR, '.trivy-cache')
 const TRIVY_DB = process.env.AGENT_TRIVY_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-db:2'
 const TRIVY_JAVA_DB = process.env.AGENT_TRIVY_JAVA_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-java-db:1'
 const scanCache = new Map()
+const ASSET_ALLOW = (process.env.AGENT_ASSET_ALLOW || 'https://store.mziran.cn/')
+  .split(',').map((s) => s.trim()).filter(Boolean)
+const MAX_ASSET_BYTES = 4 * 1024 * 1024 * 1024
 
 if (!TOKEN || TOKEN.length < 24) {
   console.error('[agent] AGENT_TOKEN 未设置或过短，拒绝启动')
@@ -118,6 +121,66 @@ async function scanImage(image) {
   }
 }
 
+function sha256File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256')
+    const s = fs.createReadStream(file)
+    s.on('data', (d) => h.update(d))
+    s.on('error', reject)
+    s.on('end', () => resolve(h.digest('hex')))
+  })
+}
+
+async function ensureAssets(dataDir, assets) {
+  for (const a of assets || []) {
+    const name = String(a.name || '')
+    if (!/^[A-Za-z0-9._/-]{1,200}$/.test(name) || name.includes('..') || name.startsWith('/')) {
+      throw new Error(`资产路径不合法: ${name}`)
+    }
+    const sha = String(a.sha256 || '').toLowerCase()
+    if (!/^[a-f0-9]{64}$/.test(sha)) throw new Error(`资产 sha256 不合法: ${name}`)
+    const size = Number(a.size || 0)
+    const dest = path.join(dataDir, name)
+    fs.mkdirSync(path.dirname(dest), { recursive: true })
+    if (fs.existsSync(dest) && fs.statSync(dest).size === size && (await sha256File(dest)) === sha) {
+      continue
+    }
+    if (!ASSET_ALLOW.some((prefix) => String(a.url || '').startsWith(prefix))) {
+      throw new Error(`资产 URL 不在允许前缀: ${a.url}`)
+    }
+    const res = await fetch(a.url, { signal: AbortSignal.timeout(600_000) })
+    if (!res.ok) throw new Error(`资产下载失败 ${res.status}: ${name}`)
+    const tmp = `${dest}.tmp`
+    const h = crypto.createHash('sha256')
+    const ws = fs.createWriteStream(tmp)
+    let n = 0
+    try {
+      for await (const chunk of res.body) {
+        n += chunk.length
+        if (n > MAX_ASSET_BYTES) throw new Error('资产超过 4GB')
+        h.update(chunk)
+        if (!ws.write(chunk)) await new Promise((r) => ws.once('drain', r))
+      }
+      ws.end()
+      await new Promise((resolve, reject) => {
+        ws.on('finish', resolve)
+        ws.on('error', reject)
+      })
+      const got = h.digest('hex')
+      if (n !== size || got !== sha) {
+        throw new Error(`资产校验失败 ${name}: size=${n}/${size} sha=${got}`)
+      }
+      fs.renameSync(tmp, dest)
+      fs.chmodSync(dest, 0o644)
+      console.log(`[agent] asset ready ${name} (${n} bytes)`)
+    } catch (e) {
+      try { ws.destroy() } catch {}
+      try { fs.unlinkSync(tmp) } catch {}
+      throw e
+    }
+  }
+}
+
 const safeId = (id) => /^[a-z0-9][a-z0-9._-]{2,48}$/.test(id)
 const containerName = (id) => `nuanyu-svc-${id}`
 
@@ -166,6 +229,7 @@ async function startService(body) {
   const dataDir = path.join(DATA_DIR, pluginId)
   fs.mkdirSync(dataDir, { recursive: true })
 
+  await ensureAssets(dataDir, body.assets || [])
   if (SCAN_REQUIRED) {
     const scan = await scanImage(image)
     if (!scan.ok) throw new Error(`镜像扫描未通过（exit ${scan.exitCode}）`)
