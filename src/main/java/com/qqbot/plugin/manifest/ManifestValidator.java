@@ -219,6 +219,27 @@ public final class ManifestValidator {
                 issues.add(ManifestIssue.of("service.cpus", "SERVICE_CPUS_BAD",
                         "service.cpus 需在 0.1~2"));
             }
+            if (svc != null && svc.assets() != null) {
+                for (PluginManifest.AssetSpec a : svc.assets()) {
+                    if (a.name() == null || !a.name().matches("[A-Za-z0-9._/-]{1,200}")
+                            || a.name().contains("..") || a.name().startsWith("/")) {
+                        issues.add(ManifestIssue.of("service.assets.name", "SERVICE_ASSET_NAME_BAD",
+                                "资产 name 必须是不含 .. 的相对路径"));
+                    }
+                    if (a.url() == null || !(a.url().startsWith("https://") || a.url().startsWith("http://"))) {
+                        issues.add(ManifestIssue.of("service.assets.url", "SERVICE_ASSET_URL_BAD",
+                                "资产 url 必须是 http(s)"));
+                    }
+                    if (a.sha256() == null || !a.sha256().matches("[a-fA-F0-9]{64}")) {
+                        issues.add(ManifestIssue.of("service.assets.sha256", "SERVICE_ASSET_SHA_BAD",
+                                "资产 sha256 必须是 64 位十六进制"));
+                    }
+                    if (a.size() == null || a.size() <= 0) {
+                        issues.add(ManifestIssue.of("service.assets.size", "SERVICE_ASSET_SIZE_BAD",
+                                "资产 size 必须大于 0"));
+                    }
+                }
+            }
             if (m.permissions() == null || m.permissions().localService() == null
                     || !Boolean.TRUE.equals(m.permissions().localService().allow())) {
                 issues.add(ManifestIssue.of("permissions.localService", "SERVICE_PERMISSION_MISSING",

@@ -265,7 +265,13 @@ public record PluginManifest(
     /** 服务型插件：镜像/端口/健康检查/资源；不自带可执行文件 */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSpec(String image, Integer port, String health, String invoke,
-                              java.util.Map<String, String> env, Integer memoryMB, Double cpus) {
+                              java.util.Map<String, String> env, Integer memoryMB, Double cpus,
+                              java.util.List<AssetSpec> assets) {
+    }
+
+    /** 服务资产：模型/索引等大文件，agent 启动前下载并校验 sha256 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record AssetSpec(String name, String url, String sha256, Long size) {
     }
 
     /**

@@ -55,6 +55,18 @@ public class ServiceAgentClient {
         body.put("env", svc.env() == null ? Map.of() : svc.env());
         body.put("memoryMB", svc.memoryMB() == null ? 1024 : svc.memoryMB());
         body.put("cpus", svc.cpus() == null ? 1.0 : svc.cpus());
+        java.util.List<java.util.Map<String, Object>> assets = new java.util.ArrayList<>();
+        if (svc.assets() != null) {
+            for (PluginManifest.AssetSpec a : svc.assets()) {
+                java.util.Map<String, Object> item = new LinkedHashMap<>();
+                item.put("name", a.name());
+                item.put("url", a.url());
+                item.put("sha256", a.sha256());
+                item.put("size", a.size());
+                assets.add(item);
+            }
+        }
+        body.put("assets", assets);
         JsonNode r = call("POST", "/v1/services", body);
         String endpoint = r.path("endpoint").asText("");
         if (endpoint.isBlank()) {
