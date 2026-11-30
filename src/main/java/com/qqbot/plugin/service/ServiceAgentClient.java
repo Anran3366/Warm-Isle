@@ -80,12 +80,28 @@ public class ServiceAgentClient {
         return call("POST", "/v1/images/scan", Map.of("image", image), 600);
     }
 
+    public JsonNode status(String pluginId) {
+        return call("GET", "/v1/services/" + enc(pluginId), null);
+    }
+
+    public JsonNode logs(String pluginId) {
+        return call("GET", "/v1/services/" + enc(pluginId) + "/logs", null);
+    }
+
+    public void restart(String pluginId) {
+        call("POST", "/v1/services/" + enc(pluginId) + "/restart", Map.of());
+    }
+
     public void stop(String pluginId) {
         call("POST", "/v1/services/" + enc(pluginId) + "/stop", Map.of());
     }
 
+    public void remove(String pluginId, boolean purgeData) {
+        call("DELETE", "/v1/services/" + enc(pluginId) + (purgeData ? "?purge=1" : ""), null);
+    }
+
     public void remove(String pluginId) {
-        call("DELETE", "/v1/services/" + enc(pluginId), null);
+        remove(pluginId, false);
     }
 
     private JsonNode call(String method, String path, Map<String, Object> body) {
@@ -104,7 +120,9 @@ public class ServiceAgentClient {
                     .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
                     .header("X-Agent-Token", token)
                     .header("Content-Type", "application/json");
-            if (body == null) {
+            if ("GET".equals(method)) {
+                b.GET();
+            } else if ("DELETE".equals(method)) {
                 b.DELETE();
             } else {
                 b.POST(HttpRequest.BodyPublishers.ofString(mapper.writeValueAsString(body)));

@@ -211,6 +211,39 @@ async function ensureAssets(dataDir, assets) {
 }
 
 const safeId = (id) => /^[a-z0-9][a-z0-9._-]{2,48}$/.test(id)
+
+function dirBytes(dir) {
+  let total = 0
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      const p = path.join(dir, name)
+      const st = fs.lstatSync(p)
+      if (st.isDirectory()) total += dirBytes(p)
+      else if (st.isFile()) total += st.size
+    }
+  } catch {}
+  return total
+}
+
+function configHash({ image, env, memoryMB, cpus, containerPort, healthPath }) {
+  const normalized = Object.entries(env || {}).sort(([a], [b]) => a.localeCompare(b))
+  return crypto.createHash('sha256').update(JSON.stringify({
+    image, env: normalized, memoryMB, cpus, containerPort, healthPath,
+  })).digest('hex').slice(0, 24)
+}
+
+function decodeDockerLogs(raw) {
+  if (!Buffer.isBuffer(raw)) return String(raw || '')
+  const out = []
+  let off = 0
+  while (off + 8 <= raw.length) {
+    const size = raw.readUInt32BE(off + 4)
+    if (off + 8 + size > raw.length) break
+    out.push(raw.subarray(off + 8, off + 8 + size))
+    off += 8 + size
+  }
+  return (out.length ? Buffer.concat(out) : raw).toString('utf8')
+}
 const containerName = (id) => `nuanyu-svc-${id}`
 
 function imageAllowed(image) {
@@ -274,6 +307,11 @@ async function startService(body) {
   const nanoCpus = Math.round(Math.min(Math.max(Number(cpus) || 1, 0.1), MAX_CPUS) * 1e9)
   const dataDir = path.join(DATA_DIR, pluginId)
   fs.mkdirSync(dataDir, { recursive: true })
+  const envList = Object.entries(env)
+    .filter(([k, v]) => /^[A-Z_][A-Z0-9_]{0,63}$/.test(k) && typeof v === 'string')
+    .slice(0, 24)
+    .map(([k, v]) => `${k}=${v}`)
+  const cfgHash = configHash({ image, env, memoryMB, cpus, containerPort, healthPath })
 
   await ensureImage(image)
   await ensureAssets(dataDir, body.assets || [])
@@ -283,21 +321,19 @@ async function startService(body) {
   }
   let info = await inspect(pluginId)
   if (info) {
-    if (info.Config?.Image !== image) {
+    const sameImage = info.Config?.Image === image
+    const sameConfig = info.Config?.Labels?.['nuanyu.config'] === cfgHash
+    if (!sameImage || !sameConfig) {
       await docker('DELETE', `/containers/${encodeURIComponent(containerName(pluginId))}?force=1`)
       info = null
     }
   }
   if (!info) {
-    const envList = Object.entries(env)
-      .filter(([k, v]) => /^[A-Z_][A-Z0-9_]{0,63}$/.test(k) && typeof v === 'string')
-      .slice(0, 24)
-      .map(([k, v]) => `${k}=${v}`)
     const created = await docker('POST', `/containers/create?name=${encodeURIComponent(containerName(pluginId))}`, {
       Image: image,
       Env: envList,
       ExposedPorts: { [`${containerPort}/tcp`]: {} },
-      Labels: { 'nuanyu.managed': 'true', 'nuanyu.service': pluginId },
+      Labels: { 'nuanyu.managed': 'true', 'nuanyu.service': pluginId, 'nuanyu.config': cfgHash },
       HostConfig: {
         Binds: [`${dataDir}:/data`],
         PortBindings: { [`${containerPort}/tcp`]: [{ HostIp: PUBLIC_HOST, HostPort: '' }] },
@@ -327,6 +363,7 @@ async function startService(body) {
     hostPort,
     endpoint: endpointFor(hostPort),
     status: info.State?.Status || 'running',
+    dataBytes: dirBytes(dataDir),
   }
 }
 
@@ -367,7 +404,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req)
       return send(res, 200, await startService(body))
     }
-    const m = url.pathname.match(/^\/v1\/services\/([a-z0-9][a-z0-9._-]{2,48})(?:\/(stop|start|logs))?$/)
+    const m = url.pathname.match(/^\/v1\/services\/([a-z0-9][a-z0-9._-]{2,48})(?:\/(stop|start|restart|logs))?$/)
     if (!m) return send(res, 404, { ok: false, error: 'not found' })
     const [, id, action] = m
     const info = await inspect(id)
@@ -377,7 +414,9 @@ const server = http.createServer(async (req, res) => {
       const first = Object.values(ports).flat().find((p) => p?.HostPort)
       return send(res, 200, {
         ok: true, pluginId: id, status: info.State?.Status,
+        image: info.Config?.Image,
         endpoint: first ? endpointFor(Number(first.HostPort)) : null,
+        dataBytes: dirBytes(path.join(DATA_DIR, id)),
       })
     }
     if (req.method === 'POST' && action === 'stop') {
@@ -388,13 +427,22 @@ const server = http.createServer(async (req, res) => {
       await docker('POST', `/containers/${encodeURIComponent(containerName(id))}/start`)
       return send(res, 200, { ok: true, status: 'running' })
     }
+    if (req.method === 'POST' && action === 'restart') {
+      await docker('POST', `/containers/${encodeURIComponent(containerName(id))}/restart?t=5`)
+      return send(res, 200, { ok: true, status: 'running' })
+    }
     if (req.method === 'GET' && action === 'logs') {
-      const raw = await docker('GET', `/containers/${encodeURIComponent(containerName(id))}/logs?stdout=1&stderr=1&tail=200`)
-      return send(res, 200, { ok: true, logs: String(raw.raw || '').slice(-20000) })
+      const raw = await dockerRaw('GET', `/containers/${encodeURIComponent(containerName(id))}/logs?stdout=1&stderr=1&tail=200`)
+      return send(res, 200, { ok: true, logs: decodeDockerLogs(raw).slice(-20000) })
     }
     if (req.method === 'DELETE' && !action) {
       await docker('DELETE', `/containers/${encodeURIComponent(containerName(id))}?force=1`)
-      return send(res, 200, { ok: true, removed: true })
+      let purged = false
+      if (url.searchParams.get('purge') === '1') {
+        fs.rmSync(path.join(DATA_DIR, id), { recursive: true, force: true })
+        purged = true
+      }
+      return send(res, 200, { ok: true, removed: true, purged })
     }
     return send(res, 405, { ok: false, error: 'method not allowed' })
   } catch (e) {

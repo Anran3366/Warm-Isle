@@ -294,6 +294,46 @@ public class PluginController {
         return null;
     }
 
+    @GetMapping("/{id}/service/status")
+    public Map<String, Object> serviceStatus(@PathVariable String id) {
+        InstalledPlugin p = registry.find(id);
+        if (p == null || p.manifest() == null || !p.manifest().usesService()) {
+            return Map.of("ok", false, "message", "不是 service 插件");
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode r = serviceManager.status(id);
+            Map<String, Object> out = new LinkedHashMap<>();
+            r.fields().forEachRemaining(e -> out.put(e.getKey(), mapper.convertValue(e.getValue(), Object.class)));
+            return out;
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+    }
+
+    @GetMapping("/{id}/service/logs")
+    public Map<String, Object> serviceLogs(@PathVariable String id) {
+        try {
+            com.fasterxml.jackson.databind.JsonNode r = serviceManager.logs(id);
+            return Map.of("ok", true, "logs", r.path("logs").asText());
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+    }
+
+    @PostMapping("/{id}/service/restart")
+    public Map<String, Object> serviceRestart(@PathVariable String id) {
+        InstalledPlugin p = registry.find(id);
+        if (p == null || p.manifest() == null || !p.manifest().usesService()) {
+            return Map.of("ok", false, "message", "不是 service 插件");
+        }
+        try {
+            serviceManager.restart(id);
+            return Map.of("ok", true);
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", e.getMessage());
+        }
+    }
+
     @PostMapping("/{id}/scan")
     public Map<String, Object> scan(@PathVariable String id) {
         InstalledPlugin p = registry.find(id);
@@ -328,10 +368,11 @@ public class PluginController {
     }
 
     @DeleteMapping("/{id}")
-    public Map<String, Object> uninstall(@PathVariable String id) {
+    public Map<String, Object> uninstall(@PathVariable String id,
+                                         @RequestParam(defaultValue = "false") boolean purgeData) {
         InstalledPlugin p = registry.find(id);
         if (p != null && p.manifest() != null && p.manifest().usesService()) {
-            serviceManager.remove(id);
+            serviceManager.remove(id, purgeData);
         }
         installer.uninstall(id);
         return Map.of("ok", true);

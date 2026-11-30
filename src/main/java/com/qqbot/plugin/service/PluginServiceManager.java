@@ -35,6 +35,18 @@ public class PluginServiceManager {
         return agent.scan(plugin.manifest().service().image());
     }
 
+    public com.fasterxml.jackson.databind.JsonNode status(String pluginId) {
+        return agent.status(pluginId);
+    }
+
+    public com.fasterxml.jackson.databind.JsonNode logs(String pluginId) {
+        return agent.logs(pluginId);
+    }
+
+    public void restart(String pluginId) {
+        agent.restart(pluginId);
+    }
+
     public void stop(String pluginId) {
         try {
             agent.stop(pluginId);
@@ -44,8 +56,12 @@ public class PluginServiceManager {
     }
 
     public void remove(String pluginId) {
+        remove(pluginId, false);
+    }
+
+    public void remove(String pluginId, boolean purgeData) {
         try {
-            agent.remove(pluginId);
+            agent.remove(pluginId, purgeData);
         } catch (Exception e) {
             log.warn("删除 service {} 失败: {}", pluginId, e.getMessage());
         }

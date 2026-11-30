@@ -324,6 +324,33 @@
           <el-alert v-else type="warning" :closable="false" title="MinIO 未启用或统计失败" />
         </section>
 
+        <section class="card" style="margin-bottom:14px">
+          <div class="card-head">
+            <h3>模型/资产</h3>
+            <el-button size="small" :loading="assetsLoading" @click="loadAssets">刷新</el-button>
+          </div>
+          <el-empty v-if="!assetsLoading && assetRows.length === 0" description="还没有模型资产" />
+          <el-table v-else v-loading="assetsLoading" :data="assetRows" size="small">
+            <el-table-column prop="pluginId" label="插件" width="140" />
+            <el-table-column prop="name" label="文件" min-width="220" show-overflow-tooltip />
+            <el-table-column label="大小" width="100">
+              <template #default="{ row }">{{ fmtBytes(row.size) }}</template>
+            </el-table-column>
+            <el-table-column label="sha256" width="150">
+              <template #default="{ row }"><code class="addr">{{ (row.sha256 || '').slice(0, 12) }}…</code></template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" align="right">
+              <template #default="{ row }">
+                <el-link :href="row.url" target="_blank" type="primary" style="margin-right:10px">下载</el-link>
+                <el-button text type="danger" @click="deleteAsset(row)">删除</el-button>
+              </template>
+            </el-table-column>
+          </el-table>
+          <p class="muted" style="margin:8px 0 0">
+            模型资产不放进插件 zip；删除后引用它的 service 插件需要重新上传。
+          </p>
+        </section>
+
         <section class="card">
           <div class="card-head">
             <h3>待审核</h3>
@@ -349,6 +376,10 @@
         </section>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="serviceLogVisible" title="服务日志" width="720px">
+      <pre class="scan-log">{{ serviceLogText }}</pre>
+    </el-dialog>
 
     <el-dialog v-model="scanVisible" title="镜像扫描" width="720px">
       <div v-if="scanLoading" class="muted">扫描中… 首次需要下载 Trivy DB，可能 1~2 分钟。</div>
@@ -516,18 +547,28 @@
                 :title="'服务地址：' + (detail.endpoint || '启动中…')"
                 description="由宿主 service-agent 自动启动容器、分配端口并写入；不需要手填地址。停用插件会停止容器。"
               />
-              <el-button size="small" style="margin-top: 8px" :loading="scanLoading" @click="scanService">
-                扫描镜像
-              </el-button>
-              <el-link
-                v-if="detail.endpoint"
-                :href="detail.endpoint + '/'"
-                target="_blank"
-                type="primary"
-                style="margin-left: 12px"
-              >
-                打开服务页（上传想唱的歌）
-              </el-link>
+              <div style="margin-top: 8px">
+                <el-button size="small" :loading="scanLoading" @click="scanService">扫描镜像</el-button>
+                <el-button size="small" :loading="serviceStatusLoading" @click="refreshServiceStatus">刷新状态</el-button>
+                <el-button size="small" :loading="serviceLogLoading" @click="openServiceLogs">日志</el-button>
+                <el-button size="small" type="warning" plain @click="restartService">重启容器</el-button>
+                <span class="muted" style="margin-left: 10px">
+                  数据 {{ serviceDataBytes ? fmtBytes(serviceDataBytes) : '读取中…' }}
+                </span>
+              </div>
+              <div style="margin-top: 6px">
+                <el-link
+                  v-if="detail.endpoint"
+                  :href="'/api/plugins/' + detail.id + '/service/'"
+                  target="_blank"
+                  type="primary"
+                >
+                  打开服务页（上传想唱的歌）
+                </el-link>
+                <el-checkbox v-model="purgeData" style="margin-left: 16px">
+                  卸载时同时删除服务数据
+                </el-checkbox>
+              </div>
             </div>
             <div v-if="detail.manifest?.runtime === 'local'" class="endpoint-editor">
               <div class="endpoint-row">
@@ -1233,6 +1274,8 @@ async function doPublish() {
 
 const minioStorage = ref<any>(null)
 const minioLoading = ref(false)
+const assetRows = ref<any[]>([])
+const assetsLoading = ref(false)
 
 async function loadMinioStorage() {
   minioLoading.value = true
@@ -1242,6 +1285,40 @@ async function loadMinioStorage() {
     minioStorage.value = { ok: false, error: e.message }
   } finally {
     minioLoading.value = false
+  }
+  loadAssets()
+}
+
+async function loadAssets() {
+  assetsLoading.value = true
+  try {
+    const r = await call<any>('/api/store/admin/assets')
+    assetRows.value = r.items || []
+  } catch (e: any) {
+    assetRows.value = []
+    ElMessage.error(e.message || '读取模型资产失败')
+  } finally {
+    assetsLoading.value = false
+  }
+}
+
+async function deleteAsset(row: any) {
+  try {
+    await ElMessageBox.confirm(
+      `删除资产「${row.name}」？引用它的 service 插件会下载失败。`,
+      '删除模型资产',
+      { type: 'warning', confirmButtonText: '删除', cancelButtonText: '取消' },
+    )
+  } catch {
+    return
+  }
+  try {
+    await call(`/api/store/admin/assets/${row.id}`, { method: 'DELETE' })
+    ElMessage.success('已删除')
+    await loadAssets()
+    await loadMinioStorage()
+  } catch (e: any) {
+    ElMessage.error(e.message || '删除失败')
   }
 }
 
@@ -1424,6 +1501,12 @@ const detailTitle = computed(() =>
 )
 
 // local 型：地址由部署者填，保存前必须先测通（文档 §7.6）
+const serviceDataBytes = ref(0)
+const serviceStatusLoading = ref(false)
+const serviceLogVisible = ref(false)
+const serviceLogLoading = ref(false)
+const serviceLogText = ref('')
+const purgeData = ref(false)
 const scanVisible = ref(false)
 const scanLoading = ref(false)
 const scanResult = ref<any>(null)
@@ -1431,6 +1514,60 @@ const scanCleanLogs = computed(() => (scanResult.value?.logs || '').replace(/\x1
 const endpointInput = ref('')
 const endpointTesting = ref(false)
 const endpointSaving = ref(false)
+
+async function refreshServiceStatus() {
+  if (!detail.value?.id) return
+  serviceStatusLoading.value = true
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/service/status`)
+    if (r.ok) serviceDataBytes.value = Number(r.dataBytes || 0)
+  } catch {
+    /* 状态接口失败不影响详情 */
+  } finally {
+    serviceStatusLoading.value = false
+  }
+}
+
+async function openServiceLogs() {
+  if (!detail.value?.id) return
+  serviceLogVisible.value = true
+  serviceLogLoading.value = true
+  serviceLogText.value = ''
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/service/logs`)
+    serviceLogText.value = r.logs || r.message || '（没有日志）'
+  } catch (e: any) {
+    serviceLogText.value = e.message || '读取日志失败'
+  } finally {
+    serviceLogLoading.value = false
+  }
+}
+
+async function restartService() {
+  if (!detail.value?.id) return
+  try {
+    await ElMessageBox.confirm('重启这个插件容器？正在跑的任务会中断。', '重启容器', {
+      type: 'warning',
+      confirmButtonText: '重启',
+      cancelButtonText: '取消',
+    })
+  } catch {
+    return
+  }
+  try {
+    const r = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/service/restart`, {
+      method: 'POST',
+    })
+    if (!r.ok) {
+      ElMessage.error(r.message || '重启失败')
+      return
+    }
+    ElMessage.success('已重启')
+    await refreshServiceStatus()
+  } catch (e: any) {
+    ElMessage.error(e.message || '重启失败')
+  }
+}
 
 async function scanService() {
   if (!detail.value?.id) return
@@ -1944,6 +2081,11 @@ async function openDetail(row: any, focusConfig = false) {
   versionsInfo.value = null
   try {
     detail.value = await call<any>(`/api/plugins/${encodeURIComponent(row.id)}`)
+    serviceDataBytes.value = 0
+    purgeData.value = false
+    if (detail.value?.manifest?.runtime === 'service') {
+      refreshServiceStatus().catch(() => {})
+    }
     await loadPluginExtras()
     endpointInput.value =
       detail.value?.endpoint || detail.value?.manifest?.local?.endpointHint || ''
@@ -2131,8 +2273,10 @@ async function toggle(row: any, botId: number, value: boolean) {
 
 async function uninstall(row: any) {
   try {
+    const purge = detail.value?.id === row.id && purgeData.value
     await ElMessageBox.confirm(
-      `卸载「${row.name}」会从所有账号停用它，并归档它写过的记忆（不删聊天记录）。`,
+      `卸载「${row.name}」会从所有账号停用它，并归档它写过的记忆（不删聊天记录）。`
+        + (purge ? '\n同时会删除这个插件的服务数据（模型/上传歌曲），不可恢复。' : ''),
       '确认卸载',
       { type: 'warning', confirmButtonText: '卸载', cancelButtonText: '取消' },
     )
@@ -2140,7 +2284,10 @@ async function uninstall(row: any) {
     return
   }
   try {
-    await call(`/api/plugins/${encodeURIComponent(row.id)}`, { method: 'DELETE' })
+    const purge = detail.value?.id === row.id && purgeData.value
+    await call(`/api/plugins/${encodeURIComponent(row.id)}${purge ? '?purgeData=true' : ''}`, {
+      method: 'DELETE',
+    })
     ElMessage.success('已卸载')
     await load()
   } catch (e: any) {
