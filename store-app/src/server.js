@@ -17,7 +17,7 @@ import { healthCheck } from './verify.js'
 import {
   storageEnabled, ensureBuckets, objectKey, putQuarantine,
   copyToApproved, getApprovedStream, storageStats, removeQuarantine,
-  putAssetFile, getAssetStream, statAsset,
+  putAssetFile, getAssetStream, statAsset, removeObject,
 } from './storage.js'
 import { scanBuffer } from './scan.js'
 import { rebuildIndex, getIndex, filterForClient } from './indexer.js'
@@ -72,6 +72,15 @@ const chunkUpload = multer({
 
 const UPLOAD_DIR = path.join(DATA_DIR, 'uploads')
 fs.mkdirSync(UPLOAD_DIR, { recursive: true })
+try {
+  const cutoff = Date.now() - 24 * 3600_000
+  for (const name of fs.readdirSync(UPLOAD_DIR)) {
+    const dir = path.join(UPLOAD_DIR, name)
+    if (fs.statSync(dir).mtimeMs < cutoff) fs.rmSync(dir, { recursive: true, force: true })
+  }
+} catch (e) {
+  console.warn('[store] 清理过期上传会话失败:', e.message)
+}
 
 function uploadSession(id) {
   if (!/^[a-f0-9]{24}$/.test(String(id || ''))) return null
@@ -662,6 +671,19 @@ app.get('/api/v1/admin/assets', requireAdmin, (req, res) => {
       url: `${PUBLIC_BASE}/api/v1/assets/${r.id}`,
     })),
   })
+})
+
+app.delete('/api/v1/admin/assets/:id', requireAdmin, async (req, res) => {
+  const id = Number(req.params.id)
+  const a = db.prepare('SELECT * FROM assets WHERE id=?').get(id)
+  if (!a) return fail(res, 404, [err('asset', 'NOT_FOUND', '资产不存在')])
+  try {
+    await removeObject(a.object_key)
+    db.prepare('DELETE FROM assets WHERE id=?').run(id)
+    res.json({ ok: true })
+  } catch (e) {
+    fail(res, 503, [err('asset', 'DELETE_FAILED', '删除资产失败: ' + e.message)])
+  }
 })
 
 app.get('/api/v1/assets/:id', async (req, res) => {

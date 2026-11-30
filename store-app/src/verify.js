@@ -266,6 +266,7 @@ export function validateManifest(m) {
     '版本必须是严格 semver（x.y.z）',
   )
   need([1, 2, 3].includes(m.apiVersion), 'manifest.apiVersion', 'BAD_API', 'apiVersion 必须为 1、2 或 3')
+  need(m.schemaVersion === 4, 'manifest.schemaVersion', 'SCHEMA_TOO_OLD', '新上架插件必须 schemaVersion 4')
   need(RUNTIMES.has(m.runtime), 'manifest.runtime', 'BAD_RUNTIME', 'runtime 必须是 data/prompt/hosted/local/service')
   const descLen = typeof m.description === 'string' ? [...m.description].length : 0
   need(descLen > 0 && descLen <= 80, 'manifest.description', 'BAD_DESC', '描述必填且不超过 80 字')

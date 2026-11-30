@@ -127,3 +127,9 @@ export async function getAssetStream(key, opts = {}) {
 export async function statAsset(key) {
   return client.statObject(ASSET_BUCKET, key)
 }
+
+export async function removeObject(key) {
+  return client.removeObject(ASSET_BUCKET, key)
+}
+
+export const removeAsset = removeObject

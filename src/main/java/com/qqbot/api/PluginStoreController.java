@@ -12,6 +12,7 @@ import com.qqbot.plugin.store.StorePlugin;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -368,6 +369,16 @@ public class PluginStoreController {
     @GetMapping("/admin/storage")
     public Map<String, Object> adminStorage() {
         return adminJson("GET", "/api/v1/admin/storage", null, null);
+    }
+
+    @GetMapping("/admin/assets")
+    public Map<String, Object> adminAssets() {
+        return adminJson("GET", "/api/v1/admin/assets", null, null);
+    }
+
+    @DeleteMapping("/admin/assets/{id}")
+    public Map<String, Object> adminDeleteAsset(@PathVariable long id) {
+        return adminJson("DELETE", "/api/v1/admin/assets/" + id, null, null);
     }
 
     @PostMapping("/admin/review/{id}")
