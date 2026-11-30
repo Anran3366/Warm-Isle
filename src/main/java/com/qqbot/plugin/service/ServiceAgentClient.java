@@ -64,6 +64,10 @@ public class ServiceAgentClient {
         return endpoint;
     }
 
+    public JsonNode scan(String image) {
+        return call("POST", "/v1/images/scan", Map.of("image", image), 600);
+    }
+
     public void stop(String pluginId) {
         call("POST", "/v1/services/" + enc(pluginId) + "/stop", Map.of());
     }
@@ -73,6 +77,10 @@ public class ServiceAgentClient {
     }
 
     private JsonNode call(String method, String path, Map<String, Object> body) {
+        return call(method, path, body, props.getServiceAgent().getTimeoutSeconds());
+    }
+
+    private JsonNode call(String method, String path, Map<String, Object> body, int timeoutSeconds) {
         String base = baseUrl();
         String token = props.getServiceAgent().getToken();
         if (base.isBlank() || token == null || token.isBlank()) {
@@ -81,7 +89,7 @@ public class ServiceAgentClient {
         try {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path))
                     .version(HttpClient.Version.HTTP_1_1)
-                    .timeout(Duration.ofSeconds(Math.max(5, props.getServiceAgent().getTimeoutSeconds())))
+                    .timeout(Duration.ofSeconds(Math.max(5, timeoutSeconds)))
                     .header("X-Agent-Token", token)
                     .header("Content-Type", "application/json");
             if (body == null) {

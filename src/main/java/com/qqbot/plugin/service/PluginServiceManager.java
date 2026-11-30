@@ -28,6 +28,13 @@ public class PluginServiceManager {
         registry.setEndpoint(plugin.pluginId(), endpoint);
     }
 
+    public com.fasterxml.jackson.databind.JsonNode scan(InstalledPlugin plugin) {
+        if (plugin == null || plugin.manifest() == null || plugin.manifest().service() == null) {
+            throw new IllegalStateException("不是 service 插件");
+        }
+        return agent.scan(plugin.manifest().service().image());
+    }
+
     public void stop(String pluginId) {
         try {
             agent.stop(pluginId);

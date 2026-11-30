@@ -280,6 +280,25 @@ public class PluginController {
         return null;
     }
 
+    @PostMapping("/{id}/scan")
+    public Map<String, Object> scan(@PathVariable String id) {
+        InstalledPlugin p = registry.find(id);
+        if (p == null || p.manifest() == null || !p.manifest().usesService()) {
+            return Map.of("ok", false, "message", "只有 service 插件支持镜像扫描");
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode r = serviceManager.scan(p);
+            Map<String, Object> out = new LinkedHashMap<>();
+            out.put("ok", r.path("ok").asBoolean(false));
+            out.put("exitCode", r.path("exitCode").asInt(-1));
+            out.put("image", r.path("image").asText());
+            out.put("logs", r.path("logs").asText());
+            return out;
+        } catch (Exception e) {
+            return Map.of("ok", false, "message", "扫描失败：" + e.getMessage());
+        }
+    }
+
     @PostMapping("/{id}/disable")
     public Map<String, Object> disable(@PathVariable String id, @RequestParam long botId) {
         InstalledPlugin p = registry.find(id);
