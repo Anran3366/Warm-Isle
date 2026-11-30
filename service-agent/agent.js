@@ -13,6 +13,12 @@ const IMAGE_ALLOW = (process.env.AGENT_IMAGE_ALLOW || '')
   .split(',').map((s) => s.trim()).filter(Boolean)
 const MAX_MEMORY = 4 * 1024 * 1024 * 1024
 const MAX_CPUS = 2
+const SCAN_IMAGE = process.env.AGENT_SCAN_IMAGE || 'aquasec/trivy:latest'
+const SCAN_REQUIRED = String(process.env.AGENT_SCAN_REQUIRED || 'false') === 'true'
+const SCAN_CACHE_DIR = path.join(DATA_DIR, '.trivy-cache')
+const TRIVY_DB = process.env.AGENT_TRIVY_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-db:2'
+const TRIVY_JAVA_DB = process.env.AGENT_TRIVY_JAVA_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-java-db:1'
+const scanCache = new Map()
 
 if (!TOKEN || TOKEN.length < 24) {
   console.error('[agent] AGENT_TOKEN 未设置或过短，拒绝启动')
@@ -23,6 +29,7 @@ if (!IMAGE_ALLOW.length) {
   process.exit(1)
 }
 fs.mkdirSync(DATA_DIR, { recursive: true })
+fs.mkdirSync(SCAN_CACHE_DIR, { recursive: true })
 
 function docker(method, p, body) {
   return new Promise((resolve, reject) => {
@@ -50,6 +57,65 @@ function docker(method, p, body) {
     if (data) req.write(data)
     req.end()
   })
+}
+
+function dockerRaw(method, p) {
+  return new Promise((resolve, reject) => {
+    const req = http.request({ socketPath: SOCKET, path: p, method }, (res) => {
+      const chunks = []
+      res.on('data', (d) => chunks.push(d))
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks)
+        if (res.statusCode >= 200 && res.statusCode < 300) resolve(raw)
+        else reject(new Error(`docker ${res.statusCode}: ${raw.toString('utf8').slice(0, 300)}`))
+      })
+    })
+    req.on('error', reject)
+    req.end()
+  })
+}
+
+async function scanImage(image) {
+  if (!imageAllowed(image)) throw new Error('镜像不在白名单')
+  if (scanCache.has(image)) return scanCache.get(image)
+  try {
+    await docker('GET', `/images/${encodeURIComponent(SCAN_IMAGE)}/json`)
+  } catch {
+    await dockerRaw('POST', `/images/create?fromImage=${encodeURIComponent('aquasec/trivy')}&tag=latest`)
+  }
+  const name = `nuanyu-scan-${Date.now()}`
+  const created = await docker('POST', `/containers/create?name=${encodeURIComponent(name)}`, {
+    Image: SCAN_IMAGE,
+    Tty: true,
+    Cmd: ['image', '--quiet', '--severity', 'HIGH,CRITICAL', '--exit-code', '1',
+          '--no-progress', image],
+    Env: [`TRIVY_DB_REPOSITORY=${TRIVY_DB}`, `TRIVY_JAVA_DB_REPOSITORY=${TRIVY_JAVA_DB}`],
+    Labels: { 'nuanyu.managed': 'true', 'nuanyu.scan': 'true' },
+    HostConfig: {
+      Binds: [
+        '/var/run/docker.sock:/var/run/docker.sock:ro',
+        `${SCAN_CACHE_DIR}:/root/.cache/trivy`,
+      ],
+      Memory: 1024 * 1024 * 1024,
+      NanoCpus: Math.round(1.5e9),
+      PidsLimit: 512,
+      CapDrop: ['ALL'],
+      SecurityOpt: ['no-new-privileges'],
+      NetworkMode: 'bridge',
+    },
+  })
+  try {
+    await docker('POST', `/containers/${created.Id}/start`)
+    const wait = await docker('POST', `/containers/${created.Id}/wait`, {})
+    const logs = (await dockerRaw('GET',
+      `/containers/${created.Id}/logs?stdout=1&stderr=1&tail=200`)).toString('utf8')
+    const exitCode = Number(wait.StatusCode ?? -1)
+    const result = { ok: exitCode === 0, exitCode, image, logs: logs.slice(-20000) }
+    scanCache.set(image, result)
+    return result
+  } finally {
+    await docker('DELETE', `/containers/${encodeURIComponent(name)}?force=1`).catch(() => {})
+  }
 }
 
 const safeId = (id) => /^[a-z0-9][a-z0-9._-]{2,48}$/.test(id)
@@ -100,6 +166,10 @@ async function startService(body) {
   const dataDir = path.join(DATA_DIR, pluginId)
   fs.mkdirSync(dataDir, { recursive: true })
 
+  if (SCAN_REQUIRED) {
+    const scan = await scanImage(image)
+    if (!scan.ok) throw new Error(`镜像扫描未通过（exit ${scan.exitCode}）`)
+  }
   let info = await inspect(pluginId)
   if (info) {
     if (info.Config?.Image !== image) {
@@ -178,6 +248,10 @@ const server = http.createServer(async (req, res) => {
       return send(res, 401, { ok: false, error: 'unauthorized' })
     }
 
+    if (req.method === 'POST' && url.pathname === '/v1/images/scan') {
+      const body = await readBody(req)
+      return send(res, 200, await scanImage(body.image))
+    }
     if (req.method === 'POST' && url.pathname === '/v1/services') {
       const body = await readBody(req)
       return send(res, 200, await startService(body))
