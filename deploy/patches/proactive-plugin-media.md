@@ -29,3 +29,13 @@
 - `plugin_runs.params` 只落 `occasion`，不落引子原文。
 - `finishPending`：异步任务收尾把 pending 行更新为 ok/error，不再重复插行。
 - 调试接口：`POST /api/proactive/plugin/test?qqId=&pluginId=&occasion=birthday&lead=...`。
+
+## 2026-11-30 增补
+
+- manifest `requirements`：商店详情展示运行环境/体积；`compat.minHostVersion` 需 1.1.0。
+- 商店预览 DTO 增加 `requirements / compat / local / permissions / config`；后台「插件商店 → 详情」显示。
+- `PluginGateway.invokeProactive` 记录 ack 到历史（`kind=proactive`）；`finishPending` 把异步 pending 行更新为 ok/error。
+- `ProactivePluginService` 支持宿主生成 `lead / occasion / song_hint`，生日/难过文案由 `ProactiveComposer.composeSongIntro` 生成。
+- `plugin_runs.params` 只落 `occasion`，不落引子原文。
+- 测试接口：`POST /api/proactive/plugin/test?qqId=&pluginId=&occasion=birthday`。
+- 商店包限制仍是 50MB zip / 120MB 解压 / 10MB 单文件；模型不进包，local 服务单独部署。

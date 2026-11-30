@@ -1,4 +1,4 @@
-# 暖屿插件开发手册 v4.0
+# 暖屿插件开发手册 v4.1
 
 > **暖屿 Warm Isle** 是一个会记住你的 QQ AI 陪伴机器人。
 >
@@ -6,9 +6,9 @@
 >
 > 协议端：NapCat 与 SnowLuma 是并列的两个 OneBot v11 选择，没有默认主协议端。
 >
-> 本文是 2026-11-19 最新版（v4.0）；v2.3 的 data/prompt/hosted/local 内容仍有效，新增 config / storage / schedules / imports。
+> 本文是 2026-11-30 最新版（v4.1）；v4.0 的 config / storage / schedules / imports 仍有效，新增 proactive / privacy / requirements 与商店详情。
 
-## 0  v4 新规则（2026-11-19）
+## 0  v4.1 新规则（2026-11-30）
 
 先看这 8 条，后面的章节都按它来：
 
@@ -22,6 +22,10 @@
 | `schedules` | 作者声明 cron，宿主定时执行、发送、存档 |
 | `imports` | 作者声明文件入口，宿主负责上传/解析/提取/审核/应用 |
 | 按 QQ 人设 | `persona_bindings` 只对目标 QQ 生效；插件停用自动回退 |
+| `proactive` | 主动消息里调用插件 action；按 `cooldownHours` 冷却，每人每天 1 次（5.9） |
+| `privacy.ephemeralAudio` | 插件音频只发送，不写宿主 `voices/`（5.9） |
+| `requirements` | 商店详情展示运行环境/体积；写清镜像、模型、内存（5.10） |
+| 商店详情 | 列表「详情」显示环境、最低宿主、本机服务、可配置项（5.10） |
 
 一句话：**插件声明，宿主执行；作者不写上传接口、不写建表 SQL、不写 Vue。**
 
@@ -214,6 +218,9 @@ manifest 是插件的身份证，也是宿主和商店做校验的唯一依据�
 | storage | 否 | 作者定义数据表，每插件独立 SQLite（5.6） |
 | schedules | 否 | 定时任务（5.7） |
 | imports | 否 | 文件导入入口（5.8）；声明时用 schemaVersion 4 / apiVersion 3 |
+| proactive | 否 | 主动消息媒体声明：action + cooldownHours（5.9） |
+| privacy | 否 | `ephemeralAudio`：音频不落宿主 voices/（5.9） |
+| requirements | 否 | 商店详情展示的环境/体积说明（5.10） |
 
 #### 4.1.1  最小 manifest 示例
 
@@ -745,6 +752,9 @@ SETUP.md 至少写清：依赖与版本、安装命令、启动命令与端口�
 
 - 如果服务在宿主机、而宿主跑在容器里，部署者通常要填 host.docker.internal 或容器名。
 
+> **v4.1 补充**：商店详情会显示 `endpointHint`，但宿主仍然不会替你启动服务、不会分配端口，地址要部署者填写。服务型 runtime（宿主自动拉镜像/起容器/填地址）在规划中，尚未实现；不要按这个写插件。
+
+
 > **本地服务不是沙箱**
 >
 > local 型会在部署者机器上运行第三方服务。安装确认会明确提示「会连接你本机启动的服务」，部署者必须自己判断是否信任。
@@ -1005,6 +1015,79 @@ POST /api/plugins/{id}/imports/{id}/retry
 - 应用时 facts / 画像 / 人设 / 绑定 / 导入状态 / 审计在同一事务里
   （bot 库 ATTACH shared 库），失败整体回滚；
 - 导入后重建 L0 常驻画像。
+
+### 5.9  proactive：主动消息里的插件媒体（v4.1）
+
+`proactive` 让插件在「宿主主动找用户说话」时被调用，而不是等用户发消息。翻唱、塔罗、每日一图、TTS 都可以用同一个入口。
+
+#### 5.9.1 manifest
+
+```json
+{
+  "schemaVersion": 4,
+  "apiVersion": 3,
+  "compat": { "minHostVersion": "1.1.0" },
+  "proactive": {
+    "action": "proactive",
+    "cooldownHours": 72
+  },
+  "privacy": { "ephemeralAudio": true },
+  "requirements": "需要本机运行 cover-studio 服务：Docker + 约 3GB 镜像 + 1GB 模型/索引，建议 4GB 内存。",
+  "actions": [
+    {
+      "name": "proactive",
+      "description": "主动挑一首歌翻唱 30 秒",
+      "params": {},
+      "returns": ["audio"],
+      "timeoutMs": 15000
+    }
+  ]
+}
+```
+
+- `proactive.action` 必须是已声明的 action；
+- `cooldownHours` 1–720，默认 72；
+- `privacy.ephemeralAudio`：宿主发送音频但不写 `voices/`，历史只留 caption；
+- `requirements`：商店详情「运行环境」直接展示；写清镜像/模型/内存/部署方式。
+
+#### 5.9.2 宿主怎么调
+
+- 在主动消息 tick 里调用；同一插件/用户按 cooldown 冷却，每人每天最多 1 次；
+- 只发给最近 7 天活跃、非 DND/免打扰的用户；
+- 返回 pending 时，宿主先发 `ackText`（并写入历史），再轮询结果；
+- 返回 `audio / image / text` 都可以，走普通插件结果发送；
+- `params` 可能包含宿主生成的 `lead`、`occasion`、`song_hint`；插件应忽略不认识的字段，不能依赖 QQ 号/聊天历史；
+- 调试：`POST /api/proactive/plugin/test?qqId=&pluginId=`，可选 `occasion=birthday|sad&lead=...`。
+
+#### 5.9.3 插件侧建议
+
+- `proactive` action 不要放进 `intent.examples`，它只给宿主主动调用；
+- ack 文案由插件返回，宿主负责发；如果宿主传了 `lead`，优先用 `lead`；
+- 长任务（RVC/绘画）用异步 pending；宿主默认 90 秒，部署方设置 `PLUGIN_ASYNC_MAX_SECONDS=600` 可放宽到 10 分钟；
+- 不落盘：音频/图片发完即弃时，在 manifest 声明 `privacy.ephemeralAudio`；服务端自己也要做 TTL；
+- 主动消息也要能进历史：宿主会记录 ack 和结果 caption，插件不要重复写。
+
+### 5.10  商店详情与包大小（v4.1）
+
+商店列表每行有「详情」，打开后显示：
+
+- 运行环境：`requirements`
+- 最低宿主：`compat.minHostVersion`
+- 本机服务：`local.endpointHint` / `health` / `invoke`
+- 可配置项：`config`（没有就显示「没有可调项」）
+- 联网、写记忆、发语音、包大小、校验值、更新说明
+
+当前包限制（v4.1）：
+
+| 项 | 上限 |
+| --- | --- |
+| zip | 50MB |
+| 解压后 | 120MB |
+| 单文件 | 10MB |
+
+因此模型/大运行时不要塞进插件 zip。AI 翻唱这类需要 3GB 镜像 + 1GB 模型的服务，按 `local` 型把 `SETUP.md` 和 `requirements` 写清楚；模型/镜像独立分发。宿主当前不会替你启动服务，也不分配端口；地址由部署者填写（`endpointHint` 只是默认值）。
+
+> 服务型 runtime（宿主自动拉镜像/起容器/填地址）在规划中，尚未实现；不要按这个写插件。
 
 ## 6  意图与触发
 
