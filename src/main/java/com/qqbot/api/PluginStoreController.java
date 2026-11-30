@@ -144,6 +144,7 @@ public class PluginStoreController {
             m.put("downloads", p.downloads());
             m.put("updatedAt", p.updatedAt());
             m.put("size", p.size());
+            m.put("assetsBytes", p.assetsBytes());
             m.put("sha256", p.sha256());
             m.put("installed", installed != null);
             m.put("installedVersion", installed == null ? null : installed.version());

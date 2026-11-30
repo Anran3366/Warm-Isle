@@ -88,8 +88,8 @@ public class ServiceAgentClient {
         return call("GET", "/v1/services/" + enc(pluginId) + "/logs", null);
     }
 
-    public void restart(String pluginId) {
-        call("POST", "/v1/services/" + enc(pluginId) + "/restart", Map.of());
+    public JsonNode restart(String pluginId) {
+        return call("POST", "/v1/services/" + enc(pluginId) + "/restart", Map.of());
     }
 
     public void stop(String pluginId) {

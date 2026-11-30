@@ -26,6 +26,7 @@ public record StorePlugin(
         String updatedAt,
         String sha256,
         long size,
+        long assetsBytes,
         String changelog
 ) {
 }

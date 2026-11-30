@@ -44,7 +44,11 @@ public class PluginServiceManager {
     }
 
     public void restart(String pluginId) {
-        agent.restart(pluginId);
+        com.fasterxml.jackson.databind.JsonNode r = agent.restart(pluginId);
+        String endpoint = r.path("endpoint").asText("");
+        if (!endpoint.isBlank()) {
+            registry.setEndpoint(pluginId, endpoint);
+        }
     }
 
     public void stop(String pluginId) {

@@ -520,7 +520,7 @@ app.post('/api/v1/admin/assets/:pluginId/multipart/init', requireAdmin, (req, re
   if (!Number.isInteger(size) || size <= 0 || size > 4 * 1024 * 1024 * 1024) {
     return fail(res, 400, [err('size', 'BAD_ASSET_SIZE', 'size 需在 1–4GB')])
   }
-  if (!/^[a-f0-9]{64}$/.test(sha256)) {
+  if (sha256 && !/^[a-f0-9]{64}$/.test(sha256)) {
     return fail(res, 400, [err('sha256', 'BAD_ASSET_SHA', 'sha256 必须是 64 位十六进制')])
   }
   const uploadId = crypto.randomBytes(12).toString('hex')
@@ -561,6 +561,24 @@ app.put('/api/v1/admin/assets/:pluginId/multipart/part', requireAdmin, chunkUplo
     }
   })
 
+app.put('/api/v1/admin/assets/:pluginId/multipart/rawpart', requireAdmin,
+  express.raw({ type: 'application/octet-stream', limit: '64mb' }), (req, res) => {
+    const pluginId = String(req.params.pluginId || '')
+    const uploadId = String(req.query.uploadId || '')
+    const partNumber = Number(req.query.partNumber || 0)
+    const dir = uploadSession(uploadId)
+    if (!dir) return fail(res, 404, [err('uploadId', 'SESSION_NOT_FOUND', '上传会话不存在或已过期')])
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'))
+    if (meta.pluginId !== pluginId) return fail(res, 403, [err('pluginId', 'PLUGIN_MISMATCH', '上传会话不属于该插件')])
+    if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+      return fail(res, 400, [err('partNumber', 'BAD_PART', 'partNumber 需在 1–10000')])
+    }
+    const body = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0)
+    if (!body.length) return fail(res, 400, [err('chunk', 'MISSING_CHUNK', '缺少分片数据')])
+    fs.writeFileSync(path.join(dir, `${partNumber}.part`), body)
+    res.json({ ok: true, partNumber, size: body.length })
+  })
+
 app.get('/api/v1/admin/assets/:pluginId/multipart/status', requireAdmin, (req, res) => {
   const uploadId = String(req.query.uploadId || '')
   const dir = uploadSession(uploadId)
@@ -599,7 +617,7 @@ app.post('/api/v1/admin/assets/:pluginId/multipart/complete', requireAdmin, asyn
     const size = fs.statSync(merged).size
     if (size !== meta.size) throw new Error(`大小不一致 ${size}/${meta.size}`)
     const sha = await sha256File(merged)
-    if (sha !== meta.sha256) throw new Error(`sha256 不一致 ${sha}`)
+    if (meta.sha256 && sha !== meta.sha256) throw new Error(`sha256 不一致 ${sha}`)
     const key = `${meta.pluginId}/${meta.name}`
     await putAssetFile(key, merged, { 'X-Sha256': sha })
     const info = db.prepare(

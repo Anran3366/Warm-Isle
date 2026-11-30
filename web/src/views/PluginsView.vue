@@ -80,6 +80,9 @@
             <el-table-column label="下载" width="80">
               <template #default="{ row }">{{ row.downloads }}</template>
             </el-table-column>
+            <el-table-column label="模型" width="100">
+              <template #default="{ row }">{{ row.assetsBytes ? fmtBytes(row.assetsBytes) : '-' }}</template>
+            </el-table-column>
             <el-table-column label="操作" width="160" align="right">
               <template #default="{ row }">
                 <el-button text @click="openStorePreview(row)">详情</el-button>
@@ -327,7 +330,10 @@
         <section class="card" style="margin-bottom:14px">
           <div class="card-head">
             <h3>模型/资产</h3>
-            <el-button size="small" :loading="assetsLoading" @click="loadAssets">刷新</el-button>
+            <div>
+              <el-button size="small" type="primary" @click="openAssetUpload">上传资产</el-button>
+              <el-button size="small" :loading="assetsLoading" @click="loadAssets">刷新</el-button>
+            </div>
           </div>
           <el-empty v-if="!assetsLoading && assetRows.length === 0" description="还没有模型资产" />
           <el-table v-else v-loading="assetsLoading" :data="assetRows" size="small">
@@ -376,6 +382,36 @@
         </section>
       </el-tab-pane>
     </el-tabs>
+
+    <el-dialog v-model="assetUploadVisible" title="上传模型/资产" width="560px">
+      <el-form label-width="90px">
+        <el-form-item label="插件 id">
+          <el-input v-model="assetPluginId" placeholder="nuanyu.cover" />
+        </el-form-item>
+        <el-form-item label="文件名">
+          <el-input v-model="assetName" placeholder="models/model.pth" />
+        </el-form-item>
+        <el-form-item label="文件">
+          <input type="file" @change="onAssetFile" />
+        </el-form-item>
+      </el-form>
+      <el-progress v-if="assetUploading" :percentage="assetProgress" />
+      <el-alert
+        v-if="assetResult"
+        type="success"
+        :closable="false"
+        title="上传完成"
+        :description="`${fmtBytes(assetResult.size)} · ${assetResult.sha256}`"
+        style="margin-top: 12px"
+      />
+      <pre v-if="assetResult" class="scan-log" style="margin-top: 8px">{{ assetResult.url }}</pre>
+      <template #footer>
+        <el-button @click="assetUploadVisible = false">关闭</el-button>
+        <el-button type="primary" :loading="assetUploading" :disabled="!assetFile" @click="uploadAsset">
+          开始上传
+        </el-button>
+      </template>
+    </el-dialog>
 
     <el-dialog v-model="serviceLogVisible" title="服务日志" width="720px">
       <pre class="scan-log">{{ serviceLogText }}</pre>
@@ -1276,6 +1312,13 @@ const minioStorage = ref<any>(null)
 const minioLoading = ref(false)
 const assetRows = ref<any[]>([])
 const assetsLoading = ref(false)
+const assetUploadVisible = ref(false)
+const assetPluginId = ref('nuanyu.cover')
+const assetName = ref('')
+const assetFile = ref<File | null>(null)
+const assetUploading = ref(false)
+const assetProgress = ref(0)
+const assetResult = ref<any>(null)
 
 async function loadMinioStorage() {
   minioLoading.value = true
@@ -1287,6 +1330,85 @@ async function loadMinioStorage() {
     minioLoading.value = false
   }
   loadAssets()
+}
+
+function openAssetUpload() {
+  assetUploadVisible.value = true
+  assetFile.value = null
+  assetName.value = ''
+  assetProgress.value = 0
+  assetResult.value = null
+}
+
+function onAssetFile(e: Event) {
+  const f = (e.target as HTMLInputElement).files?.[0]
+  assetFile.value = f || null
+  if (f && !assetName.value) assetName.value = `models/${f.name}`
+}
+
+async function uploadAsset() {
+  const file = assetFile.value
+  const pluginId = assetPluginId.value.trim()
+  const name = assetName.value.trim()
+  if (!file || !pluginId || !name) {
+    ElMessage.warning('插件 id、文件名、文件都要填')
+    return
+  }
+  assetUploading.value = true
+  assetProgress.value = 0
+  assetResult.value = null
+  try {
+    const init = await call<any>(`/api/store/admin/assets/proxy/${encodeURIComponent(pluginId)}/multipart/init`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, size: file.size }),
+    })
+    if (!init.ok || !init.uploadId) {
+      throw new Error(init.errors?.[0]?.message || init.message || '初始化上传失败')
+    }
+    const uploadId = init.uploadId
+    const chunkSize = Number(init.chunkSize || 32 * 1024 * 1024)
+    const total = Math.ceil(file.size / chunkSize)
+    for (let i = 0; i < total; i++) {
+      const part = file.slice(i * chunkSize, Math.min((i + 1) * chunkSize, file.size))
+      const r = await fetch(
+        `/api/store/admin/assets/proxy/${encodeURIComponent(pluginId)}/multipart/rawpart`
+          + `?uploadId=${encodeURIComponent(uploadId)}&partNumber=${i + 1}`,
+        {
+          method: 'PUT',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/octet-stream' },
+          body: part,
+        },
+      )
+      if (!r.ok) {
+        let msg = `分片 ${i + 1} 上传失败`
+        try {
+          const j = await r.json()
+          msg = j.errors?.[0]?.message || msg
+        } catch { /* ignore */ }
+        throw new Error(msg)
+      }
+      assetProgress.value = Math.round(((i + 1) / total) * 95)
+    }
+    const done = await call<any>(`/api/store/admin/assets/proxy/${encodeURIComponent(pluginId)}/multipart/complete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ uploadId }),
+    })
+    if (!done.ok) {
+      throw new Error(done.errors?.[0]?.message || done.message || '合并失败')
+    }
+    assetProgress.value = 100
+    assetResult.value = done
+    ElMessage.success('资产上传完成')
+    await loadAssets()
+    await loadMinioStorage()
+  } catch (e: any) {
+    ElMessage.error(e.message || '上传失败')
+  } finally {
+    assetUploading.value = false
+  }
 }
 
 async function loadAssets() {

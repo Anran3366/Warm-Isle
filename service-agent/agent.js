@@ -407,6 +407,16 @@ const server = http.createServer(async (req, res) => {
     const m = url.pathname.match(/^\/v1\/services\/([a-z0-9][a-z0-9._-]{2,48})(?:\/(stop|start|restart|logs))?$/)
     if (!m) return send(res, 404, { ok: false, error: 'not found' })
     const [, id, action] = m
+    if (req.method === 'DELETE' && !action) {
+      const info = await inspect(id)
+      if (info) await docker('DELETE', `/containers/${encodeURIComponent(containerName(id))}?force=1`)
+      let purged = false
+      if (url.searchParams.get('purge') === '1') {
+        fs.rmSync(path.join(DATA_DIR, id), { recursive: true, force: true })
+        purged = true
+      }
+      return send(res, 200, { ok: true, removed: !!info, purged })
+    }
     const info = await inspect(id)
     if (!info) return send(res, 404, { ok: false, error: 'service not found' })
     if (req.method === 'GET' && !action) {
@@ -429,20 +439,17 @@ const server = http.createServer(async (req, res) => {
     }
     if (req.method === 'POST' && action === 'restart') {
       await docker('POST', `/containers/${encodeURIComponent(containerName(id))}/restart?t=5`)
-      return send(res, 200, { ok: true, status: 'running' })
+      const info2 = await inspect(id)
+      const ports = info2?.NetworkSettings?.Ports || {}
+      const first = Object.values(ports).flat().find((p) => p?.HostPort)
+      return send(res, 200, {
+        ok: true, status: info2?.State?.Status || 'running', restarting: true,
+        endpoint: first ? endpointFor(Number(first.HostPort)) : null,
+      })
     }
     if (req.method === 'GET' && action === 'logs') {
       const raw = await dockerRaw('GET', `/containers/${encodeURIComponent(containerName(id))}/logs?stdout=1&stderr=1&tail=200`)
       return send(res, 200, { ok: true, logs: decodeDockerLogs(raw).slice(-20000) })
-    }
-    if (req.method === 'DELETE' && !action) {
-      await docker('DELETE', `/containers/${encodeURIComponent(containerName(id))}?force=1`)
-      let purged = false
-      if (url.searchParams.get('purge') === '1') {
-        fs.rmSync(path.join(DATA_DIR, id), { recursive: true, force: true })
-        purged = true
-      }
-      return send(res, 200, { ok: true, removed: true, purged })
     }
     return send(res, 405, { ok: false, error: 'method not allowed' })
   } catch (e) {
