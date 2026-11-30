@@ -20,7 +20,7 @@ const ALLOWED_EXT = new Set([
   '.ttf', '.otf', '.woff', '.woff2',
 ])
 
-const RUNTIMES = new Set(['data', 'prompt', 'hosted', 'local'])
+const RUNTIMES = new Set(['data', 'prompt', 'hosted', 'local', 'service'])
 const VOICE = new Set(['audio', 'lyrics'])
 
 const issue = (field, code, message) => ({ field, code, message })
@@ -266,7 +266,7 @@ export function validateManifest(m) {
     '版本必须是严格 semver（x.y.z）',
   )
   need([1, 2, 3].includes(m.apiVersion), 'manifest.apiVersion', 'BAD_API', 'apiVersion 必须为 1、2 或 3')
-  need(RUNTIMES.has(m.runtime), 'manifest.runtime', 'BAD_RUNTIME', 'runtime 必须是 data/prompt/hosted/local')
+  need(RUNTIMES.has(m.runtime), 'manifest.runtime', 'BAD_RUNTIME', 'runtime 必须是 data/prompt/hosted/local/service')
   const descLen = typeof m.description === 'string' ? [...m.description].length : 0
   need(descLen > 0 && descLen <= 80, 'manifest.description', 'BAD_DESC', '描述必填且不超过 80 字')
   need(!!m.author?.name, 'manifest.author.name', 'MISSING_AUTHOR', '必须署名作者')
@@ -389,6 +389,55 @@ export function validateManifest(m) {
       'LOCAL_NOT_DECLARED',
       'local 型必须声明 permissions.localService（true 或 {allow:true}）',
     )
+  }
+
+  if (m.runtime === 'service') {
+    const svc = m.service
+    need(!!svc && typeof svc === 'object', 'manifest.service', 'MISSING_SERVICE',
+      'service 型必须声明 service 块（image / port / health / invoke）')
+    if (svc && typeof svc === 'object') {
+      need(typeof svc.image === 'string' && svc.image.length >= 3 && svc.image.length <= 200,
+        'manifest.service.image', 'BAD_SERVICE_IMAGE', 'service.image 必填且不超过 200 字')
+      need(Number.isInteger(svc.port) && svc.port >= 1 && svc.port <= 65535,
+        'manifest.service.port', 'BAD_SERVICE_PORT', 'service.port 必须是 1–65535')
+      need(typeof svc.health === 'string' && svc.health.startsWith('/'),
+        'manifest.service.health', 'BAD_SERVICE_HEALTH', 'service.health 必须是以 / 开头的路径')
+      need(typeof svc.invoke === 'string' && svc.invoke.startsWith('/'),
+        'manifest.service.invoke', 'BAD_SERVICE_INVOKE', 'service.invoke 必须是以 / 开头的路径')
+      if (svc.memoryMB !== undefined && svc.memoryMB !== null) {
+        need(Number.isInteger(svc.memoryMB) && svc.memoryMB >= 128 && svc.memoryMB <= 4096,
+          'manifest.service.memoryMB', 'BAD_SERVICE_MEMORY', 'service.memoryMB 需在 128–4096')
+      }
+      if (svc.cpus !== undefined && svc.cpus !== null) {
+        need(typeof svc.cpus === 'number' && svc.cpus >= 0.1 && svc.cpus <= 2,
+          'manifest.service.cpus', 'BAD_SERVICE_CPUS', 'service.cpus 需在 0.1–2')
+      }
+      const servicePerm = m.permissions?.localService
+      need(servicePerm === true || servicePerm?.allow === true,
+        'manifest.permissions.localService', 'SERVICE_NOT_DECLARED',
+        'service 型必须声明 permissions.localService（true 或 {allow:true}）')
+      need(semver.gte(m.compat?.minHostVersion || '0.0.0', '1.2.0'),
+        'manifest.compat.minHostVersion', 'SERVICE_HOST_TOO_OLD',
+        'service runtime 需要 minHostVersion >= 1.2.0')
+      if (svc.assets !== undefined) {
+        need(Array.isArray(svc.assets), 'manifest.service.assets', 'BAD_SERVICE_ASSETS',
+          'service.assets 必须是数组')
+        for (const [i, a] of (Array.isArray(svc.assets) ? svc.assets : []).entries()) {
+          const at = `manifest.service.assets[${i}]`
+          need(!!a && typeof a === 'object', at, 'BAD_ASSET', '资产必须是对象')
+          if (!a || typeof a !== 'object') continue
+          need(typeof a.name === 'string' && /^[A-Za-z0-9._/-]{1,200}$/.test(a.name) &&
+            !a.name.includes('..') && !a.name.startsWith('/'),
+            at + '.name', 'BAD_ASSET_NAME', '资产 name 必须是不含 .. 的相对路径')
+          need(typeof a.url === 'string' && /^https?:\/\//.test(a.url),
+            at + '.url', 'BAD_ASSET_URL', '资产 url 必须是 http(s)')
+          need(typeof a.sha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(a.sha256),
+            at + '.sha256', 'BAD_ASSET_SHA', '资产 sha256 必须是 64 位十六进制')
+          need(Number.isInteger(a.size) && a.size > 0 && a.size <= 4 * 1024 * 1024 * 1024,
+            at + '.size', 'BAD_ASSET_SIZE', '资产 size 需在 1–4GB')
+        }
+      }
+    }
   }
 
   if (m.runtime === 'prompt') {

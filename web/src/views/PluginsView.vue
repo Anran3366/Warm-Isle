@@ -516,6 +516,15 @@
               <el-button size="small" style="margin-top: 8px" :loading="scanLoading" @click="scanService">
                 扫描镜像
               </el-button>
+              <el-link
+                v-if="detail.endpoint"
+                :href="detail.endpoint + '/'"
+                target="_blank"
+                type="primary"
+                style="margin-left: 12px"
+              >
+                打开服务页（上传想唱的歌）
+              </el-link>
             </div>
             <div v-if="detail.manifest?.runtime === 'local'" class="endpoint-editor">
               <div class="endpoint-row">
@@ -1508,6 +1517,14 @@ const endpointRows = computed<{ label: string; value: string }[]>(() => {
   }
   if (m.runtime === 'service') {
     rows.push({ label: '服务地址', value: d.endpoint || '启动中…' })
+    if (m.service?.image) rows.push({ label: '镜像', value: m.service.image })
+    const assets = m.service?.assets || []
+    if (assets.length) {
+      rows.push({
+        label: '模型/资产',
+        value: `${assets.length} 个 · ${fmtBytes(assets.reduce((n: number, a: any) => n + (a.size || 0), 0))}`,
+      })
+    }
     if (m.service?.invoke) rows.push({ label: '调用路径', value: m.service.invoke })
     if (m.service?.health) rows.push({ label: '健康检查', value: m.service.health })
   }
