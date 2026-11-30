@@ -1,0 +1,46 @@
+package com.qqbot.plugin.service;
+
+import com.qqbot.plugin.registry.InstalledPlugin;
+import com.qqbot.plugin.registry.PluginRegistry;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.stereotype.Component;
+
+/** 把 service 型插件的启动/停止/卸载接到受限 agent，并把 endpoint 自动写回插件记录。 */
+@Component
+public class PluginServiceManager {
+
+    private static final Logger log = LoggerFactory.getLogger(PluginServiceManager.class);
+
+    private final ServiceAgentClient agent;
+    private final PluginRegistry registry;
+
+    public PluginServiceManager(ServiceAgentClient agent, PluginRegistry registry) {
+        this.agent = agent;
+        this.registry = registry;
+    }
+
+    public void ensure(InstalledPlugin plugin) {
+        if (plugin == null || plugin.manifest() == null || !plugin.manifest().usesService()) {
+            return;
+        }
+        String endpoint = agent.start(plugin);
+        registry.setEndpoint(plugin.pluginId(), endpoint);
+    }
+
+    public void stop(String pluginId) {
+        try {
+            agent.stop(pluginId);
+        } catch (Exception e) {
+            log.warn("停止 service {} 失败: {}", pluginId, e.getMessage());
+        }
+    }
+
+    public void remove(String pluginId) {
+        try {
+            agent.remove(pluginId);
+        } catch (Exception e) {
+            log.warn("删除 service {} 失败: {}", pluginId, e.getMessage());
+        }
+    }
+}

@@ -9,6 +9,7 @@ import com.qqbot.plugin.install.PluginInstaller;
 import com.qqbot.plugin.local.LocalEndpointTester;
 import com.qqbot.plugin.registry.InstalledPlugin;
 import com.qqbot.plugin.registry.PluginRegistry;
+import com.qqbot.plugin.service.PluginServiceManager;
 import com.qqbot.plugin.remote.HostedExecutor;
 import com.qqbot.plugin.store.PluginStoreClient;
 import com.qqbot.plugin.store.StoreIndex;
@@ -52,6 +53,7 @@ public class PluginController {
     private final com.qqbot.plugin.data.PluginConfigService configs;
     private final com.qqbot.plugin.data.PluginDataStore store;
     private final com.qqbot.plugin.PluginScheduler scheduler;
+    private final PluginServiceManager serviceManager;
 
     public PluginController(PluginRegistry registry, PluginInstaller installer,
                             PluginProperties props,
@@ -63,7 +65,8 @@ public class PluginController {
                             com.fasterxml.jackson.databind.ObjectMapper mapper, Db db,
                             com.qqbot.plugin.data.PluginConfigService configs,
                             com.qqbot.plugin.data.PluginDataStore store,
-                            com.qqbot.plugin.PluginScheduler scheduler) {
+                            com.qqbot.plugin.PluginScheduler scheduler,
+                            PluginServiceManager serviceManager) {
         this.registry = registry;
         this.installer = installer;
         this.props = props;
@@ -79,6 +82,7 @@ public class PluginController {
         this.configs = configs;
         this.store = store;
         this.scheduler = scheduler;
+        this.serviceManager = serviceManager;
     }
 
     @GetMapping
@@ -235,6 +239,17 @@ public class PluginController {
         } else {
             registry.setEnabled(botId, id, true, null, digest);
         }
+        if (p.manifest().usesService()) {
+            try {
+                serviceManager.ensure(p);
+            } catch (Exception e) {
+                registry.setEnabled(botId, id, false, null, null);
+                Map<String, Object> out = new LinkedHashMap<>();
+                out.put("ok", false);
+                out.put("message", "本机服务启动失败：" + e.getMessage());
+                return out;
+            }
+        }
         capabilityPrompt.markEnabled(botId);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
@@ -267,12 +282,24 @@ public class PluginController {
 
     @PostMapping("/{id}/disable")
     public Map<String, Object> disable(@PathVariable String id, @RequestParam long botId) {
+        InstalledPlugin p = registry.find(id);
         registry.setEnabled(botId, id, false, null, null);
+        if (p != null && p.manifest() != null && p.manifest().usesService()) {
+            boolean otherEnabled = registry.allBotIds().stream()
+                    .anyMatch(b -> b != botId && registry.enabled(b, id));
+            if (!otherEnabled) {
+                serviceManager.stop(id);
+            }
+        }
         return Map.of("ok", true);
     }
 
     @DeleteMapping("/{id}")
     public Map<String, Object> uninstall(@PathVariable String id) {
+        InstalledPlugin p = registry.find(id);
+        if (p != null && p.manifest() != null && p.manifest().usesService()) {
+            serviceManager.remove(id);
+        }
         installer.uninstall(id);
         return Map.of("ok", true);
     }

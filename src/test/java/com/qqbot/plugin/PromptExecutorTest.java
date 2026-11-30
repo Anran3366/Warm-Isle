@@ -119,7 +119,7 @@ class PromptExecutorTest {
                 new PluginManifest.PromptSpec("prompts/tarot.md", 9999, 0.7),
                 raw.data(), raw.variables(), raw.memory(), raw.quota(), raw.voice(),
                 raw.config(), raw.storage(), raw.schedules(), raw.imports(),
-                raw.proactive(), raw.privacy(), raw.requirements(), raw.changelog());
+                raw.proactive(), raw.privacy(), raw.requirements(), raw.service(), raw.changelog());
         FakeLlm llm = new FakeLlm();
         new PromptExecutor(llm, new EmptyMemories()).execute(pluginWith(m), "draw", Map.of(), 1L);
         assertEquals(1000, llm.seenMaxTokens);
@@ -184,7 +184,7 @@ class PromptExecutorTest {
                 raw.hosted(), raw.local(), raw.permissions(), raw.catalog(), raw.prompt(),
                 Map.of("deck", "../escape.json"), raw.variables(), raw.memory(), raw.quota(),
                 raw.voice(), raw.config(), raw.storage(), raw.schedules(), raw.imports(),
-                raw.proactive(), raw.privacy(), raw.requirements(), raw.changelog());
+                raw.proactive(), raw.privacy(), raw.requirements(), raw.service(), raw.changelog());
         PromptExecutor executor = new PromptExecutor(new FakeLlm(), new EmptyMemories());
         DataExecutor.PluginException e = assertThrows(DataExecutor.PluginException.class,
                 () -> executor.execute(pluginWith(m), "draw", Map.of(), 1L));

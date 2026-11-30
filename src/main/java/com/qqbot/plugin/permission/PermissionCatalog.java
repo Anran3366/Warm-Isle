@@ -63,7 +63,7 @@ public final class PermissionCatalog {
                     "low"));
         }
 
-        if (m.usesLocal()) {
+        if (m.usesLocal() || m.usesService()) {
             String reason = m.permissions() != null && m.permissions().localService() != null
                     && m.permissions().localService().reason() != null
                     ? m.permissions().localService().reason() : null;
@@ -115,6 +115,6 @@ public final class PermissionCatalog {
 
     /** 该插件是否属于「隐私模式下也不许跑」的类型（hosted / local 都会离开本机） */
     public static boolean blockedInPrivacyMode(PluginManifest m) {
-        return m != null && (m.usesHosted() || m.usesLocal());
+        return m != null && (m.usesHosted() || m.usesLocal() || m.usesService());
     }
 }

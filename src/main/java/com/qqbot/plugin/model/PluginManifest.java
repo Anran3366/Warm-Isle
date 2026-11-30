@@ -47,6 +47,7 @@ public record PluginManifest(
         ProactiveSpec proactive,
         PrivacySpec privacy,
         String requirements,
+        ServiceSpec service,
         String changelog) {
 
     @JsonIgnore
@@ -67,6 +68,12 @@ public record PluginManifest(
     @JsonIgnore
     public boolean usesLocal() {
         return "local".equals(runtime);
+    }
+
+    /** 托管容器：由宿主 service-agent 启动，endpoint 自动写入 */
+    @JsonIgnore
+    public boolean usesService() {
+        return "service".equals(runtime);
     }
 
     /** 主动消息时是否允许宿主调用插件的 proactive action */
@@ -253,6 +260,12 @@ public record PluginManifest(
     /** 隐私：ephemeralAudio=true 时插件音频不落宿主 voices/ */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record PrivacySpec(Boolean ephemeralAudio) {
+    }
+
+    /** 服务型插件：镜像/端口/健康检查/资源；不自带可执行文件 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ServiceSpec(String image, Integer port, String health, String invoke,
+                              java.util.Map<String, String> env, Integer memoryMB, Double cpus) {
     }
 
     /**

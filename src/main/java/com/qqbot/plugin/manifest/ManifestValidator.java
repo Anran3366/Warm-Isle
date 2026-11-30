@@ -23,7 +23,7 @@ public final class ManifestValidator {
 
     private static final Pattern ID = Pattern.compile("^[a-z0-9][a-z0-9._-]{2,48}$");
     private static final Pattern SEMVER = Pattern.compile("^\\d+\\.\\d+\\.\\d+$");
-    private static final Set<String> RUNTIMES = Set.of("data", "prompt", "hosted", "local");
+    private static final Set<String> RUNTIMES = Set.of("data", "prompt", "hosted", "local", "service");
     private static final Set<String> RETURNS = Set.of("audio", "image", "text");
     private static final Set<String> POLICIES = Set.of("none", "episodic", "commitment");
     private static final Set<String> STRATEGIES = Set.of("audio", "lyrics");
@@ -64,7 +64,7 @@ public final class ManifestValidator {
             issues.add(ManifestIssue.of("apiVersion", "BAD_API_VERSION", "apiVersion 支持 1、2 或 3"));
         }
         if (m.runtime() == null || !RUNTIMES.contains(m.runtime())) {
-            issues.add(ManifestIssue.of("runtime", "BAD_RUNTIME", "runtime 需为 data/prompt/hosted/local"));
+            issues.add(ManifestIssue.of("runtime", "BAD_RUNTIME", "runtime 需为 data/prompt/hosted/local/service"));
         }
         if (m.description() == null || m.description().isBlank() || m.description().length() > 80) {
             issues.add(ManifestIssue.of("description", "BAD_DESCRIPTION", "description 必填且 ≤80 字"));
@@ -194,6 +194,35 @@ public final class ManifestValidator {
                     && !m.local().endpointHint().startsWith("http")) {
                 issues.add(ManifestIssue.of("local.endpointHint", "BAD_ENDPOINT_HINT",
                         "endpointHint 需是 http(s) 地址"));
+            }
+        }
+        if (m.usesService()) {
+            PluginManifest.ServiceSpec svc = m.service();
+            if (svc == null || svc.image() == null || svc.image().isBlank()) {
+                issues.add(ManifestIssue.of("service.image", "SERVICE_IMAGE_MISSING",
+                        "service 型必须声明镜像"));
+            }
+            if (svc != null && (svc.port() == null || svc.port() < 1 || svc.port() > 65535)) {
+                issues.add(ManifestIssue.of("service.port", "SERVICE_PORT_BAD",
+                        "service.port 需在 1~65535"));
+            }
+            if (svc != null && (svc.health() == null || !svc.health().startsWith("/"))) {
+                issues.add(ManifestIssue.of("service.health", "SERVICE_HEALTH_BAD",
+                        "service.health 必须是以 / 开头的路径"));
+            }
+            if (svc != null && svc.memoryMB() != null
+                    && (svc.memoryMB() < 128 || svc.memoryMB() > 4096)) {
+                issues.add(ManifestIssue.of("service.memoryMB", "SERVICE_MEMORY_BAD",
+                        "service.memoryMB 需在 128~4096"));
+            }
+            if (svc != null && svc.cpus() != null && (svc.cpus() < 0.1 || svc.cpus() > 2)) {
+                issues.add(ManifestIssue.of("service.cpus", "SERVICE_CPUS_BAD",
+                        "service.cpus 需在 0.1~2"));
+            }
+            if (m.permissions() == null || m.permissions().localService() == null
+                    || !Boolean.TRUE.equals(m.permissions().localService().allow())) {
+                issues.add(ManifestIssue.of("permissions.localService", "SERVICE_PERMISSION_MISSING",
+                        "service 型需要 permissions.localService.allow=true"));
             }
         }
         boolean audio = m.returnsAudio();

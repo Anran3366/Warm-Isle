@@ -30,6 +30,7 @@ public class PluginProperties {
     private boolean semanticPrefilter = true;
     private Store store = new Store();
     private Limits limits = new Limits();
+    private ServiceAgent serviceAgent = new ServiceAgent();
 
     public boolean isEnabled() {
         return enabled;
@@ -132,8 +133,46 @@ public class PluginProperties {
         return limits;
     }
 
+    public ServiceAgent getServiceAgent() {
+        return serviceAgent;
+    }
+
+    public void setServiceAgent(ServiceAgent serviceAgent) {
+        this.serviceAgent = serviceAgent;
+    }
+
     public void setLimits(Limits limits) {
         this.limits = limits;
+    }
+
+    public static class ServiceAgent {
+        private String url = "";
+        private String token = "";
+        private int timeoutSeconds = 120;
+
+        public String getUrl() {
+            return url;
+        }
+
+        public void setUrl(String url) {
+            this.url = url;
+        }
+
+        public String getToken() {
+            return token;
+        }
+
+        public void setToken(String token) {
+            this.token = token;
+        }
+
+        public int getTimeoutSeconds() {
+            return timeoutSeconds;
+        }
+
+        public void setTimeoutSeconds(int timeoutSeconds) {
+            this.timeoutSeconds = timeoutSeconds;
+        }
     }
 
     public static class Store {

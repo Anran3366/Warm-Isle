@@ -1,0 +1,5 @@
+# qqbot service environment（合并进 deploy/linux/docker-compose.yml）
+PLUGIN_SERVICE_AGENT_URL: "http://172.17.0.1:3600"
+PLUGIN_SERVICE_AGENT_TOKEN: "<与 /opt/qqbot-src/service-agent/.env 的 AGENT_TOKEN 相同>"
+HOST_VERSION: "1.2.0"
+PLUGIN_ASYNC_MAX_SECONDS: "600"

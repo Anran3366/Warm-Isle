@@ -493,6 +493,14 @@
               <el-descriptions-item label="装在哪"><code class="addr">{{ detail.dir }}</code></el-descriptions-item>
             </el-descriptions>
 
+            <el-alert
+              v-if="detail.manifest?.runtime === 'service'"
+              type="success"
+              :closable="false"
+              :title="'服务地址：' + (detail.endpoint || '启动中…')"
+              description="由宿主 service-agent 自动启动容器、分配端口并写入；不需要手填地址。停用插件会停止容器。"
+              style="margin-bottom: 12px"
+            />
             <div v-if="detail.manifest?.runtime === 'local'" class="endpoint-editor">
               <div class="endpoint-row">
                 <el-input
@@ -1116,6 +1124,7 @@ const storeInstalling = ref(false)
 function runtimeHint(m: any): string {
   switch (m?.runtime) {
     case 'local': return '需要本机运行一个 HTTP 服务；插件包本身不含模型和依赖。'
+    case 'service': return '宿主会用 service-agent 自动启动容器、分配端口并写回地址；需要本机 Docker。'
     case 'hosted': return '使用作者部署的远端服务，本地无需额外环境。'
     case 'data': return '纯数据包，无需外部服务。'
     case 'prompt': return '由宿主调用模型，无需外部服务。'
@@ -1433,6 +1442,7 @@ const runtimeLabel = computed(() => {
     prompt: '提示词型（宿主代调模型）',
     hosted: '作者服务（远端 HTTP）',
     local: '本机服务（本机进程）',
+    service: '托管容器（service-agent 自动）',
     process: '独立进程',
   }
   return map[m.runtime] || m.runtime
@@ -1445,6 +1455,7 @@ const connectionType = computed(() => {
   if (m.runtime === 'prompt') return '无 —— 由宿主调用模型'
   if (m.runtime === 'hosted') return '作者部署的远端服务'
   if (m.runtime === 'local') return '本机进程（宿主转发）'
+  if (m.runtime === 'service') return '本机 Docker 容器（自动启动/分配端口）'
   return m.runtime
 })
 
@@ -1458,6 +1469,11 @@ const endpointRows = computed<{ label: string; value: string }[]>(() => {
     rows.push({ label: '本地地址', value: d.endpoint || m.local?.endpointHint || '未配置' })
     if (m.local?.invoke) rows.push({ label: '调用路径', value: m.local.invoke })
     if (m.local?.health) rows.push({ label: '健康检查', value: m.local.health })
+  }
+  if (m.runtime === 'service') {
+    rows.push({ label: '服务地址', value: d.endpoint || '启动中…' })
+    if (m.service?.invoke) rows.push({ label: '调用路径', value: m.service.invoke })
+    if (m.service?.health) rows.push({ label: '健康检查', value: m.service.health })
   }
   if (m.runtime === 'hosted' && (d.endpoint || m.hosted?.endpoint)) {
     rows.push({ label: '服务地址', value: d.endpoint || m.hosted.endpoint })

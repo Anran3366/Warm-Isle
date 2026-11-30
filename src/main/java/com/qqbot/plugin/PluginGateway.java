@@ -411,7 +411,8 @@ public class PluginGateway {
         if (plugin.manifest().usesData()) {
             return dataExecutor.execute(plugin, action, params);
         }
-        if (plugin.manifest().usesHosted() || plugin.manifest().usesLocal()) {
+        if (plugin.manifest().usesHosted() || plugin.manifest().usesLocal()
+                || plugin.manifest().usesService()) {
             return hostedExecutor.execute(plugin, action, params, null);
         }
         if (plugin.manifest().usesPrompt()) {

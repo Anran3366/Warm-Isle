@@ -268,7 +268,7 @@ public class HostedExecutor {
     /** 校验后的入口地址：hosted 必须是公网 HTTPS:443，local 允许私网但拒绝元数据。 */
     public String checkedBase(InstalledPlugin plugin) {
         String base = baseUrl(plugin);
-        boolean local = plugin.manifest().usesLocal();
+        boolean local = plugin.manifest().usesLocal() || plugin.manifest().usesService();
         if (base == null || base.isBlank()) {
             throw new DataExecutor.PluginException("UNAVAILABLE",
                     local ? "这个插件还没填本地地址，请先在插件页配置" : "插件没有声明服务地址");
