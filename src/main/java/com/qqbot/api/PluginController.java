@@ -53,6 +53,7 @@ public class PluginController {
     private final com.qqbot.plugin.data.PluginConfigService configs;
     private final com.qqbot.plugin.data.PluginDataStore store;
     private final com.qqbot.plugin.PluginScheduler scheduler;
+    private final com.qqbot.plugin.PluginGateway gateway;
     private final PluginServiceManager serviceManager;
 
     public PluginController(PluginRegistry registry, PluginInstaller installer,
@@ -66,7 +67,8 @@ public class PluginController {
                             com.qqbot.plugin.data.PluginConfigService configs,
                             com.qqbot.plugin.data.PluginDataStore store,
                             com.qqbot.plugin.PluginScheduler scheduler,
-                            PluginServiceManager serviceManager) {
+                            PluginServiceManager serviceManager,
+                            com.qqbot.plugin.PluginGateway gateway) {
         this.registry = registry;
         this.installer = installer;
         this.props = props;
@@ -83,6 +85,7 @@ public class PluginController {
         this.store = store;
         this.scheduler = scheduler;
         this.serviceManager = serviceManager;
+        this.gateway = gateway;
     }
 
     @GetMapping
@@ -292,6 +295,20 @@ public class PluginController {
             }
         }
         return null;
+    }
+
+    @GetMapping("/route-test")
+    public Map<String, Object> routeTest(@RequestParam String text,
+                                         @RequestParam(defaultValue = "1") long botId) {
+        var d = gateway.route(botId, 444119999L, text);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("handled", d.handled());
+        out.put("kind", String.valueOf(d.kind()));
+        out.put("pluginId", d.plugin() == null ? null : d.plugin().pluginId());
+        out.put("action", d.action());
+        out.put("params", d.params());
+        out.put("score", d.score());
+        return out;
     }
 
     @GetMapping("/{id}/service/status")
