@@ -216,6 +216,23 @@ async function waitHealth(port, healthPath, timeoutMs = 60_000) {
   throw new Error(`health check failed: ${last}`)
 }
 
+async function ensureImage(image) {
+  try {
+    await docker('GET', `/images/${encodeURIComponent(image)}/json`)
+    return
+  } catch {}
+  const at = image.indexOf('@')
+  if (at >= 0) {
+    await dockerRaw('POST', `/images/create?fromImage=${encodeURIComponent(image.slice(0, at))}&tag=${encodeURIComponent(image.slice(at + 1))}`)
+    return
+  }
+  const slash = image.lastIndexOf('/')
+  const colon = image.lastIndexOf(':')
+  const repo = colon > slash ? image.slice(0, colon) : image
+  const tag = colon > slash ? image.slice(colon + 1) : 'latest'
+  await dockerRaw('POST', `/images/create?fromImage=${encodeURIComponent(repo)}&tag=${encodeURIComponent(tag)}`)
+}
+
 async function startService(body) {
   const { pluginId, image, containerPort, healthPath = '/health', env = {}, memoryMB = 1024, cpus = 1 } = body || {}
   if (!safeId(pluginId)) throw new Error('pluginId 不合法')
@@ -229,6 +246,7 @@ async function startService(body) {
   const dataDir = path.join(DATA_DIR, pluginId)
   fs.mkdirSync(dataDir, { recursive: true })
 
+  await ensureImage(image)
   await ensureAssets(dataDir, body.assets || [])
   if (SCAN_REQUIRED) {
     const scan = await scanImage(image)
