@@ -60,6 +60,17 @@ CREATE TABLE IF NOT EXISTS versions (
   UNIQUE(plugin_id, version)
 );
 
+CREATE TABLE IF NOT EXISTS assets (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  plugin_id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  size INTEGER NOT NULL,
+  sha256 TEXT NOT NULL,
+  bucket TEXT NOT NULL,
+  object_key TEXT NOT NULL,
+  created_at TEXT NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS downloads (
   id        INTEGER PRIMARY KEY AUTOINCREMENT,
   plugin_id TEXT NOT NULL,

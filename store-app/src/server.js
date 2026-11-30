@@ -17,6 +17,7 @@ import { healthCheck } from './verify.js'
 import {
   storageEnabled, ensureBuckets, objectKey, putQuarantine,
   copyToApproved, getApprovedStream, storageStats, removeQuarantine,
+  putAssetFile, getAssetStream, statAsset,
 } from './storage.js'
 import { scanBuffer } from './scan.js'
 import { rebuildIndex, getIndex, filterForClient } from './indexer.js'
@@ -50,6 +51,25 @@ const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024, files: 1 },
 })
+
+const assetUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, path.join(DATA_DIR, 'tmp')),
+    filename: (_req, _file, cb) =>
+      cb(null, `asset-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`),
+  }),
+  limits: { fileSize: 2 * 1024 * 1024 * 1024, files: 1 },
+})
+
+function sha256File(file) {
+  return new Promise((resolve, reject) => {
+    const h = crypto.createHash('sha256')
+    const s = fs.createReadStream(file)
+    s.on('data', (d) => h.update(d))
+    s.on('error', reject)
+    s.on('end', () => resolve(h.digest('hex')))
+  })
+}
 
 const fail = (res, status, errors) => res.status(status).json({ ok: false, errors })
 const err = (field, code, message) => ({ field, code, message })
@@ -456,6 +476,72 @@ app.get('/api/v1/admin/storage', requireAdmin, async (_req, res) => {
   } catch (e) {
     console.error('[store] MinIO 统计失败:', e.message)
     fail(res, 503, [err('storage', 'STATS_FAILED', '对象存储统计失败: ' + e.message)])
+  }
+})
+
+app.post('/api/v1/admin/assets/:pluginId', requireAdmin, assetUpload.single('file'), async (req, res) => {
+  const pluginId = String(req.params.pluginId || '')
+  const name = String(req.query.name || req.body?.name || '')
+  if (!/^[a-z0-9][a-z0-9._-]{2,48}$/.test(pluginId)) {
+    if (req.file) fs.unlink(req.file.path, () => {})
+    return fail(res, 400, [err('pluginId', 'BAD_PLUGIN_ID', 'pluginId 不合法')])
+  }
+  if (!/^[A-Za-z0-9._/-]{1,200}$/.test(name) || name.includes('..') || name.startsWith('/')) {
+    if (req.file) fs.unlink(req.file.path, () => {})
+    return fail(res, 400, [err('name', 'BAD_ASSET_NAME', 'name 必须是不含 .. 的相对路径')])
+  }
+  if (!req.file) return fail(res, 400, [err('file', 'MISSING_FILE', '缺少资产文件')])
+  const tmp = req.file.path
+  try {
+    const sha = await sha256File(tmp)
+    const key = `${pluginId}/${name}`
+    await putAssetFile(key, tmp, { 'X-Sha256': sha })
+    const info = db.prepare(
+      'INSERT INTO assets(plugin_id, name, size, sha256, bucket, object_key, created_at) VALUES (?,?,?,?,?,?,?)',
+    ).run(pluginId, name, req.file.size, sha, 'nuanyu-assets', key, now())
+    const id = Number(info.lastInsertRowid)
+    res.json({
+      ok: true, id, pluginId, name, size: req.file.size, sha256: sha,
+      url: `${PUBLIC_BASE}/api/v1/assets/${id}`,
+    })
+  } catch (e) {
+    console.error('[store] 资产上传失败:', e.message)
+    fail(res, 503, [err('file', 'ASSET_UPLOAD_FAILED', '资产上传失败: ' + e.message)])
+  } finally {
+    fs.unlink(tmp, () => {})
+  }
+})
+
+app.get('/api/v1/admin/assets', requireAdmin, (req, res) => {
+  const pluginId = String(req.query.pluginId || '')
+  const rows = pluginId
+    ? db.prepare('SELECT id, plugin_id, name, size, sha256, created_at FROM assets WHERE plugin_id=? ORDER BY id DESC').all(pluginId)
+    : db.prepare('SELECT id, plugin_id, name, size, sha256, created_at FROM assets ORDER BY id DESC LIMIT 200').all()
+  res.json({
+    ok: true,
+    items: rows.map((r) => ({
+      id: r.id, pluginId: r.plugin_id, name: r.name, size: r.size,
+      sha256: r.sha256, createdAt: r.created_at,
+      url: `${PUBLIC_BASE}/api/v1/assets/${r.id}`,
+    })),
+  })
+})
+
+app.get('/api/v1/assets/:id', async (req, res) => {
+  const id = Number(req.params.id)
+  const a = db.prepare('SELECT * FROM assets WHERE id=?').get(id)
+  if (!a) return fail(res, 404, [err('asset', 'NOT_FOUND', '资产不存在')])
+  try {
+    const stat = await statAsset(a.object_key)
+    res.setHeader('Content-Type', 'application/octet-stream')
+    res.setHeader('Content-Length', String(stat.size))
+    res.setHeader('Content-Disposition', `attachment; filename="${a.name.split('/').pop()}"`)
+    res.setHeader('X-Checksum-Sha256', a.sha256)
+    const stream = await getAssetStream(a.object_key)
+    stream.on('error', () => res.destroy())
+    stream.pipe(res)
+  } catch (e) {
+    fail(res, 503, [err('asset', 'READ_FAILED', '资产读取失败: ' + e.message)])
   }
 })
 

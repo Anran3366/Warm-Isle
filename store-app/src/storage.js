@@ -8,6 +8,7 @@ const accessKey = process.env.MINIO_ACCESS_KEY || ''
 const secretKey = process.env.MINIO_SECRET_KEY || ''
 export const QUARANTINE_BUCKET = process.env.MINIO_BUCKET_QUARANTINE || 'nuanyu-quarantine'
 export const APPROVED_BUCKET = process.env.MINIO_BUCKET_APPROVED || 'nuanyu-approved'
+export const ASSET_BUCKET = process.env.MINIO_BUCKET_ASSETS || 'nuanyu-assets'
 
 export const storageEnabled = Boolean(endpoint && accessKey && secretKey)
 
@@ -21,7 +22,7 @@ export function objectKey(pluginId, version) {
 
 export async function ensureBuckets() {
   if (!client) return
-  for (const bucket of [QUARANTINE_BUCKET, APPROVED_BUCKET]) {
+  for (const bucket of [QUARANTINE_BUCKET, APPROVED_BUCKET, ASSET_BUCKET]) {
     if (!(await client.bucketExists(bucket))) {
       await client.makeBucket(bucket, '')
       console.log(`[storage] created bucket ${bucket}`)
@@ -76,6 +77,7 @@ export async function storageStats(limitItems = 100) {
   for (const [name, bucket] of [
     ['quarantine', QUARANTINE_BUCKET],
     ['approved', APPROVED_BUCKET],
+    ['assets', ASSET_BUCKET],
   ]) {
     let objects = 0
     let bytes = 0
@@ -106,4 +108,19 @@ export async function storageStats(limitItems = 100) {
     items: items.slice(0, limitItems),
     at: new Date().toISOString(),
   }
+}
+
+export async function putAssetFile(key, filePath, meta = {}) {
+  return client.fPutObject(ASSET_BUCKET, key, filePath, {
+    'Content-Type': 'application/octet-stream',
+    ...meta,
+  })
+}
+
+export async function getAssetStream(key) {
+  return client.getObject(ASSET_BUCKET, key)
+}
+
+export async function statAsset(key) {
+  return client.statObject(ASSET_BUCKET, key)
 }
