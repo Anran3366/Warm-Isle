@@ -1260,6 +1260,7 @@ curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart
   -d '{"uploadId":"<id>"}'
 ```
 
+- 后台「模型/资产 → 上传资产」走同一套分片，浏览器选文件即可，完成后显示 url/sha256；
 - 分片存 `<store-data>/uploads/<uploadId>/`，complete 时按编号合并、校验总大小和 sha256；
 - 缺片/编号不连续返回 `409 PARTS_INCOMPLETE`；
 - 中断可 `DELETE .../multipart?uploadId=` 清理；
