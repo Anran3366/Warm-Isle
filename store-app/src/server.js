@@ -16,7 +16,7 @@ import {
 import { healthCheck } from './verify.js'
 import {
   storageEnabled, ensureBuckets, objectKey, putQuarantine,
-  copyToApproved, getApprovedStream, storageStats,
+  copyToApproved, getApprovedStream, storageStats, removeQuarantine,
 } from './storage.js'
 import { scanBuffer } from './scan.js'
 import { rebuildIndex, getIndex, filterForClient } from './indexer.js'
@@ -505,6 +505,7 @@ app.post('/api/v1/admin/review/:submissionId', requireAdmin, async (req, res) =>
   if (action === 'approve' && v.bucket === 'quarantine' && v.object_key && storageEnabled) {
     try {
       await copyToApproved(v.object_key)
+      await removeQuarantine(v.object_key)
       nextBucket = 'approved'
     } catch (e) {
       console.error('[store] 审核通过时复制 MinIO 对象失败:', e.message)
