@@ -41,6 +41,9 @@ public class PluginRouter {
             "唱", "来一首", "来一段", "放", "查", "给我", "讲个", "算", "画", "提醒我");
 
     private static final Pattern FOLLOW_UP = Pattern.compile("上次|那首|刚才|再来|又|还要|还是那");
+    private static final Pattern QUOTED_SONG = Pattern.compile("《([^》]{1,30})》");
+    private static final Pattern SONG_AFTER_VERB = Pattern.compile(
+            "(?:想听|要听|听|唱|来一首|点(?:一首)?|给我唱)\\s*(?:一首|首)?\\s*([^，,。！!？?\\s]{1,20}?)(?:这首歌|这首|吧|给我|，|,|。|!|！|\\?|？|$)");
 
     private final PluginRegistry registry;
     private final PluginMemoryWriter memoryWriter;
@@ -66,6 +69,18 @@ public class PluginRouter {
         }
         Set<String> activeIds = active.stream().map(InstalledPlugin::pluginId)
                 .collect(java.util.stream.Collectors.toSet());
+
+        // 显式点歌：不交给模型/意图分数决定，直接锁定有 sing(song) 的启用插件
+        String explicitSong = explicitSong(text);
+        if (explicitSong != null) {
+            for (InstalledPlugin p : active) {
+                PluginManifest.Action a = p.manifest().action("sing");
+                if (a != null && a.params() != null && a.params().containsKey("song")) {
+                    return new RouteDecision(RouteDecision.Kind.EXECUTE, p, a.name(),
+                            Map.of("song", explicitSong), 0.99, null);
+                }
+            }
+        }
 
         List<IntentIndex.Hit> hits = new java.util.ArrayList<>(registry.intentIndex().match(text).stream()
                 .filter(h -> activeIds.contains(h.pluginId()))
@@ -111,6 +126,20 @@ public class PluginRouter {
         }
         return new RouteDecision(RouteDecision.Kind.EXECUTE, plugin, action.name(), params,
                 hit.score(), null);
+    }
+
+    /** 提取“我想听《李白》/给我唱李白”里的歌名；不是显式点歌返回 null */
+    private String explicitSong(String text) {
+        java.util.regex.Matcher q = QUOTED_SONG.matcher(text);
+        if (q.find()) {
+            return q.group(1).trim();
+        }
+        java.util.regex.Matcher m = SONG_AFTER_VERB.matcher(text);
+        if (!m.find()) return null;
+        String s = m.group(1).replaceAll("^(一首|首)", "").replaceAll("(这首歌|这首|吧|给我)$", "").trim();
+        if (s.length() < 2 || s.length() > 20) return null;
+        if (s.equals("歌") || s.equals("不了") || s.contains("不了") || s.equals("什么")) return null;
+        return s;
     }
 
     /** 纯情绪倾诉：有情绪词且没有点单动词 */
