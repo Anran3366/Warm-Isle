@@ -266,12 +266,17 @@ public record PluginManifest(
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record ServiceSpec(String image, Integer port, String health, String invoke,
                               java.util.Map<String, String> env, Integer memoryMB, Double cpus,
-                              java.util.List<AssetSpec> assets) {
+                              java.util.List<AssetSpec> assets, ImageAsset imageAsset) {
     }
 
     /** 服务资产：模型/索引等大文件，agent 启动前下载并校验 sha256 */
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record AssetSpec(String name, String url, String sha256, Long size) {
+    }
+
+    /** 镜像 tar：本地没有 image 时，agent 下载、校验、docker load，再启动。 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ImageAsset(String url, String sha256, Long size) {
     }
 
     /**

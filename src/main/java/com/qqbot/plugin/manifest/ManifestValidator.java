@@ -219,6 +219,21 @@ public final class ManifestValidator {
                 issues.add(ManifestIssue.of("service.cpus", "SERVICE_CPUS_BAD",
                         "service.cpus 需在 0.1~2"));
             }
+            if (svc != null && svc.imageAsset() != null) {
+                PluginManifest.ImageAsset ia = svc.imageAsset();
+                if (ia.url() == null || !(ia.url().startsWith("https://") || ia.url().startsWith("http://"))) {
+                    issues.add(ManifestIssue.of("service.imageAsset.url", "SERVICE_IMAGE_URL_BAD",
+                            "镜像 tar url 必须是 http(s)"));
+                }
+                if (ia.sha256() == null || !ia.sha256().matches("[a-fA-F0-9]{64}")) {
+                    issues.add(ManifestIssue.of("service.imageAsset.sha256", "SERVICE_IMAGE_SHA_BAD",
+                            "镜像 tar sha256 必须是 64 位十六进制"));
+                }
+                if (ia.size() == null || ia.size() <= 0 || ia.size() > 4L * 1024 * 1024 * 1024) {
+                    issues.add(ManifestIssue.of("service.imageAsset.size", "SERVICE_IMAGE_SIZE_BAD",
+                            "镜像 tar size 需在 1B–4GB"));
+                }
+            }
             if (svc != null && svc.assets() != null) {
                 for (PluginManifest.AssetSpec a : svc.assets()) {
                     if (a.name() == null || !a.name().matches("[A-Za-z0-9._/-]{1,200}")

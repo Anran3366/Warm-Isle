@@ -278,11 +278,51 @@ async function waitHealth(port, healthPath, timeoutMs = 60_000) {
   throw new Error(`health check failed: ${last}`)
 }
 
-async function ensureImage(image) {
+function dockerLoad(file) {
+  return new Promise((resolve, reject) => {
+    const st = fs.statSync(file)
+    const req = http.request({
+      socketPath: SOCKET,
+      path: '/images/load?quiet=1',
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-tar', 'Content-Length': st.size },
+    }, (res) => {
+      const chunks = []
+      res.on('data', (d) => chunks.push(d))
+      res.on('end', () => {
+        const raw = Buffer.concat(chunks).toString('utf8')
+        if (res.statusCode >= 200 && res.statusCode < 300) resolve(raw)
+        else reject(new Error(`docker load ${res.statusCode}: ${raw.slice(0, 300)}`))
+      })
+    })
+    req.on('error', reject)
+    fs.createReadStream(file).on('error', reject).pipe(req)
+  })
+}
+
+async function ensureImage(image, imageAsset) {
   try {
     await docker('GET', `/images/${encodeURIComponent(image)}/json`)
     return
   } catch {}
+  if (imageAsset && imageAsset.url && imageAsset.sha256) {
+    const name = `.images/${imageAsset.sha256}.tar`
+    await ensureAssets(DATA_DIR, [{
+      name, url: imageAsset.url, sha256: imageAsset.sha256, size: imageAsset.size,
+    }])
+    const tar = path.join(DATA_DIR, name)
+    try {
+      await dockerLoad(tar)
+    } finally {
+      try { fs.unlinkSync(tar) } catch {}
+    }
+    try {
+      await docker('GET', `/images/${encodeURIComponent(image)}/json`)
+      return
+    } catch {
+      throw new Error(`镜像 tar 已加载但仍找不到 ${image}`)
+    }
+  }
   const at = image.indexOf('@')
   if (at >= 0) {
     await dockerRaw('POST', `/images/create?fromImage=${encodeURIComponent(image.slice(0, at))}&tag=${encodeURIComponent(image.slice(at + 1))}`)
@@ -313,7 +353,7 @@ async function startService(body) {
     .map(([k, v]) => `${k}=${v}`)
   const cfgHash = configHash({ image, env, memoryMB, cpus, containerPort, healthPath })
 
-  await ensureImage(image)
+  await ensureImage(image, body.imageAsset)
   await ensureAssets(dataDir, body.assets || [])
   if (SCAN_REQUIRED) {
     const scan = await scanImage(image)

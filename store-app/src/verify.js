@@ -413,6 +413,18 @@ export function validateManifest(m) {
         need(typeof svc.cpus === 'number' && svc.cpus >= 0.1 && svc.cpus <= 2,
           'manifest.service.cpus', 'BAD_SERVICE_CPUS', 'service.cpus 需在 0.1–2')
       }
+      if (svc.imageAsset !== undefined) {
+        need(!!svc.imageAsset && typeof svc.imageAsset === 'object',
+          'manifest.service.imageAsset', 'BAD_IMAGE_ASSET', 'imageAsset 必须是对象')
+        if (svc.imageAsset && typeof svc.imageAsset === 'object') {
+          need(typeof svc.imageAsset.url === 'string' && /^https?:\/\//.test(svc.imageAsset.url),
+            'manifest.service.imageAsset.url', 'BAD_IMAGE_ASSET_URL', 'imageAsset.url 必须是 http(s)')
+          need(typeof svc.imageAsset.sha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(svc.imageAsset.sha256),
+            'manifest.service.imageAsset.sha256', 'BAD_IMAGE_ASSET_SHA', 'imageAsset.sha256 必须是 64 位十六进制')
+          need(Number.isInteger(svc.imageAsset.size) && svc.imageAsset.size > 0 && svc.imageAsset.size <= 4 * 1024 * 1024 * 1024,
+            'manifest.service.imageAsset.size', 'BAD_IMAGE_ASSET_SIZE', 'imageAsset.size 需在 1B–4GB')
+        }
+      }
       const servicePerm = m.permissions?.localService
       need(servicePerm === true || servicePerm?.allow === true,
         'manifest.permissions.localService', 'SERVICE_NOT_DECLARED',

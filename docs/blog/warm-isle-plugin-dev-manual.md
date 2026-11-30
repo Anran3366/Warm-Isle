@@ -1289,6 +1289,44 @@ curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart
 - 备份包含 service 用户数据（`input/` 等），默认排除可重新下载的 `models/`、`torch/`、`output/`；
 - 后台「模型/资产」表支持查看/下载/删除；上传会话 24 小时自动清理；新上架包强制 `schemaVersion 4`。
 
+### 5.11.10  镜像也走资产：imageAsset（v5.2）
+
+除了模型，运行镜像也可以作为商店资产分发，其他机器启用时不需要预装镜像：
+
+```json
+"service": {
+  "image": "cover-studio:0.2",
+  "imageAsset": {
+    "url": "https://store.mziran.cn/api/v1/assets/16",
+    "sha256": "64位十六进制",
+    "size": 699203072
+  }
+}
+```
+
+流程：
+
+1. 作者 `docker save cover-studio:0.2 -o cover.tar`；
+2. 上传到商店 assets（与模型同一套分片 API）；
+3. manifest 写 `imageAsset`；
+4. 其他机器启用时：
+
+```
+本地有 image → 直接用
+本地没有 → 下载 imageAsset tar
+         → 校验 size/sha256
+         → docker load
+         → 再下载 service.assets 模型
+         → 起容器/健康检查/写 endpoint
+```
+
+注意：
+
+- 镜像 tar 约 667MB（展开 3GB），比模型大，首次启用会慢；
+- 仍有 `AGENT_IMAGE_ALLOW` 镜像前缀白名单；
+- **需要部署方更新到带 imageAsset 支持的宿主/service-agent**；旧 agent 不会 `docker load`；
+- 仍建议正式分发走 registry；imageAsset 适合自建商店/小范围“装上即用”。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。

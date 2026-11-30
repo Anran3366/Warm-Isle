@@ -67,6 +67,13 @@ public class ServiceAgentClient {
             }
         }
         body.put("assets", assets);
+        if (svc.imageAsset() != null) {
+            java.util.Map<String, Object> ia = new LinkedHashMap<>();
+            ia.put("url", svc.imageAsset().url());
+            ia.put("sha256", svc.imageAsset().sha256());
+            ia.put("size", svc.imageAsset().size());
+            body.put("imageAsset", ia);
+        }
         JsonNode r = call("POST", "/v1/services", body);
         String endpoint = r.path("endpoint").asText("");
         if (endpoint.isBlank()) {
