@@ -114,6 +114,10 @@ public class PluginGateway {
             return false;
         }
         InstalledPlugin plugin = decision.plugin();
+        if (taskRunner.isBusy(botId, qqId)) {
+            client.sendPrivate(qqId, "还在弄，等我一下，好了发你。");
+            return true;
+        }
         // 隐私模式在运行期同样生效：只在启用时拦截不够，开关打开后已启用的 hosted/local 也不能触发
         if (props.isPrivacyMode() && plugin.manifest() != null
                 && PermissionCatalog.blockedInPrivacyMode(plugin.manifest())) {
@@ -250,6 +254,9 @@ public class PluginGateway {
     /** Agent 工具调用：跳过意图路由，直接执行声明过的 action */
     public ToolInvoke invokeTool(long botId, long qqId, InstalledPlugin plugin, String action,
                                  Map<String, String> params) {
+        if (taskRunner.isBusy(botId, qqId)) {
+            return ToolInvoke.delivered("还在弄，等我一下");
+        }
         if (plugin == null || !plugin.usable()) {
             return ToolInvoke.fail("插件不存在或不可用");
         }
