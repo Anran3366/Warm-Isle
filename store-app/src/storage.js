@@ -65,3 +65,45 @@ export async function removeQuarantine(key) {
     /* ignore */
   }
 }
+
+/** 管理后台用：两个桶的对象数/字节数 + 最近对象。缓存由调用方做。 */
+export async function storageStats(limitItems = 100) {
+  if (!client) return { ok: false, storageEnabled: false }
+  const buckets = []
+  const items = []
+  let totalObjects = 0
+  let totalBytes = 0
+  for (const [name, bucket] of [
+    ['quarantine', QUARANTINE_BUCKET],
+    ['approved', APPROVED_BUCKET],
+  ]) {
+    let objects = 0
+    let bytes = 0
+    const stream = client.listObjectsV2(bucket, '', true)
+    for await (const obj of stream) {
+      objects += 1
+      bytes += Number(obj.size || 0)
+      if (items.length < 5000) {
+        items.push({
+          bucket: name,
+          bucketName: bucket,
+          key: obj.name,
+          size: Number(obj.size || 0),
+          lastModified: obj.lastModified || null,
+        })
+      }
+    }
+    buckets.push({ name, bucket, objects, bytes })
+    totalObjects += objects
+    totalBytes += bytes
+  }
+  items.sort((a, b) => new Date(b.lastModified || 0) - new Date(a.lastModified || 0))
+  return {
+    ok: true,
+    storageEnabled: true,
+    buckets,
+    total: { objects: totalObjects, bytes: totalBytes },
+    items: items.slice(0, limitItems),
+    at: new Date().toISOString(),
+  }
+}

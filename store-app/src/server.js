@@ -16,7 +16,7 @@ import {
 import { healthCheck } from './verify.js'
 import {
   storageEnabled, ensureBuckets, objectKey, putQuarantine,
-  copyToApproved, getApprovedStream,
+  copyToApproved, getApprovedStream, storageStats,
 } from './storage.js'
 import { scanBuffer } from './scan.js'
 import { rebuildIndex, getIndex, filterForClient } from './indexer.js'
@@ -438,6 +438,25 @@ app.post('/api/v1/admin/logout', (req, res) => {
   const bearer = (req.get('Authorization') || '').replace(/^Bearer\s+/i, '')
   if (bearer) adminSessions.delete(bearer)
   res.json({ ok: true })
+})
+
+let storageCache = { at: 0, body: null }
+
+app.get('/api/v1/admin/storage', requireAdmin, async (_req, res) => {
+  if (!storageEnabled) {
+    return res.json({ ok: false, storageEnabled: false })
+  }
+  if (storageCache.body && Date.now() - storageCache.at < 30_000) {
+    return res.json(storageCache.body)
+  }
+  try {
+    const body = await storageStats()
+    storageCache = { at: Date.now(), body }
+    res.json(body)
+  } catch (e) {
+    console.error('[store] MinIO 统计失败:', e.message)
+    fail(res, 503, [err('storage', 'STATS_FAILED', '对象存储统计失败: ' + e.message)])
+  }
 })
 
 app.get('/api/v1/admin/pending', requireAdmin, (_req, res) => {
