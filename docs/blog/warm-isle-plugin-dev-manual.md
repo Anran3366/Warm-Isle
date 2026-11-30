@@ -1161,6 +1161,13 @@ POST /api/plugins/{id}/imports/{id}/retry
 - agent 的 token 只给宿主；不要暴露到公网；
 - 镜像里的模型 License 仍由作者/部署者确认。
 
+### 5.11.5  镜像扫描与运维
+
+- 宿主接口：`POST /api/plugins/{id}/scan`，由 service-agent 起独立 Trivy 容器扫镜像；
+- Trivy DB 使用国内镜像 `ghcr.nju.edu.cn/aquasecurity/trivy-db:2`，扫描结果缓存在 agent；
+- 扫描结果目前作为**审核信息**，不自动阻断——基础镜像的 HIGH/CRITICAL 很容易误杀，上线前人工确认并固定 digest；
+- 商店/数据库每日 04:00 备份，保留 7 天；MinIO `quarantine` 桶有 30 天生命周期；MinIO/ClamAV 镜像固定 digest。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
