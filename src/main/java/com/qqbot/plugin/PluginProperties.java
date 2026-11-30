@@ -17,6 +17,8 @@ public class PluginProperties {
     private String dir = "./data/plugins";
     private String hostVersion = "1.0.0";
     private int maxSyncMs = 20_000;
+    /** 异步轮询最长等待秒数（默认 90，上限 3600）；长任务插件用它放宽窗口 */
+    private int asyncMaxSeconds = 90;
     /** 隐私模式：只允许 data / prompt 型，hosted / local 一律不触发（文档 §7.7） */
     private boolean privacyMode = false;
     /** 升级后旧版本目录保留天数，用于回滚（文档 §7.4） */
@@ -60,6 +62,14 @@ public class PluginProperties {
 
     public void setMaxSyncMs(int maxSyncMs) {
         this.maxSyncMs = maxSyncMs;
+    }
+
+    public int getAsyncMaxSeconds() {
+        return asyncMaxSeconds;
+    }
+
+    public void setAsyncMaxSeconds(int asyncMaxSeconds) {
+        this.asyncMaxSeconds = asyncMaxSeconds;
     }
 
     public boolean isPrivacyMode() {

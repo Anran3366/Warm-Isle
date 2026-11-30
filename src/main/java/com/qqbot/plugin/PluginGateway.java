@@ -211,7 +211,7 @@ public class PluginGateway {
 
         breaker.success(plugin.pluginId());
         // 先发后写：只有真的发出去了，才落历史/文件/记忆
-        recordHistory(qqId, output);
+        recordHistory(qqId, output, plugin);
         memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
         logRun(plugin, decision, "ok", null, latency);
         return true;
@@ -279,6 +279,12 @@ public class PluginGateway {
             output = execute(plugin, action, actual, qqId);
         } catch (HostedExecutor.PendingTask pending) {
             client.sendPrivate(qqId, pending.ackText());
+            // 主动消息也要进历史：让机器人知道自己说了「我最近学了一首歌…」，别当成用户说的
+            try {
+                messages.add(qqId, "assistant", pending.ackText(), "proactive");
+            } catch (Exception e) {
+                log.debug("记录主动消息失败: {}", e.getMessage());
+            }
             logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
             scheduleAsync(botId, client, qqId, plugin, decision, pending, audio);
             return ToolInvoke.ok("任务比较久，已经在后台处理，好了会发过来");
@@ -319,10 +325,67 @@ public class PluginGateway {
             return ToolInvoke.fail("没发出去");
         }
         breaker.success(plugin.pluginId());
-        recordHistory(qqId, output);
+        recordHistory(qqId, output, plugin);
         memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
         logRun(plugin, decision, "ok", null, System.currentTimeMillis() - started);
         return audio ? ToolInvoke.delivered("已经用语音发过去了") : ToolInvoke.ok("已经发过去了");
+    }
+
+    /**
+     * 主动消息触发的插件媒体：不记用户消息、不占用户配额，失败静默。
+     * 支持同步结果和 pending 长任务，复用与点歌完全相同的发送/历史/记忆链路。
+     */
+    public boolean invokeProactive(long botId, long qqId, InstalledPlugin plugin, String action) {
+        OneBotClient client = registry.get(botId);
+        if (client == null) {
+            return false;
+        }
+        RouteDecision decision = new RouteDecision(RouteDecision.Kind.EXECUTE,
+                plugin, action, Map.of(), 1.0, null);
+        long started = System.currentTimeMillis();
+        try {
+            PluginOutput output = execute(plugin, action, Map.of(), qqId);
+            boolean sent = send(client, qqId, output);
+            if (sent) {
+                recordHistory(qqId, output, plugin);
+                memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
+                logRun(plugin, decision, "ok", null, System.currentTimeMillis() - started);
+            } else {
+                logRun(plugin, decision, "error", "SEND_FAILED", System.currentTimeMillis() - started);
+            }
+            return sent;
+        } catch (HostedExecutor.PendingTask pending) {
+            client.sendPrivate(qqId, pending.ackText());
+            // 主动消息也要进历史：让机器人知道自己说了「我最近学了一首歌…」，别当成用户说的
+            try {
+                messages.add(qqId, "assistant", pending.ackText(), "proactive");
+            } catch (Exception e) {
+                log.debug("记录主动消息失败: {}", e.getMessage());
+            }
+            logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
+            taskRunner.schedule(botId, plugin, pending.taskId(), pending.deadlineMs(),
+                    output -> {
+                        boolean sent = false;
+                        try {
+                            sent = send(client, qqId, output);
+                            if (sent) {
+                                recordHistory(qqId, output, plugin);
+                                memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(),
+                                        output.memoryVars());
+                            }
+                        } catch (Exception e) {
+                            log.warn("主动插件媒体发送异常: {}", e.getMessage());
+                        }
+                        logRun(plugin, decision, sent ? "ok" : "error",
+                                sent ? null : "SEND_FAILED", System.currentTimeMillis() - started);
+                    },
+                    (code, hint) -> logRun(plugin, decision, "error", code,
+                            System.currentTimeMillis() - started));
+            return true;
+        } catch (DataExecutor.PluginException e) {
+            log.warn("主动插件媒体失败 {}: {}", plugin.pluginId(), e.getMessage());
+            return false;
+        }
     }
 
     /** 定时/后台触发：不走 intent 路由，直接执行声明过的 action。 */
@@ -371,7 +434,7 @@ public class PluginGateway {
                         return;
                     }
                     breaker.success(plugin.pluginId());
-                    recordHistory(qqId, output);
+                    recordHistory(qqId, output, plugin);
                     memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
                     logRun(plugin, decision, "ok", null, latency);
                 },
@@ -410,15 +473,17 @@ public class PluginGateway {
         };
     }
 
-    private void recordHistory(long qqId, PluginOutput output) {
+    private void recordHistory(long qqId, PluginOutput output, InstalledPlugin plugin) {
         String caption = captionOf(output);
         switch (output.kind()) {
             case "audio" -> {
                 String file = null;
-                try {
-                    file = voiceFiles.save(output.bytes(), "mp3");
-                } catch (Exception e) {
-                    log.debug("保存语音文件失败: {}", e.getMessage());
+                if (!plugin.manifest().ephemeralAudio()) {
+                    try {
+                        file = voiceFiles.save(output.bytes(), "mp3");
+                    } catch (Exception e) {
+                        log.debug("保存语音文件失败: {}", e.getMessage());
+                    }
                 }
                 messages.add(qqId, "assistant", caption, "voice");
                 if (file != null) {

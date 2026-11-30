@@ -87,6 +87,7 @@ public final class ManifestValidator {
             validateActions(m, issues);
         }
         validateRuntime(m, issues);
+        validateProactive(m, issues);
         validateMemory(m, issues);
         if (m.schemaVersion() != null && m.schemaVersion() >= 3) {
             validateConfig(m, issues);
@@ -286,6 +287,29 @@ public final class ManifestValidator {
                             "变量不在白名单（date / profile / memory_digest / config.* / action 参数 / data 键）: " + v));
                 }
             }
+        }
+    }
+
+    private static void validateProactive(PluginManifest m, List<ManifestIssue> issues) {
+        if (m.proactive() == null) {
+            return;
+        }
+        String action = m.proactive().action();
+        if (action == null || action.isBlank()) {
+            issues.add(ManifestIssue.of("proactive.action", "PROACTIVE_ACTION_MISSING",
+                    "proactive.action 必填"));
+            return;
+        }
+        boolean exists = m.actions() != null && m.actions().stream()
+                .anyMatch(a -> a != null && action.equals(a.name()));
+        if (!exists) {
+            issues.add(ManifestIssue.of("proactive.action", "PROACTIVE_ACTION_UNKNOWN",
+                    "proactive.action 必须是已声明的 action: " + action));
+        }
+        Integer cooldown = m.proactive().cooldownHours();
+        if (cooldown != null && (cooldown < 1 || cooldown > 720)) {
+            issues.add(ManifestIssue.of("proactive.cooldownHours", "PROACTIVE_COOLDOWN_RANGE",
+                    "cooldownHours 需在 1–720 之间"));
         }
     }
 

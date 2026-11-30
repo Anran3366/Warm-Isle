@@ -49,6 +49,7 @@ public class ProactiveService {
     private final EmojiService emojiService;
     private final ProactiveRecallService recalls;
     private final com.qqbot.draw.DrawService draw;
+    private final ProactivePluginService pluginMedia;
     private final Random random = ThreadLocalRandom.current();
 
     public ProactiveService(ProactiveStore store, FollowupStore followups,
@@ -57,7 +58,8 @@ public class ProactiveService {
                             com.qqbot.bot.OneBotRegistry registry,
                             EmojiPicker emojiPicker, EmojiService emojiService,
                             ProactiveRecallService recalls,
-                            com.qqbot.draw.DrawService draw) {
+                            com.qqbot.draw.DrawService draw,
+                            ProactivePluginService pluginMedia) {
         this.store = store;
         this.followups = followups;
         this.emotional = emotional;
@@ -70,6 +72,7 @@ public class ProactiveService {
         this.emojiService = emojiService;
         this.recalls = recalls;
         this.draw = draw;
+        this.pluginMedia = pluginMedia;
     }
 
     // ---------------- 调度 ----------------
@@ -114,6 +117,10 @@ public class ProactiveService {
         }
         ProactiveState st = store.get(qqId);
         if (isDnd(st, now)) {
+            return;
+        }
+        // 插件主动媒体（唱歌/塔罗/每日一图）：通用通道，按 manifest proactive 冷却
+        if (pluginMedia.maybeSend(qqId, st, now)) {
             return;
         }
 

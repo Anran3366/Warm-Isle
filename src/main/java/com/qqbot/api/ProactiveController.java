@@ -1,6 +1,9 @@
 package com.qqbot.api;
 
 import com.qqbot.proactive.Followup;
+import com.qqbot.plugin.PluginGateway;
+import com.qqbot.plugin.registry.InstalledPlugin;
+import com.qqbot.plugin.registry.PluginRegistry;
 import com.qqbot.proactive.ProactiveService;
 import com.qqbot.proactive.ProactiveState;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -19,9 +22,35 @@ import java.util.Map;
 public class ProactiveController {
 
     private final ProactiveService service;
+    private final PluginGateway pluginGateway;
+    private final PluginRegistry pluginRegistry;
 
-    public ProactiveController(ProactiveService service) {
+    public ProactiveController(ProactiveService service, PluginGateway pluginGateway,
+                               PluginRegistry pluginRegistry) {
         this.service = service;
+        this.pluginGateway = pluginGateway;
+        this.pluginRegistry = pluginRegistry;
+    }
+
+    /** 调试用：立刻让某个插件的 proactive action 走一次主动媒体链路。 */
+    @PostMapping("/plugin/test")
+    public Map<String, Object> pluginTest(@RequestParam long qqId,
+                                          @RequestParam String pluginId,
+                                          @RequestParam(defaultValue = "1") long botId) {
+        InstalledPlugin p = pluginRegistry.find(pluginId);
+        if (p == null || p.manifest() == null) {
+            return Map.of("ok", false, "message", "插件未安装");
+        }
+        if (!p.manifest().supportsProactive()) {
+            return Map.of("ok", false, "message", "插件没有声明 proactive");
+        }
+        String action = p.manifest().proactive().action();
+        boolean sent = pluginGateway.invokeProactive(botId, qqId, p, action);
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("ok", sent);
+        body.put("pluginId", pluginId);
+        body.put("action", action);
+        return body;
     }
 
     @GetMapping("/state")

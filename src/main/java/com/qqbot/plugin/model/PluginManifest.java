@@ -44,6 +44,8 @@ public record PluginManifest(
         StorageSpec storage,
         List<ScheduleSpec> schedules,
         List<ImportSpec> imports,
+        ProactiveSpec proactive,
+        PrivacySpec privacy,
         String changelog) {
 
     @JsonIgnore
@@ -64,6 +66,18 @@ public record PluginManifest(
     @JsonIgnore
     public boolean usesLocal() {
         return "local".equals(runtime);
+    }
+
+    /** 主动消息时是否允许宿主调用插件的 proactive action */
+    @JsonIgnore
+    public boolean supportsProactive() {
+        return proactive != null && proactive.action() != null && !proactive.action().isBlank();
+    }
+
+    /** 发完即弃：宿主不把插件音频写进 voices/，历史里只留文字记录 */
+    @JsonIgnore
+    public boolean ephemeralAudio() {
+        return privacy != null && Boolean.TRUE.equals(privacy.ephemeralAudio());
     }
 
     /** 是否产出音频：决定要不要走语音频控与 sendPrivateRecordSync */
@@ -228,6 +242,16 @@ public record PluginManifest(
 
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record VoiceSpec(String strategy) {
+    }
+
+    /** 主动媒体：宿主可在主动消息里调用这个 action；冷却单位小时 */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record ProactiveSpec(String action, Integer cooldownHours) {
+    }
+
+    /** 隐私：ephemeralAudio=true 时插件音频不落宿主 voices/ */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record PrivacySpec(Boolean ephemeralAudio) {
     }
 
     /**

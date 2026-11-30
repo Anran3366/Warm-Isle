@@ -72,6 +72,7 @@ public class HostedExecutor {
     private final RemoteFetch fetch;
     private final ObjectMapper mapper = new ObjectMapper();
     private final HttpClient http = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(5))
             .followRedirects(HttpClient.Redirect.NEVER)
             .build();
@@ -137,6 +138,13 @@ public class HostedExecutor {
         return parse(plugin, res.body(), local, invokeId);
     }
 
+    private long asyncDeadlineMs() {
+        int seconds = props.getAsyncMaxSeconds();
+        if (seconds < 30) seconds = 30;
+        if (seconds > 3600) seconds = 3600;
+        return seconds * 1000L;
+    }
+
     PluginOutput parse(InstalledPlugin plugin, String body, boolean local, String invokeId) {
         JsonNode root;
         try {
@@ -160,7 +168,7 @@ public class HostedExecutor {
                 throw new DataExecutor.PluginException("BAD_OUTPUT", "插件说在处理但没给 taskId");
             }
             String ack = text(root, "ackText", "好，等我一下下");
-            throw new PendingTask(taskId, ack, System.currentTimeMillis() + 90_000);
+            throw new PendingTask(taskId, ack, System.currentTimeMillis() + asyncDeadlineMs());
         }
 
         JsonNode outputs = root.path("outputs");
