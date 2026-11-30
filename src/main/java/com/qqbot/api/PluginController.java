@@ -530,6 +530,20 @@ public class PluginController {
         out.put("to", r.to());
         out.put("message", r.message());
         out.put("pausedBots", r.pausedBots());
+        if (r.ok()) {
+            InstalledPlugin p = registry.find(id);
+            boolean enabled = p != null && p.manifest() != null && p.manifest().usesService()
+                    && registry.allBotIds().stream().anyMatch(b -> registry.enabled(b, p.pluginId()));
+            if (enabled) {
+                try {
+                    serviceManager.ensure(p);
+                    out.put("service", "started");
+                } catch (Exception e) {
+                    out.put("service", "failed");
+                    out.put("serviceMessage", e.getMessage());
+                }
+            }
+        }
         if (r.ok() && r.pausedBots() > 0) {
             out.put("hint", "回滚后权限有变化，已暂停 " + r.pausedBots() + " 个账号，需要在详情里重新确认并启用");
         }
