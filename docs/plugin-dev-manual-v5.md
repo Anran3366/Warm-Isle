@@ -1211,6 +1211,28 @@ curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=mode
 - **分片上传/断点续传还没做**，超大模型建议拆文件或用 MinIO 客户端直传；
 - 资产上传只对商店所有者开放（`X-Admin-Token`），不做公开写入。
 
+### 5.11.7  local → service 迁移（cover 2.0.0）
+
+以 `nuanyu.cover` 为例：
+
+- 1.0.13：`runtime: "local"`，部署者自己起 cover-studio、手填 `172.17.0.1:34001`；
+- 2.0.0：`runtime: "service"`，`service.image = cover-studio:0.1`，8 个 `service.assets`（pth/index/hubert/rmvpe/torch，共 1.06GB）；
+- 宿主启用时自动拉镜像、下模型、起容器、健康检查、写 endpoint；
+- 插件详情显示「模型/资产 8 个 · 1.01 GB」和「打开服务页（上传想唱的歌）」；
+- 热歌搜索不需要上传；指定歌在服务页上传 mp3 后即可；
+- 1.0.13 仍保留在商店，可回滚；回滚时旧 local 服务需重新启动。
+
+实测：assets 下载走内网约 8.8 秒，`/health` 显示 `songs:1`，`/try sing` 产出 30 秒 128kbps mp3（470KB）。
+
+迁移检查清单：
+
+1. 先把模型/索引用资产 API 上传，拿到 url/sha256/size；
+2. manifest 改 `runtime: "service"`，删 `local`，加 `service`；
+3. `permissions.localService.allow=true`，`minHostVersion >= 1.2.0`；
+4. 用测试插件 ID 先跑通（不动线上插件）；
+5. 再升级正式 ID，保留上一版包和旧服务启动命令；
+6. 确认 `/health`、真实 invoke、proactive 都正常后再停旧服务。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
