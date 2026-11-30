@@ -1160,6 +1160,57 @@ POST /api/plugins/{id}/imports/{id}/retry
 - 扫描结果目前作为**审核信息**，不自动阻断——基础镜像的 HIGH/CRITICAL 很容易误杀，上线前人工确认并固定 digest；
 - 商店/数据库每日 04:00 备份，保留 7 天；MinIO `quarantine` 桶有 30 天生命周期；MinIO/ClamAV 镜像固定 digest。
 
+### 5.11.6  service.assets：模型/大文件（v5.0）
+
+模型、索引、权重不用塞进插件 zip，声明成资产，agent 在起容器前下载到 `/data/<name>` 并校验：
+
+```json
+"service": {
+  "image": "ghcr.io/you/cover-studio:0.1",
+  "port": 34001,
+  "health": "/health",
+  "invoke": "/v1/invoke",
+  "memoryMB": 2048,
+  "cpus": 1.5,
+  "assets": [
+    {
+      "name": "models/MayanoTopGun.pth",
+      "url": "https://store.mziran.cn/api/v1/assets/12",
+      "sha256": "64位十六进制",
+      "size": 53477376
+    },
+    {
+      "name": "models/index.faiss",
+      "url": "https://store.mziran.cn/api/v1/assets/13",
+      "sha256": "...",
+      "size": 168000000
+    }
+  ]
+}
+```
+
+#### 上传资产
+
+```bash
+curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=models/MayanoTopGun.pth"   -H "X-Admin-Token: <商店管理令牌>"   -F "file=@MayanoTopGun.pth"
+```
+
+返回 `{ id, url, sha256, size }`，把 `url/sha256/size` 写进 manifest。资产落 MinIO `nuanyu-assets` 桶；商店后台 MinIO 面板能看到 assets 桶的对象数和大小。
+
+#### agent 行为
+
+- 启动容器前逐个下载到 `/opt/nuanyu-services/<pluginId>/<name>`；
+- 已存在且 size/sha256 匹配就跳过（幂等）；
+- URL 必须命中 `AGENT_ASSET_ALLOW` 前缀（默认 `https://store.mziran.cn/`）；
+- 单文件上限 4GB；大小/sha 不匹配直接失败，不启动容器；
+- 下载后的文件挂载为容器 `/data`，模型路径按 `name` 放。
+
+#### 当前限制
+
+- 商店上传接口单文件上限 2GB，走磁盘流式，不占 Node 内存；
+- **分片上传/断点续传还没做**，超大模型建议拆文件或用 MinIO 客户端直传；
+- 资产上传只对商店所有者开放（`X-Admin-Token`），不做公开写入。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
