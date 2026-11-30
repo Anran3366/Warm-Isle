@@ -468,6 +468,24 @@ X-Install-Id: <安装 UUID，与 QQ 号无映射>
 - 模型资产可删除；删除后引用它的 manifest 会下载失败，作者必须重新上传并更新 URL；
 - 新上架包必须 `schemaVersion: 4`；旧包只保留历史安装，不再接受新提交。
 
+### 6.5 imageAsset：镜像随插件分发
+
+`service.imageAsset` 让商店同时分发服务镜像 tar：
+
+```json
+"imageAsset": {
+  "url": "https://store.mziran.cn/api/v1/assets/16",
+  "sha256": "64位十六进制",
+  "size": 699203072
+}
+```
+
+- 本地已有 `service.image` 时跳过；
+- 没有则 agent 下载 tar、校验 sha/size、`docker load`，再下载 `service.assets`、起容器；
+- 仍然要求 `AGENT_IMAGE_ALLOW` 前缀；
+- 需要宿主 `>= 1.3.0`（service-agent 支持 `/images/load`）；
+- tar 展开 3GB，首次启用慢；正式大规模分发仍建议 registry。
+
 ## 7. 权限、隐私、记忆
 
 ### 7.1 permissions
