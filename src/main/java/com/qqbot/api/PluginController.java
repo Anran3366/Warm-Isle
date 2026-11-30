@@ -176,6 +176,20 @@ public class PluginController {
         out.put("pluginId", r.pluginId());
         out.put("version", r.version());
         out.put("issues", r.issues());
+        if (r.ok() && r.pluginId() != null) {
+            InstalledPlugin p = registry.find(r.pluginId());
+            boolean enabled = p != null && p.manifest() != null && p.manifest().usesService()
+                    && registry.allBotIds().stream().anyMatch(b -> registry.enabled(b, p.pluginId()));
+            if (enabled) {
+                try {
+                    serviceManager.ensure(p);
+                    out.put("service", "started");
+                } catch (Exception e) {
+                    out.put("service", "failed");
+                    out.put("serviceMessage", e.getMessage());
+                }
+            }
+        }
         return out;
     }
 
