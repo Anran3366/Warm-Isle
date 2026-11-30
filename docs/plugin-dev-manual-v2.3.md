@@ -1,3 +1,5 @@
+> ⚠️ 已过时：v2.3。现行开发规范见 `plugin-dev-spec.md` v3.0，手册见 `plugin-dev-manual-v5.md` v5.1。
+
 # 暖屿插件开发手册 v2.3（旧版）
 
 > ⚠️ 已被 [v4.0](plugin-dev-manual-v4.md) 取代。新插件请按 v4 的 config / storage / schedules / imports 规则开发；本文仅作历史参考。

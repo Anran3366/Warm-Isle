@@ -1,4 +1,4 @@
-# 暖屿插件开发手册 v5.0
+# 暖屿插件开发手册 v5.1
 
 > **暖屿 Warm Isle** 是一个会记住你的 QQ AI 陪伴机器人。
 >
@@ -6,9 +6,9 @@
 >
 > 协议端：NapCat 与 SnowLuma 是并列的两个 OneBot v11 选择，没有默认主协议端。
 >
-> 本文是 2026-11-30 最新版（v5.0）；v4.1 的 proactive / privacy / requirements / 商店详情仍有效，新增 service runtime（宿主托管容器）与受限 service-agent。
+> 本文是 2026-11-30 最新版（v5.1）；规范条款见 `docs/plugin-dev-spec.md` v3.0，本文讲实现和示例。v4.1 的 proactive / privacy / requirements / 商店详情仍有效，新增 service runtime（宿主托管容器）与受限 service-agent。
 
-## 0  v5.0 新规则（2026-11-30）
+## 0  v5.1 新规则（2026-11-30）
 
 先看这 8 条，后面的章节都按它来：
 
@@ -34,7 +34,7 @@
 
 暖屿的插件不是编译进主程序的 Java 类，而是一个 zip 包：里面放 manifest、说明文档和素材，装上就能用。插件作者不需要拿到主程序源码，也不需要改一行 Java。
 
-插件运行在四种 runtime 之一：data、prompt、hosted、local。前两种由宿主直接执行，后两种由作者或部署者自己提供服务，宿主通过 HTTP 调用。
+插件运行在五种 runtime 之一：data、prompt、hosted、local、service。前两种由宿主直接执行；后三种由作者、部署者或宿主 service-agent 提供服务，宿主通过 HTTP 调用。
 
 ### 1.1  商店是怎么运转的
 
@@ -48,7 +48,7 @@
 
 发布不需要注册账号，也没有作者后台。审核权只在 A：审核接口绑定 A 的内网地址和管理令牌，其他部署拿不到。
 
-### 1.2  四类 runtime 怎么选
+### 1.2  五类 runtime 怎么选
 
 | runtime | 插件在哪跑 | 包里有没有代码 | 适合什么 |
 | --- | --- | --- | --- |
@@ -294,7 +294,7 @@ version 是排他锁：同一个 id + version 已上架后，再次上传会被�
 
 compat.minHostVersion 用于渐进升级：老实例不会在商店里看到装不上的插件。
 
-## 5  四类 runtime
+## 5  五类 runtime
 
 runtime 决定插件在哪执行、宿主怎么把结果交回对话。四类共用同一套 manifest、意图、记忆和权限模型，区别只在执行器。
 
@@ -505,6 +505,7 @@ X-Install-Id: 6f1c2b7e-...
 | 字段 | 规则 |
 | --- | --- |
 | outputs[].kind | audio / image / text |
+| outputs[].text | **宿主不读取**；纯文本用 caption，或 kind=text + dataBase64 |
 | outputs[].url | HTTPS；域名需在 permissions 里；宿主会做 SSRF 校验并限制 15s / 5MB |
 | outputs[].dataBase64 | 小文件可直接内联；音频 ≤1MB，图片 ≤5MB |
 | caption | 必须描述「机器人做了什么」，不能写成用户的事实；宿主加全角括号 |
@@ -521,11 +522,13 @@ X-Install-Id: 6f1c2b7e-...
 ```
 
 ```
-// 纯文本
+// 纯文本：推荐直接 caption
 { "ok": true,
-  "outputs": [{ "kind": "text", "text": "今天适合休息，别硬撑。" }],
-  "caption": "说了一句关心的话" }
+  "caption": "今天适合休息，别硬撑。" }
 ```
+
+> 宿主不读取 `outputs[].text`；需要 `outputs` 形式时用
+> `{"kind":"text","dataBase64":"<文本的 base64>"}`。只返回 `text` 字段会被判 `BAD_OUTPUT`。
 
 ### 5.3.3  异步响应（长任务）
 
@@ -537,7 +540,7 @@ X-Install-Id: 6f1c2b7e-...
 ```
 
 ```
-// 宿主每 2 秒 GET /v1/tasks/t_123，最长 90 秒
+// 宿主每 2 秒 GET /v1/tasks/t_123，默认 90 秒（实例可配到 600 秒）
 { "ok": true, "outputs": [ ... ], "caption": "唱完了" }
 ```
 
@@ -550,7 +553,7 @@ X-Install-Id: 6f1c2b7e-...
 ```
 
 ```
-// 2) 宿主 GET /v1/tasks/t_123（每 2 秒，最长 90 秒）
+// 2) 宿主 GET /v1/tasks/t_123（每 2 秒，默认 90 秒（实例可配到 600 秒））
 { "ok": true,
   "outputs": [{ "kind": "audio", "mime": "audio/mpeg",
                 "durationMs": 32000,
@@ -1818,6 +1821,8 @@ Content-Type: application/json
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
+| v5.1 | 2026-11-30 | 对齐开发规范 v3.0；五种 runtime；修正纯文本输出与异步上限说明 |
+| v5.0 | 2026-11-30 | service runtime、assets、镜像扫描、local→service 迁移 |
 | v1.0 | 2026-11-10 | 首版：四类 runtime、意图、记忆、语音、发布审核、测试清单 |
 
 ## 15  一句话的契约：用户说「我要听歌」
@@ -1988,7 +1993,7 @@ POST http://host.docker.internal:34001/v1/invoke
 ```
 
 ```
-// 宿主每 2 秒轮询 GET /v1/tasks/t_123，最长 90 秒
+// 宿主每 2 秒轮询 GET /v1/tasks/t_123，默认 90 秒（实例可配到 600 秒）
 { "ok": true, "outputs": [{ "kind":"audio", "url":"https://.../a.mp3" }],
   "caption": "唱了《小星星》" }
 ```

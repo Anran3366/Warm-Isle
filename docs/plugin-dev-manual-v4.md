@@ -1,3 +1,5 @@
+> ℹ️ 历史版本：v4.1。现行开发规范见 `plugin-dev-spec.md` v3.0，手册见 `plugin-dev-manual-v5.md` v5.1。
+
 # 暖屿插件开发手册 v4.1
 
 > **暖屿 Warm Isle** 是一个会记住你的 QQ AI 陪伴机器人。
