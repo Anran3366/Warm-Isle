@@ -1449,7 +1449,7 @@ async function loadPending() {
   pendingLoading.value = true
   try {
     const r = await call<any>('/api/store/admin/pending')
-    pending.value = r.items || []
+    pending.value = (r.items || []).map((x: any) => ({ ...x, id: x.submissionId ?? x.id }))
   } catch (e: any) {
     ElMessage.error(e.message || '读取待审列表失败')
   } finally {
