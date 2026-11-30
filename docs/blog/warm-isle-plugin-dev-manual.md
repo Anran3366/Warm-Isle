@@ -1,12 +1,12 @@
 ---
-title: "暖屿插件开发手册 v4.1"
+title: "暖屿插件开发手册 v5.0"
 slug: warm-isle-plugin-dev-manual
 date: 2026-11-30
 tags: [暖屿, 插件开发, 文档, 手册, Java]
-summary: "2026-11-30 最新版：proactive 主动媒体、privacy.ephemeralAudio、requirements、商店详情与包大小。"
+summary: "2026-11-30 最新版：service runtime、受限 service-agent、自动端口/endpoint，以及 proactive/隐私/商店详情。"
 ---
 
-# 暖屿插件开发手册 v4.1
+# 暖屿插件开发手册 v5.0
 
 > **暖屿 Warm Isle** 是一个会记住你的 QQ AI 陪伴机器人。
 >
@@ -14,9 +14,9 @@ summary: "2026-11-30 最新版：proactive 主动媒体、privacy.ephemeralAudio
 >
 > 协议端：NapCat 与 SnowLuma 是并列的两个 OneBot v11 选择，没有默认主协议端。
 >
-> 本文是 2026-11-30 最新版（v4.1）；v4.0 的 config / storage / schedules / imports 仍有效，新增 proactive / privacy / requirements 与商店详情。
+> 本文是 2026-11-30 最新版（v5.0）；v4.1 的 proactive / privacy / requirements / 商店详情仍有效，新增 service runtime（宿主托管容器）与受限 service-agent。
 
-## 0  v4.1 新规则（2026-11-30）
+## 0  v5.0 新规则（2026-11-30）
 
 先看这 8 条，后面的章节都按它来：
 
@@ -34,6 +34,7 @@ summary: "2026-11-30 最新版：proactive 主动媒体、privacy.ephemeralAudio
 | `privacy.ephemeralAudio` | 插件音频只发送，不写宿主 `voices/`（5.9） |
 | `requirements` | 商店详情展示运行环境/体积；写清镜像、模型、内存（5.10） |
 | 商店详情 | 列表「详情」显示环境、最低宿主、本机服务、可配置项（5.10） |
+| `service` | 宿主用受限 service-agent 起容器、自动分配端口、写 endpoint（5.11） |
 
 一句话：**插件声明，宿主执行；作者不写上传接口、不写建表 SQL、不写 Vue。**
 
@@ -63,6 +64,7 @@ summary: "2026-11-30 最新版：proactive 主动媒体、privacy.ephemeralAudio
 | prompt | 宿主代调模型 | 没有，只有模板+数据 | 塔罗、心理测试、写诗 |
 | hosted | 作者的服务器 | 没有，只有 manifest | 需要自己的算力、模型、数据库 |
 | local | 部署者自己起服务 | 没有，只有安装说明 | 必须用本机 GPU / 软件 / 内网环境 |
+| service | 宿主 service-agent 起的容器 | 没有，镜像单独拉 | 需要长驻 HTTP 服务，又不想让部署者填地址 |
 
 > **先选简单的**
 >
@@ -206,7 +208,7 @@ manifest 是插件的身份证，也是宿主和商店做校验的唯一依据�
 | name | 是 | 2–20 字，商店内不重名 |
 | version | 是 | 严格 semver，如 1.2.0 |
 | apiVersion | 是 | 1 / 2 / 3；imports 必须 3；宿主不认识的版本会拒绝 |
-| runtime | 是 | data / prompt / hosted / local |
+| runtime | 是 | data / prompt / hosted / local / service |
 | description | 是 | ≤80 字，进商店列表 |
 | author.name | 是 | 署名；邮箱只在商店后台可见 |
 | license | 是 | SPDX 标识；缺失拒绝上架 |
@@ -220,6 +222,7 @@ manifest 是插件的身份证，也是宿主和商店做校验的唯一依据�
 | voice.strategy | 音频必填 | audio 或 lyrics；没有音频时不能写 |
 | hosted | hosted 必填 | endpoint 必须 HTTPS，且域名在 permissions 里 |
 | local | local 必填 | endpointHint / invoke / setup |
+| service | service 必填 | image / port / health / invoke / memoryMB / cpus（5.11） |
 | prompt | prompt 必填 | system 模板路径、maxTokens、temperature |
 | catalog | data 必填 | 素材表；决定用户说到的名字怎么命中 |
 | config | 否 | 作者定义输入项，后台自动生成表单（5.5） |
@@ -760,7 +763,7 @@ SETUP.md 至少写清：依赖与版本、安装命令、启动命令与端口�
 
 - 如果服务在宿主机、而宿主跑在容器里，部署者通常要填 host.docker.internal 或容器名。
 
-> **v4.1 补充**：商店详情会显示 `endpointHint`，但宿主仍然不会替你启动服务、不会分配端口，地址要部署者填写。服务型 runtime（宿主自动拉镜像/起容器/填地址）在规划中，尚未实现；不要按这个写插件。
+> **v5.0**：`local` 仍然是部署者自己起服务、自己填地址；需要宿主自动起容器/分配端口时用 `service`（5.11），不要用 `local` 假装。
 
 
 > **本地服务不是沙箱**
@@ -1100,6 +1103,63 @@ POST /api/plugins/{id}/imports/{id}/retry
 因此模型/大运行时不要塞进插件 zip。AI 翻唱这类需要 3GB 镜像 + 1GB 模型的服务，按 `local` 型把 `SETUP.md` 和 `requirements` 写清楚；模型/镜像独立分发。宿主当前不会替你启动服务，也不分配端口；地址由部署者填写（`endpointHint` 只是默认值）。
 
 > 服务型 runtime（宿主自动拉镜像/起容器/填地址）在规划中，尚未实现；不要按这个写插件。
+
+### 5.11  service：宿主托管容器（v5.0）
+
+`service` 让宿主用受限的 `service-agent` 启动一个 Docker 容器，自动分配宿主端口、做健康检查，并把 endpoint 写回插件记录。插件包仍然只有 manifest，镜像/模型单独分发。
+
+#### 5.11.1 manifest
+
+```json
+{
+  "schemaVersion": 4,
+  "apiVersion": 3,
+  "runtime": "service",
+  "compat": { "minHostVersion": "1.2.0" },
+  "service": {
+    "image": "ghcr.io/you/cover-studio:0.1",
+    "port": 34001,
+    "health": "/health",
+    "invoke": "/v1/invoke",
+    "memoryMB": 2048,
+    "cpus": 1.5,
+    "env": { "COVER_KEEP_SECONDS": "600" }
+  },
+  "permissions": {
+    "localService": { "allow": true, "reason": "启动本机合成容器" }
+  }
+}
+```
+
+- `service.image` 必须命中部署方 `AGENT_IMAGE_ALLOW` 的前缀；
+- `service.port` 是**容器内**端口，宿主端口由 Docker 随机分配；
+- `service.health` 必须是以 `/` 开头的路径；启动后 agent 轮询通过才返回 endpoint；
+- `memoryMB` 128~4096，`cpus` 0.1~2；agent 还会加 PIDs 上限；
+- 需要 `permissions.localService.allow=true`，启用时会弹权限确认。
+
+#### 5.11.2 宿主/agent 做什么
+
+- 宿主不直接碰 `docker.sock`，只调 `PLUGIN_SERVICE_AGENT_URL`（默认 `http://172.17.0.1:3600`），带 `X-Agent-Token`；
+- agent 只允许白名单镜像；只挂 `/opt/nuanyu-services/<pluginId>:/data`；固定 `CapDrop ALL`、`no-new-privileges`、无 privileged/host network、内存/CPU/PIDs 限制；
+- 启用插件 → `POST /v1/services` → 起容器/健康检查 → `installed_plugins.endpoint` 自动写入；
+- 停用 → 停止容器（若没有其他账号启用）；卸载 → 删除容器；
+- 后台插件详情显示自动地址，不需要手填 `127.0.0.1`/`172.17.0.1`。
+
+#### 5.11.3 与 local 的区别
+
+| | local | service |
+| --- | --- | --- |
+| 谁起服务 | 部署者 | 宿主 service-agent |
+| 地址 | 手填 | 自动分配/写回 |
+| 插件包 | manifest + SETUP | manifest + 镜像引用 |
+| 适合 | 已有服务/GPU/特殊环境 | 标准化 HTTP 服务 |
+
+#### 5.11.4 安全边界
+
+- 插件包仍然不允许任何可执行文件；镜像由作者单独发布，商店审核时**不在商店主机执行**；
+- 部署方必须把镜像前缀加入 `AGENT_IMAGE_ALLOW`，默认只允许 `cover-studio:` / `nuanyu-echo:`；
+- agent 的 token 只给宿主；不要暴露到公网；
+- 镜像里的模型 License 仍由作者/部署者确认。
 
 ## 6  意图与触发
 
