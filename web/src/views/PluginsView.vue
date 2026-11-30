@@ -297,7 +297,7 @@
                 {{ minioStorage.total.objects }} 个 / {{ fmtBytes(minioStorage.total.bytes) }}
               </el-descriptions-item>
               <el-descriptions-item v-for="b in minioStorage.buckets" :key="b.name"
-                                    :label="b.name === 'quarantine' ? '待审/隔离' : '已上架'">
+                                    :label="b.name === 'quarantine' ? '待审/隔离' : b.name === 'assets' ? '模型/资产' : '已上架'">
                 {{ b.objects }} 个 / {{ fmtBytes(b.bytes) }}
               </el-descriptions-item>
             </el-descriptions>
