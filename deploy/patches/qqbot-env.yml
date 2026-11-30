@@ -1,0 +1,3 @@
+# qqbot service environment（合并进 deploy/linux/docker-compose.yml）
+PLUGIN_ASYNC_MAX_SECONDS: "600"   # 翻唱首唱 3~5 分钟，默认 90s 不够
+HOST_VERSION: "1.1.0"            # 插件 proactive / requirements 的最低宿主
