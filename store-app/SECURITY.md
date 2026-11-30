@@ -31,7 +31,8 @@
 - `nuanyu-quarantine`：待审/驳回包；
 - `nuanyu-approved`：审核通过、允许下载的包；
 - 两个桶都是私有的，MinIO 只绑 `127.0.0.1:9000/9001`，不经过 Caddy；
-- 下载接口只从 approved 桶读，未通过审核的包拿不到下载 URL。
+- 下载接口只从 approved 桶读，未通过审核的包拿不到下载 URL；
+- 商店使用专用 MinIO 用户 `storeapp`，策略只允许这两个桶的 List/Get/Put/Delete；root 凭据只用于初始化/运维，不写进商店进程。
 
 ## 4. ClamAV
 
