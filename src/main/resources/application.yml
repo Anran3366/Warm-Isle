@@ -79,7 +79,7 @@ qqbot:
     service-agent:
       url: ${PLUGIN_SERVICE_AGENT_URL:}
       token: ${PLUGIN_SERVICE_AGENT_TOKEN:}
-      timeout-seconds: 120
+      timeout-seconds: 600
     # L3 语义意图召回（L1/L2 未命中时用向量比较 intent.examples，服务不可用自动降级）
     semantic-enabled: ${PLUGIN_SEMANTIC_ENABLED:true}
     semantic-threshold: ${PLUGIN_SEMANTIC_THRESHOLD:0.80}

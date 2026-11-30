@@ -19,7 +19,9 @@ const SCAN_CACHE_DIR = path.join(DATA_DIR, '.trivy-cache')
 const TRIVY_DB = process.env.AGENT_TRIVY_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-db:2'
 const TRIVY_JAVA_DB = process.env.AGENT_TRIVY_JAVA_DB_REPOSITORY || 'ghcr.nju.edu.cn/aquasecurity/trivy-java-db:1'
 const scanCache = new Map()
-const ASSET_ALLOW = (process.env.AGENT_ASSET_ALLOW || 'https://store.mziran.cn/')
+const STORE_PUBLIC = 'https://store.mziran.cn'
+const STORE_INTERNAL = process.env.AGENT_STORE_INTERNAL || 'http://172.17.0.1:3500'
+const ASSET_ALLOW = (process.env.AGENT_ASSET_ALLOW || `${STORE_PUBLIC}/,${STORE_INTERNAL}/`)
   .split(',').map((s) => s.trim()).filter(Boolean)
 const MAX_ASSET_BYTES = 4 * 1024 * 1024 * 1024
 
@@ -145,10 +147,14 @@ async function ensureAssets(dataDir, assets) {
     if (fs.existsSync(dest) && fs.statSync(dest).size === size && (await sha256File(dest)) === sha) {
       continue
     }
-    if (!ASSET_ALLOW.some((prefix) => String(a.url || '').startsWith(prefix))) {
+    let url = String(a.url || '')
+    if (STORE_INTERNAL && url.startsWith(`${STORE_PUBLIC}/`)) {
+      url = STORE_INTERNAL + url.slice(STORE_PUBLIC.length)
+    }
+    if (!ASSET_ALLOW.some((prefix) => url.startsWith(prefix))) {
       throw new Error(`资产 URL 不在允许前缀: ${a.url}`)
     }
-    const res = await fetch(a.url, { signal: AbortSignal.timeout(600_000) })
+    const res = await fetch(url, { signal: AbortSignal.timeout(600_000) })
     if (!res.ok) throw new Error(`资产下载失败 ${res.status}: ${name}`)
     const tmp = `${dest}.tmp`
     const h = crypto.createHash('sha256')
