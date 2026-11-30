@@ -170,7 +170,7 @@ public class PluginGateway {
             output = execute(plugin, decision.action(), decision.params(), qqId);
         } catch (HostedExecutor.PendingTask pending) {
             // 长任务：先回一句「好，等我一下」，再后台轮询；不占消息线程
-            client.sendPrivate(qqId, pending.ackText());
+            client.sendPrivate(qqId, naturalAck(pending.ackText()));
             logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
             scheduleAsync(botId, client, qqId, plugin, decision, pending, audio);
             return true;
@@ -279,16 +279,17 @@ public class PluginGateway {
         try {
             output = execute(plugin, action, actual, qqId);
         } catch (HostedExecutor.PendingTask pending) {
-            client.sendPrivate(qqId, pending.ackText());
+            String ack = naturalAck(pending.ackText());
+            client.sendPrivate(qqId, ack);
             // 主动消息也要进历史：让机器人知道自己说了「我最近学了一首歌…」，别当成用户说的
             try {
-                messages.add(qqId, "assistant", pending.ackText(), "proactive");
+                messages.add(qqId, "assistant", ack, "proactive");
             } catch (Exception e) {
                 log.debug("记录主动消息失败: {}", e.getMessage());
             }
             logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
             scheduleAsync(botId, client, qqId, plugin, decision, pending, audio);
-            return ToolInvoke.ok("任务比较久，已经在后台处理，好了会发过来");
+            return ToolInvoke.delivered("已经在后台处理，好了会发过来");
         } catch (DataExecutor.PluginException e) {
             if (audio) {
                 voiceBudget.release(qqId);
@@ -367,15 +368,16 @@ public class PluginGateway {
             }
             return sent;
         } catch (HostedExecutor.PendingTask pending) {
-            client.sendPrivate(qqId, pending.ackText());
+            String ack = naturalAck(pending.ackText());
+            client.sendPrivate(qqId, ack);
             // 主动消息也要进历史：让机器人知道自己说了「我最近学了一首歌…」，别当成用户说的
             try {
-                messages.add(qqId, "assistant", pending.ackText(), "proactive");
+                messages.add(qqId, "assistant", ack, "proactive");
             } catch (Exception e) {
                 log.debug("记录主动消息失败: {}", e.getMessage());
             }
             logRun(plugin, decision, "pending", null, System.currentTimeMillis() - started);
-            taskRunner.schedule(botId, plugin, pending.taskId(), pending.deadlineMs(),
+            taskRunner.schedule(botId, qqId, plugin, pending.taskId(), pending.deadlineMs(),
                     output -> {
                         boolean sent = false;
                         try {
@@ -421,12 +423,18 @@ public class PluginGateway {
         throw new DataExecutor.PluginException("UNSUPPORTED", "这个能力还没接通");
     }
 
+    private String naturalAck(String ack) {
+        if (ack == null || ack.isBlank()) return "稍等，我弄一下，好了发你。";
+        if (ack.contains("网上找") || ack.contains("找找")) return "好，我找找，练一下唱给你听。";
+        return ack;
+    }
+
     /** 长任务收尾：结果照样「先发后写」，失败只回一句，不刷屏 */
     private void scheduleAsync(long botId, OneBotClient client, long qqId, InstalledPlugin plugin,
                                RouteDecision decision, HostedExecutor.PendingTask pending,
                                boolean audio) {
         long started = System.currentTimeMillis();
-        taskRunner.schedule(botId, plugin, pending.taskId(), pending.deadlineMs(),
+        taskRunner.schedule(botId, qqId, plugin, pending.taskId(), pending.deadlineMs(),
                 output -> {
                     long latency = System.currentTimeMillis() - started;
                     boolean sent;

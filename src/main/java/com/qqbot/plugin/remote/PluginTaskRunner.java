@@ -47,6 +47,7 @@ public class PluginTaskRunner {
         return t;
     });
     private final Map<String, ScheduledFuture<?>> running = new ConcurrentHashMap<>();
+    private final Map<String, String> userTasks = new ConcurrentHashMap<>();
     private final HttpClient http = HttpClient.newBuilder()
             .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(5))
@@ -63,7 +64,7 @@ public class PluginTaskRunner {
      * @param onDone 成功回调
      * @param onFail 失败回调，参数是 (错误码, 用户可见提示)，提示可能为 null
      */
-    public void schedule(long botId, InstalledPlugin plugin, String taskId, long deadlineMs,
+    public void schedule(long botId, long qqId, InstalledPlugin plugin, String taskId, long deadlineMs,
                          Consumer<PluginOutput> onDone, BiConsumer<String, String> onFail) {
         String key = botId + "#" + plugin.pluginId() + "#" + taskId;
         if (running.size() >= MAX_CONCURRENT) {
@@ -131,6 +132,7 @@ public class PluginTaskRunner {
         };
         ScheduledFuture<?> f = scheduler.schedule(poll, POLL_INTERVAL_MS, TimeUnit.MILLISECONDS);
         running.put(key, f);
+        userTasks.put(botId + "#" + qqId, key);
     }
 
     private void scheduleNext(long botId, String key, Runnable poll, long deadlineMs,
@@ -170,6 +172,12 @@ public class PluginTaskRunner {
         if (f != null) {
             f.cancel(false);
         }
+        userTasks.entrySet().removeIf(e -> e.getValue().equals(key));
+    }
+
+    /** 这个用户当前是否有插件长任务在跑；用于避免模型在等待期间编造已完成。 */
+    public boolean isBusy(long botId, long qqId) {
+        return userTasks.containsKey(botId + "#" + qqId);
     }
 
     /** 关停时清理（Spring 生命周期不一定调用，daemon 线程不影响退出） */

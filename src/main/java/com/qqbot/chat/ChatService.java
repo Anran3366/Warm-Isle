@@ -32,19 +32,22 @@ public class ChatService {
     @org.springframework.beans.factory.annotation.Autowired
     private com.qqbot.agent.AgentRunner agent;
     private final com.qqbot.llm.TimeGuard timeGuard;
+    private final com.qqbot.plugin.remote.PluginTaskRunner pluginTaskRunner;
 
     public ChatService(MessageStore messages,
                        UsageStore usage,
                        PromptBuilder promptBuilder,
                        DeepSeekClient llm,
                        BotProperties props,
-                       com.qqbot.llm.TimeGuard timeGuard) {
+                       com.qqbot.llm.TimeGuard timeGuard,
+                       com.qqbot.plugin.remote.PluginTaskRunner pluginTaskRunner) {
         this.messages = messages;
         this.usage = usage;
         this.promptBuilder = promptBuilder;
         this.llm = llm;
         this.props = props;
         this.timeGuard = timeGuard;
+        this.pluginTaskRunner = pluginTaskRunner;
     }
 
     /** 和最近 8 条里说过的话太像时，让它换个说法再生成一次 */
@@ -192,6 +195,12 @@ public class ChatService {
                     userKind == null ? "text" : userKind);
         } catch (Exception e) {
             log.warn("记录用户消息失败: {}", e.getMessage());
+        }
+
+        Long busyBot = com.qqbot.bot.BotContext.get();
+        if (busyBot != null && pluginTaskRunner.isBusy(busyBot, userId)
+                && (userText.contains("唱") || userText.contains("歌"))) {
+            return "还在弄，等我一下，好了发你。";
         }
 
         List<Map<String, String>> prompt = promptBuilder.build(userId, history, userText, gapMinutes, mediaPlan);
