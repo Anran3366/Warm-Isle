@@ -459,6 +459,15 @@ X-Install-Id: <安装 UUID，与 QQ 号无映射>
 
 ---
 
+### 6.4 运维与数据生命周期
+
+- 宿主提供 `GET /api/plugins/{id}/service/status`、`GET .../logs`、`POST .../restart`；
+- 卸载默认保留 `/opt/nuanyu-services/<id>`，只有显式 `purgeData=true` 才删除；插件必须在 README 说明数据位置；
+- 服务页通过宿主 `/api/plugins/{id}/service/` 代理访问，不要求插件把端口暴露公网；
+- 变更 `service.env` / 资源会重建容器；镜像升级建议用 digest，避免同 tag 漂移；
+- 模型资产可删除；删除后引用它的 manifest 会下载失败，作者必须重新上传并更新 URL；
+- 新上架包必须 `schemaVersion: 4`；旧包只保留历史安装，不再接受新提交。
+
 ## 7. 权限、隐私、记忆
 
 ### 7.1 permissions
@@ -597,7 +606,7 @@ X-Install-Id: <安装 UUID，与 QQ 号无映射>
 
 | 版本 | 日期 | 变化 |
 | --- | --- | --- |
-| v3.0 | 2026-11-30 | 对齐 schema 4 / api 3；五类 runtime；service + assets；新 HTTP 契约；分片/续传；安全红线重写 |
+| v3.0 | 2026-11-30 | 对齐 schema 4 / api 3；五类 runtime；service + assets；运维/数据生命周期；新 HTTP 契约；分片/续传；安全红线重写 |
 | v2.3 | 2026-11-06 | 旧版：schema 2、`.wplugin`、runtime 对象、`/invoke` |
 
 ---

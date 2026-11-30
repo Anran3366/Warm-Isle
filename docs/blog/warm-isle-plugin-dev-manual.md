@@ -1274,6 +1274,18 @@ curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart
 - 逻辑在应用层，单片 64MB，总 4GB；不依赖 MinIO multipart API；
 - 下载也支持 Range 续传：agent 保留 `.tmp`，下次从断点继续，最后整体 sha 校验；内网 URL 优先。
 
+### 5.11.9  服务运维与数据生命周期（v5.1）
+
+- `GET /api/plugins/{id}/service/status`：返回 `status` / `image` / `endpoint` / `dataBytes`；
+- `GET /api/plugins/{id}/service/logs`：最近 200 行容器日志；
+- `POST /api/plugins/{id}/service/restart`：重启容器，任务会中断；
+- `DELETE /api/plugins/{id}?purgeData=true`：卸载时同时删 `/opt/nuanyu-services/<id>`；不传默认保留；
+- 后台的「打开服务页」走宿主代理 `/api/plugins/{id}/service/`，HTML 里的 `/v1/*` 会改写成代理前缀，远程浏览器也能上传歌曲；
+- agent 用 `nuanyu.config` 标签记录镜像/环境/资源哈希；env/资源变化会重建容器，数据目录保留；
+- 镜像建议固定 digest；同 tag 但内容变化不会被自动识别；
+- 备份包含 service 用户数据（`input/` 等），默认排除可重新下载的 `models/`、`torch/`、`output/`；
+- 后台「模型/资产」表支持查看/下载/删除；上传会话 24 小时自动清理；新上架包强制 `schemaVersion 4`。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
@@ -1829,7 +1841,7 @@ Content-Type: application/json
 
 | 版本 | 日期 | 说明 |
 | --- | --- | --- |
-| v5.1 | 2026-11-30 | 对齐开发规范 v3.0；五种 runtime；修正纯文本输出与异步上限说明 |
+| v5.1 | 2026-11-30 | 对齐开发规范 v3.0；五种 runtime；服务运维/数据生命周期；修正纯文本输出与异步上限说明 |
 | v5.0 | 2026-11-30 | service runtime、assets、镜像扫描、local→service 迁移 |
 | v1.0 | 2026-11-10 | 首版：四类 runtime、意图、记忆、语音、发布审核、测试清单 |
 
