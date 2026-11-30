@@ -1,6 +1,6 @@
 services:
   minio:
-    image: minio/minio:latest
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
     container_name: nuanyu-minio
     command: server /data --console-address ":9001"
     restart: unless-stopped
@@ -15,7 +15,7 @@ services:
       - /opt/nuanyu-minio/data:/data
 
   clamav:
-    image: clamav/clamav:stable
+    image: clamav/clamav@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
     container_name: nuanyu-clamav
     restart: unless-stopped
     mem_limit: 768m
