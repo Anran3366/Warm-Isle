@@ -6,6 +6,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 /** qqbot 重启后，把「仍被启用」的 service 插件重新 ensure 一遍。 */
@@ -20,6 +21,25 @@ public class ServiceRecovery {
     public ServiceRecovery(PluginRegistry registry, PluginServiceManager manager) {
         this.registry = registry;
         this.manager = manager;
+    }
+
+    /** Docker 重启/外部 recreate 可能改变宿主端口；每分钟把 endpoint 校正回 DB。 */
+    @Scheduled(fixedDelay = 60_000L, initialDelay = 30_000L)
+    public void syncEndpoints() {
+        for (InstalledPlugin p : registry.installed()) {
+            if (p.manifest() == null || !p.manifest().usesService()) continue;
+            boolean enabled = registry.allBotIds().stream().anyMatch(b -> registry.enabled(b, p.pluginId()));
+            if (!enabled) continue;
+            try {
+                String endpoint = manager.status(p.pluginId()).path("endpoint").asText("");
+                if (!endpoint.isBlank() && !endpoint.equals(p.endpoint())) {
+                    registry.setEndpoint(p.pluginId(), endpoint);
+                    log.info("service endpoint 校正 {}: {}", p.pluginId(), endpoint);
+                }
+            } catch (Exception ignored) {
+                // 容器暂时不在时下一轮再试
+            }
+        }
     }
 
     @EventListener(ApplicationReadyEvent.class)
