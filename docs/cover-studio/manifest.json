@@ -1,0 +1,111 @@
+{
+  "schemaVersion": 4,
+  "id": "nuanyu.cover",
+  "name": "AI 翻唱",
+  "version": "1.0.12",
+  "apiVersion": 3,
+  "runtime": "local",
+  "description": "用她的音色翻唱你点的歌，截 30 秒，人声换成赛马娘 MayanoTopGun",
+  "author": {
+    "name": "暖屿"
+  },
+  "license": "MIT",
+  "tags": [
+    "娱乐",
+    "音乐",
+    "本地"
+  ],
+  "compat": {
+    "minHostVersion": "1.1.0"
+  },
+  "intent": {
+    "id": "music.cover",
+    "examples": [
+      "用你的声音唱这首歌",
+      "把这首歌换成你的音色",
+      "翻唱一下这首歌给我听",
+      "这首歌你用你的声音唱",
+      "给我来一段你的翻唱",
+      "再唱一遍",
+      "再唱一次",
+      "唱首歌",
+      "来一首",
+      "想听你唱"
+    ]
+  },
+  "actions": [
+    {
+      "name": "sing",
+      "description": "从本机曲库选歌，截 30 秒用她的音色翻唱。用户点到任何歌名都必须先调用本工具；曲库没有时插件会返回可唱列表，绝对不要自己编造「唱了」。",
+      "params": {
+        "song": {
+          "type": "string",
+          "required": false,
+          "description": "歌名，可写成《歌名》；不写就用曲库第一首",
+          "pattern": "《([^》]{1,30})》"
+        }
+      },
+      "returns": [
+        "audio"
+      ],
+      "timeoutMs": 15000
+    },
+    {
+      "name": "proactive",
+      "description": "主动挑一首歌翻唱 30 秒，供宿主主动消息调用",
+      "params": {},
+      "returns": [
+        "audio"
+      ],
+      "timeoutMs": 15000
+    }
+  ],
+  "voice": {
+    "strategy": "audio"
+  },
+  "local": {
+    "endpointHint": "http://172.17.0.1:34001",
+    "health": "/health",
+    "invoke": "/v1/invoke",
+    "setup": "SETUP.md",
+    "requires": [
+      {
+        "name": "Docker",
+        "hint": "24+"
+      },
+      {
+        "name": "CPU",
+        "hint": "2 核 / 3G 内存"
+      }
+    ]
+  },
+  "permissions": {
+    "localService": {
+      "allow": true,
+      "reason": "连接本机的 cover-studio 推理服务，音频不出内网"
+    },
+    "memory": {
+      "write": true
+    }
+  },
+  "memory": {
+    "policy": "episodic",
+    "type": "relation",
+    "keyTemplate": "唱过:{song}",
+    "valueTemplate": "给她翻了《{song}》，{duration} 秒",
+    "importance": 0.85
+  },
+  "quota": {
+    "perUserPerDay": 50,
+    "globalPerHour": 30
+  },
+  "privacy": {
+    "ephemeralAudio": true
+  },
+  "proactive": {
+    "action": "proactive",
+    "cooldownHours": 72
+  },
+  "icon": "icon.svg",
+  "requirements": "需要 Docker；镜像约 3GB，模型/索引约 1GB，建议 4GB 内存；首次使用在「已安装 → 插件详情」填写服务地址。"
+}
