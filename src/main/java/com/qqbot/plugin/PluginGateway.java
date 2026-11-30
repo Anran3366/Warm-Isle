@@ -28,6 +28,7 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
@@ -336,15 +337,26 @@ public class PluginGateway {
      * 支持同步结果和 pending 长任务，复用与点歌完全相同的发送/历史/记忆链路。
      */
     public boolean invokeProactive(long botId, long qqId, InstalledPlugin plugin, String action) {
+        return invokeProactive(botId, qqId, plugin, action, Map.of());
+    }
+
+    public boolean invokeProactive(long botId, long qqId, InstalledPlugin plugin, String action,
+                                   Map<String, String> params) {
         OneBotClient client = registry.get(botId);
         if (client == null) {
             return false;
         }
+        Map<String, String> p = params == null ? Map.of() : params;
+        // plugin_runs 不落引子原文，只留场合
+        Map<String, String> logParams = new LinkedHashMap<>();
+        if (p.containsKey("occasion")) {
+            logParams.put("occasion", p.get("occasion"));
+        }
         RouteDecision decision = new RouteDecision(RouteDecision.Kind.EXECUTE,
-                plugin, action, Map.of(), 1.0, null);
+                plugin, action, logParams, 1.0, null);
         long started = System.currentTimeMillis();
         try {
-            PluginOutput output = execute(plugin, action, Map.of(), qqId);
+            PluginOutput output = execute(plugin, action, p, qqId);
             boolean sent = send(client, qqId, output);
             if (sent) {
                 recordHistory(qqId, output, plugin);
@@ -376,10 +388,10 @@ public class PluginGateway {
                         } catch (Exception e) {
                             log.warn("主动插件媒体发送异常: {}", e.getMessage());
                         }
-                        logRun(plugin, decision, sent ? "ok" : "error",
+                        finishPending(plugin, sent ? "ok" : "error",
                                 sent ? null : "SEND_FAILED", System.currentTimeMillis() - started);
                     },
-                    (code, hint) -> logRun(plugin, decision, "error", code,
+                    (code, hint) -> finishPending(plugin, "error", code,
                             System.currentTimeMillis() - started));
             return true;
         } catch (DataExecutor.PluginException e) {
@@ -430,13 +442,13 @@ public class PluginGateway {
                         quota.release(qqId, plugin.manifest());
                         breaker.failure(plugin.pluginId());
                         client.sendPrivate(qqId, "这次没发出去，等下再试试。");
-                        logRun(plugin, decision, "error", "SEND_FAILED", latency);
+                        finishPending(plugin, "error", "SEND_FAILED", latency);
                         return;
                     }
                     breaker.success(plugin.pluginId());
                     recordHistory(qqId, output, plugin);
                     memoryWriter.write(qqId, plugin.pluginId(), plugin.manifest(), output.memoryVars());
-                    logRun(plugin, decision, "ok", null, latency);
+                    finishPending(plugin, "ok", null, latency);
                 },
                 (code, hint) -> {
                     if (audio) {
@@ -450,7 +462,7 @@ public class PluginGateway {
                     if (message != null) {
                         client.sendPrivate(qqId, message);
                     }
-                    logRun(plugin, decision, "error", code, System.currentTimeMillis() - started);
+                    finishPending(plugin, "error", code, System.currentTimeMillis() - started);
                 });
     }
 
@@ -546,6 +558,21 @@ public class PluginGateway {
     /** 这几类失败才计熔断；作者的业务错误（参数不对、没这个资源、限流）不该拖垮插件 */
     private static boolean countsForBreaker(String code) {
         return "UNAVAILABLE".equals(code) || "TIMEOUT".equals(code) || "INTERNAL".equals(code);
+    }
+
+    /** 异步任务收尾：把发起时那条 pending 更新成 ok/error，而不是再插一行 */
+    private void finishPending(InstalledPlugin plugin, String status, String errorCode, long latencyMs) {
+        String sql = "UPDATE plugin_runs SET status=?, error_code=?, latency_ms=? WHERE id=("
+                + "SELECT id FROM plugin_runs WHERE plugin_id=? AND status='pending' ORDER BY id DESC LIMIT 1)";
+        try (Connection c = db.open(); PreparedStatement ps = c.prepareStatement(sql)) {
+            ps.setString(1, status);
+            ps.setString(2, errorCode);
+            ps.setLong(3, latencyMs);
+            ps.setString(4, plugin.pluginId());
+            ps.executeUpdate();
+        } catch (Exception e) {
+            log.debug("更新 plugin_runs 失败: {}", e.getMessage());
+        }
     }
 
     /** plugin_runs 只记匿名运行信息，不落 QQ 号 */

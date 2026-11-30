@@ -20,3 +20,12 @@
 
 - 新字段旧宿主会忽略；插件需声明 `compat.minHostVersion: "1.1.0"`。
 - `recordHistory` 的 ack 记录用于让模型知道自己说过「我最近学了一首歌…」。
+
+## 情绪/生日引子（1.1.0 增补）
+
+- `ProactiveComposer.composeSongIntro(qqId, occasion)`：结合最近用户消息，用 LLM 生成 1-2 句引子。
+- `ProactivePluginService.detectOccasion`：最近 10 条用户消息含「生日」→ birthday；含难过/累/哭等 → sad；否则 random。
+- `invokeProactive` 新增 params：`lead`、`occasion`、`song_hint`（生日传「生日快乐」；曲库有同名歌就用本地，否则热歌榜）。
+- `plugin_runs.params` 只落 `occasion`，不落引子原文。
+- `finishPending`：异步任务收尾把 pending 行更新为 ok/error，不再重复插行。
+- 调试接口：`POST /api/proactive/plugin/test?qqId=&pluginId=&occasion=birthday&lead=...`。

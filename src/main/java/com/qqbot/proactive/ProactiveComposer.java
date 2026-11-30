@@ -105,6 +105,55 @@ public class ProactiveComposer {
         return scheduledFallback(kind, last);
     }
 
+    /** 主动唱歌的引子：结合最近用户消息和场合生成一句，不选歌。 */
+    public String composeSongIntro(long qqId, String occasion) {
+        String context = songContext(qqId);
+        String flavor = switch (occasion == null ? "" : occasion) {
+            case "birthday" -> "用户今天过生日";
+            case "sad" -> "用户最近难过/累/不开心";
+            default -> "普通日常";
+        };
+        String prompt = props.getPersona().getPrompt()
+                + "\n现在你要主动给用户唱一首歌。场合：" + flavor + "。\n最近用户消息：\n" + context
+                + """
+
+                硬性要求：
+                1. 只输出 1-2 句中文，像微信随口说的。
+                2. 生日要先说「生日快乐」，难过要先安慰，日常自然地说最近学了首歌。
+                3. 不要提歌名，不要解释，不要引号，40 字以内。
+                """;
+        try {
+            LlmResult r = llm.chat(List.of(
+                    Map.of("role", "system", "content", prompt),
+                    Map.of("role", "user", "content", "直接输出这句话。")), 0.9, 80);
+            String text = sanitize(r.content() == null ? "" : r.content());
+            if (!text.isBlank() && !ProactiveGuard.bad(text)) {
+                if ("birthday".equals(occasion) && !text.contains("生日")) {
+                    return "今天是你的生日，生日快乐呀。" + text;
+                }
+                return text;
+            }
+        } catch (Exception e) {
+            log.warn("生成唱歌引子失败: {}", e.getMessage());
+        }
+        return switch (occasion == null ? "" : occasion) {
+            case "birthday" -> "今天是你的生日，生日快乐呀。给你唱一首歌。";
+            case "sad" -> "看你今天有点低落，给你唱首歌，陪你一会儿。";
+            default -> "我最近学了一首歌，唱给你听。";
+        };
+    }
+
+    private String songContext(long qqId) {
+        StringBuilder sb = new StringBuilder();
+        for (ChatMessage m : messages.recent(qqId, 8)) {
+            if ("user".equals(m.role()) && m.content() != null && !m.content().isBlank()) {
+                sb.append("用户：").append(m.content().replace("\n", " ")).append("\n");
+            }
+        }
+        String s = sb.toString().trim();
+        return s.length() > 800 ? s.substring(s.length() - 800) : s;
+    }
+
     private String scheduledPrompt(String kind, String situation) {
         String style = switch (kind) {
             case "morning" -> "早安问候";

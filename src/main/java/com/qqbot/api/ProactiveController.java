@@ -4,6 +4,7 @@ import com.qqbot.proactive.Followup;
 import com.qqbot.plugin.PluginGateway;
 import com.qqbot.plugin.registry.InstalledPlugin;
 import com.qqbot.plugin.registry.PluginRegistry;
+import com.qqbot.proactive.ProactiveComposer;
 import com.qqbot.proactive.ProactiveService;
 import com.qqbot.proactive.ProactiveState;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,19 +25,23 @@ public class ProactiveController {
     private final ProactiveService service;
     private final PluginGateway pluginGateway;
     private final PluginRegistry pluginRegistry;
+    private final ProactiveComposer composer;
 
     public ProactiveController(ProactiveService service, PluginGateway pluginGateway,
-                               PluginRegistry pluginRegistry) {
+                               PluginRegistry pluginRegistry, ProactiveComposer composer) {
         this.service = service;
         this.pluginGateway = pluginGateway;
         this.pluginRegistry = pluginRegistry;
+        this.composer = composer;
     }
 
     /** 调试用：立刻让某个插件的 proactive action 走一次主动媒体链路。 */
     @PostMapping("/plugin/test")
     public Map<String, Object> pluginTest(@RequestParam long qqId,
                                           @RequestParam String pluginId,
-                                          @RequestParam(defaultValue = "1") long botId) {
+                                          @RequestParam(defaultValue = "1") long botId,
+                                          @RequestParam(required = false) String occasion,
+                                          @RequestParam(required = false) String lead) {
         InstalledPlugin p = pluginRegistry.find(pluginId);
         if (p == null || p.manifest() == null) {
             return Map.of("ok", false, "message", "插件未安装");
@@ -45,7 +50,20 @@ public class ProactiveController {
             return Map.of("ok", false, "message", "插件没有声明 proactive");
         }
         String action = p.manifest().proactive().action();
-        boolean sent = pluginGateway.invokeProactive(botId, qqId, p, action);
+        Map<String, String> params = new LinkedHashMap<>();
+        if ((lead == null || lead.isBlank()) && occasion != null && !occasion.isBlank()) {
+            lead = composer.composeSongIntro(qqId, occasion);
+        }
+        if (lead != null && !lead.isBlank()) {
+            params.put("lead", lead);
+        }
+        if (occasion != null && !occasion.isBlank()) {
+            params.put("occasion", occasion);
+        }
+        if ("birthday".equals(occasion)) {
+            params.put("song_hint", "生日快乐");
+        }
+        boolean sent = pluginGateway.invokeProactive(botId, qqId, p, action, params);
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("ok", sent);
         body.put("pluginId", pluginId);
