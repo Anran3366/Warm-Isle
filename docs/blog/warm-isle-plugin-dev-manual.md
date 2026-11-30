@@ -1077,6 +1077,8 @@ POST /api/plugins/{id}/imports/{id}/retry
 
 ### 5.10  商店详情与包大小（v4.1）
 
+商店审核页有「对象存储（MinIO）」卡片：显示 quarantine/approved 两个桶的对象数、总大小和最近对象，不用登录 MinIO 控制台。
+
 商店列表每行有「详情」，打开后显示：
 
 - 运行环境：`requirements`

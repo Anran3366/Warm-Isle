@@ -365,6 +365,11 @@ public class PluginStoreController {
         return adminJson("GET", "/api/v1/admin/pending", null, null);
     }
 
+    @GetMapping("/admin/storage")
+    public Map<String, Object> adminStorage() {
+        return adminJson("GET", "/api/v1/admin/storage", null, null);
+    }
+
     @PostMapping("/admin/review/{id}")
     public Map<String, Object> adminReview(@PathVariable long id,
                                            @RequestBody(required = false) Map<String, Object> body) {

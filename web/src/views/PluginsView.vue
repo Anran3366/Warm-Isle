@@ -285,6 +285,45 @@
       </el-tab-pane>
 
       <el-tab-pane v-if="storeStatus.canReview" label="上架审核" name="review">
+        <section class="card" style="margin-bottom:14px">
+          <div class="card-head">
+            <h3>对象存储（MinIO）</h3>
+            <el-button size="small" :loading="minioLoading" @click="loadMinioStorage">刷新</el-button>
+          </div>
+          <div v-if="minioLoading" class="muted">读取中…</div>
+          <template v-else-if="minioStorage?.ok">
+            <el-descriptions :column="3" border size="small">
+              <el-descriptions-item label="总计">
+                {{ minioStorage.total.objects }} 个 / {{ fmtBytes(minioStorage.total.bytes) }}
+              </el-descriptions-item>
+              <el-descriptions-item v-for="b in minioStorage.buckets" :key="b.name"
+                                    :label="b.name === 'quarantine' ? '待审/隔离' : '已上架'">
+                {{ b.objects }} 个 / {{ fmtBytes(b.bytes) }}
+              </el-descriptions-item>
+            </el-descriptions>
+            <el-table :data="minioStorage.items" size="small" max-height="260" style="margin-top:10px">
+              <el-table-column label="桶" width="100">
+                <template #default="{ row }">
+                  <el-tag size="small" :type="row.bucket === 'approved' ? 'success' : 'warning'">
+                    {{ row.bucket }}
+                  </el-tag>
+                </template>
+              </el-table-column>
+              <el-table-column prop="key" label="对象" min-width="220" show-overflow-tooltip />
+              <el-table-column label="大小" width="90">
+                <template #default="{ row }">{{ fmtBytes(row.size) }}</template>
+              </el-table-column>
+              <el-table-column label="时间" width="160">
+                <template #default="{ row }">{{ fmtTime(row.lastModified) }}</template>
+              </el-table-column>
+            </el-table>
+            <p class="muted" style="margin:8px 0 0">
+              最近 {{ minioStorage.items.length }} 个对象；完整列表可刷新查看。
+            </p>
+          </template>
+          <el-alert v-else type="warning" :closable="false" title="MinIO 未启用或统计失败" />
+        </section>
+
         <section class="card">
           <div class="card-head">
             <h3>待审核</h3>
@@ -1092,7 +1131,10 @@ function fmtBytes(n?: number): string {
 }
 
 function onTabChange(name: string | number) {
-  if (name === 'review') loadPending()
+  if (name === 'review') {
+    loadPending()
+    loadMinioStorage()
+  }
 }
 
 function setPublishFile(file: File | null) {
@@ -1146,6 +1188,20 @@ async function doPublish() {
   }
 }
 
+const minioStorage = ref<any>(null)
+const minioLoading = ref(false)
+
+async function loadMinioStorage() {
+  minioLoading.value = true
+  try {
+    minioStorage.value = await call<any>('/api/store/admin/storage')
+  } catch (e: any) {
+    minioStorage.value = { ok: false, error: e.message }
+  } finally {
+    minioLoading.value = false
+  }
+}
+
 async function loadPending() {
   if (!storeStatus.value.canReview) return
   pendingLoading.value = true
@@ -1172,6 +1228,7 @@ async function reviewItem(row: any, action: 'approve' | 'reject') {
     })
     ElMessage.success(`已${label}`)
     loadPending()
+    loadMinioStorage()
   } catch (e: any) {
     if (e !== 'cancel') ElMessage.error(e.message || `${label}失败`)
   }
