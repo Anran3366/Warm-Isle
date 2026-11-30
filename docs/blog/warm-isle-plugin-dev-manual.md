@@ -1231,6 +1231,8 @@ curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=mode
 - 宿主启用时自动拉镜像、下模型、起容器、健康检查、写 endpoint；
 - 插件详情显示「模型/资产 8 个 · 1.01 GB」和「打开服务页（上传想唱的歌）」；
 - 热歌搜索不需要上传；指定歌在服务页上传 mp3 后即可；
+- **sing 本地没有时会联网搜索网易云预览**：精确歌名优先，原版不可用才退到同名的可唱版本；
+- proactive 仍走热榜；sing 和 proactive 都会截 30 秒，不下载整首。
 - 1.0.13 仍保留在商店，可回滚；回滚时旧 local 服务需重新启动。
 
 实测：assets 下载走内网约 8.8 秒，`/health` 显示 `songs:1`，`/try sing` 产出 30 秒 128kbps mp3（470KB）。
