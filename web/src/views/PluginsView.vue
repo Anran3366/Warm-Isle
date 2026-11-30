@@ -405,6 +405,9 @@
             {{ storePreview.manifest?.returnsAudio ? '会发语音条' : '不发语音' }}
           </el-descriptions-item>
           <el-descriptions-item label="包大小">{{ fmtBytes(storePreview.size) }}</el-descriptions-item>
+          <el-descriptions-item v-if="storeAssetsBytes" label="模型资产">
+            {{ fmtBytes(storeAssetsBytes) }}
+          </el-descriptions-item>
           <el-descriptions-item v-if="storePreview.changelog" label="更新说明">
             <pre class="changelog">{{ storePreview.changelog }}</pre>
           </el-descriptions-item>
@@ -1143,6 +1146,12 @@ function storeUpgrade(row: any): any {
 }
 const storeLoading = ref(false)
 const storePreviewVisible = ref(false)
+const storeAssetsBytes = computed(() =>
+  (storePreview.value?.manifest?.service?.assets || []).reduce(
+    (n: number, a: any) => n + (a.size || 0),
+    0,
+  ),
+)
 const storePreview = ref<any>(null)
 const storeInstalling = ref(false)
 
