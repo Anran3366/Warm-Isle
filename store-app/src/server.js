@@ -61,6 +61,24 @@ const assetUpload = multer({
   limits: { fileSize: 2 * 1024 * 1024 * 1024, files: 1 },
 })
 
+const chunkUpload = multer({
+  storage: multer.diskStorage({
+    destination: (_req, _file, cb) => cb(null, path.join(DATA_DIR, 'tmp')),
+    filename: (_req, _file, cb) =>
+      cb(null, `chunk-${Date.now()}-${crypto.randomBytes(6).toString('hex')}`),
+  }),
+  limits: { fileSize: 64 * 1024 * 1024, files: 1 },
+})
+
+const UPLOAD_DIR = path.join(DATA_DIR, 'uploads')
+fs.mkdirSync(UPLOAD_DIR, { recursive: true })
+
+function uploadSession(id) {
+  if (!/^[a-f0-9]{24}$/.test(String(id || ''))) return null
+  const dir = path.join(UPLOAD_DIR, String(id))
+  return fs.existsSync(dir) ? dir : null
+}
+
 function sha256File(file) {
   return new Promise((resolve, reject) => {
     const h = crypto.createHash('sha256')
@@ -477,6 +495,125 @@ app.get('/api/v1/admin/storage', requireAdmin, async (_req, res) => {
     console.error('[store] MinIO 统计失败:', e.message)
     fail(res, 503, [err('storage', 'STATS_FAILED', '对象存储统计失败: ' + e.message)])
   }
+})
+
+app.post('/api/v1/admin/assets/:pluginId/multipart/init', requireAdmin, (req, res) => {
+  const pluginId = String(req.params.pluginId || '')
+  const name = String(req.body?.name || '')
+  const size = Number(req.body?.size || 0)
+  const sha256 = String(req.body?.sha256 || '').toLowerCase()
+  if (!/^[a-z0-9][a-z0-9._-]{2,48}$/.test(pluginId)) {
+    return fail(res, 400, [err('pluginId', 'BAD_PLUGIN_ID', 'pluginId 不合法')])
+  }
+  if (!/^[A-Za-z0-9._/-]{1,200}$/.test(name) || name.includes('..') || name.startsWith('/')) {
+    return fail(res, 400, [err('name', 'BAD_ASSET_NAME', 'name 必须是不含 .. 的相对路径')])
+  }
+  if (!Number.isInteger(size) || size <= 0 || size > 4 * 1024 * 1024 * 1024) {
+    return fail(res, 400, [err('size', 'BAD_ASSET_SIZE', 'size 需在 1–4GB')])
+  }
+  if (!/^[a-f0-9]{64}$/.test(sha256)) {
+    return fail(res, 400, [err('sha256', 'BAD_ASSET_SHA', 'sha256 必须是 64 位十六进制')])
+  }
+  const uploadId = crypto.randomBytes(12).toString('hex')
+  const dir = path.join(UPLOAD_DIR, uploadId)
+  fs.mkdirSync(dir, { recursive: true })
+  fs.writeFileSync(path.join(dir, 'meta.json'), JSON.stringify({ pluginId, name, size, sha256, at: now() }))
+  res.json({ ok: true, uploadId, chunkSize: 64 * 1024 * 1024 })
+})
+
+app.put('/api/v1/admin/assets/:pluginId/multipart/part', requireAdmin, chunkUpload.single('chunk'),
+  (req, res) => {
+    const pluginId = String(req.params.pluginId || '')
+    const uploadId = String(req.query.uploadId || '')
+    const partNumber = Number(req.query.partNumber || 0)
+    const dir = uploadSession(uploadId)
+    if (!dir) {
+      if (req.file) fs.unlink(req.file.path, () => {})
+      return fail(res, 404, [err('uploadId', 'SESSION_NOT_FOUND', '上传会话不存在或已过期')])
+    }
+    const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'))
+    if (meta.pluginId !== pluginId) {
+      if (req.file) fs.unlink(req.file.path, () => {})
+      return fail(res, 403, [err('pluginId', 'PLUGIN_MISMATCH', '上传会话不属于该插件')])
+    }
+    if (!Number.isInteger(partNumber) || partNumber < 1 || partNumber > 10000) {
+      if (req.file) fs.unlink(req.file.path, () => {})
+      return fail(res, 400, [err('partNumber', 'BAD_PART', 'partNumber 需在 1–10000')])
+    }
+    if (!req.file) return fail(res, 400, [err('chunk', 'MISSING_CHUNK', '缺少分片文件')])
+    const dest = path.join(dir, `${partNumber}.part`)
+    try {
+      fs.copyFileSync(req.file.path, dest)
+      fs.unlink(req.file.path, () => {})
+      res.json({ ok: true, partNumber, size: req.file.size })
+    } catch (e) {
+      fs.unlink(req.file.path, () => {})
+      fail(res, 503, [err('chunk', 'PART_SAVE_FAILED', '分片保存失败: ' + e.message)])
+    }
+  })
+
+app.get('/api/v1/admin/assets/:pluginId/multipart/status', requireAdmin, (req, res) => {
+  const uploadId = String(req.query.uploadId || '')
+  const dir = uploadSession(uploadId)
+  if (!dir) return fail(res, 404, [err('uploadId', 'SESSION_NOT_FOUND', '上传会话不存在或已过期')])
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'))
+  const parts = fs.readdirSync(dir)
+    .filter((f) => /^\d+\.part$/.test(f))
+    .map((f) => ({ partNumber: Number(f.split('.')[0]), size: fs.statSync(path.join(dir, f)).size }))
+    .sort((a, b) => a.partNumber - b.partNumber)
+  res.json({ ok: true, uploadId, ...meta, parts })
+})
+
+app.post('/api/v1/admin/assets/:pluginId/multipart/complete', requireAdmin, async (req, res) => {
+  const uploadId = String(req.body?.uploadId || '')
+  const dir = uploadSession(uploadId)
+  if (!dir) return fail(res, 404, [err('uploadId', 'SESSION_NOT_FOUND', '上传会话不存在或已过期')])
+  const meta = JSON.parse(fs.readFileSync(path.join(dir, 'meta.json'), 'utf8'))
+  const partFiles = fs.readdirSync(dir).filter((f) => /^\d+\.part$/.test(f))
+  const numbers = partFiles.map((f) => Number(f.split('.')[0])).sort((a, b) => a - b)
+  const max = numbers.length ? numbers[numbers.length - 1] : 0
+  if (!max || numbers.length !== max || numbers[0] !== 1) {
+    return fail(res, 409, [err('parts', 'PARTS_INCOMPLETE', `分片不连续：收到 ${numbers.join(',') || '无'}`)])
+  }
+  const merged = path.join(dir, 'merged.bin')
+  const out = fs.createWriteStream(merged)
+  try {
+    for (const n of numbers) {
+      const buf = fs.readFileSync(path.join(dir, `${n}.part`))
+      out.write(buf)
+    }
+    out.end()
+    await new Promise((resolve, reject) => {
+      out.on('finish', resolve)
+      out.on('error', reject)
+    })
+    const size = fs.statSync(merged).size
+    if (size !== meta.size) throw new Error(`大小不一致 ${size}/${meta.size}`)
+    const sha = await sha256File(merged)
+    if (sha !== meta.sha256) throw new Error(`sha256 不一致 ${sha}`)
+    const key = `${meta.pluginId}/${meta.name}`
+    await putAssetFile(key, merged, { 'X-Sha256': sha })
+    const info = db.prepare(
+      'INSERT INTO assets(plugin_id, name, size, sha256, bucket, object_key, created_at) VALUES (?,?,?,?,?,?,?)',
+    ).run(meta.pluginId, meta.name, size, sha, 'nuanyu-assets', key, now())
+    const id = Number(info.lastInsertRowid)
+    fs.rmSync(dir, { recursive: true, force: true })
+    res.json({
+      ok: true, id, pluginId: meta.pluginId, name: meta.name, size, sha256: sha,
+      url: `${PUBLIC_BASE}/api/v1/assets/${id}`,
+    })
+  } catch (e) {
+    fs.rmSync(dir, { recursive: true, force: true })
+    console.error('[store] 分片合并失败:', e.message)
+    fail(res, 422, [err('parts', 'MERGE_FAILED', '分片合并失败: ' + e.message)])
+  }
+})
+
+app.delete('/api/v1/admin/assets/:pluginId/multipart', requireAdmin, (req, res) => {
+  const uploadId = String(req.query.uploadId || '')
+  const dir = uploadSession(uploadId)
+  if (dir) fs.rmSync(dir, { recursive: true, force: true })
+  res.json({ ok: true })
 })
 
 app.post('/api/v1/admin/assets/:pluginId', requireAdmin, assetUpload.single('file'), async (req, res) => {

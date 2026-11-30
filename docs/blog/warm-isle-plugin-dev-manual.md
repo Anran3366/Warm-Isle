@@ -1216,7 +1216,7 @@ curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=mode
 #### 当前限制
 
 - 商店上传接口单文件上限 2GB，走磁盘流式，不占 Node 内存；
-- **分片上传/断点续传还没做**，超大模型建议拆文件或用 MinIO 客户端直传；
+- 分片上传/断点续传见 5.11.8（应用层，单片 64MB）；下载断点续传还没做；
 - 资产上传只对商店所有者开放（`X-Admin-Token`），不做公开写入。
 
 ### 5.11.7  local → service 迁移（cover 2.0.0）
@@ -1240,6 +1240,36 @@ curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=mode
 4. 用测试插件 ID 先跑通（不动线上插件）；
 5. 再升级正式 ID，保留上一版包和旧服务启动命令；
 6. 确认 `/health`、真实 invoke、proactive 都正常后再停旧服务。
+
+### 5.11.8  分片上传 / 断点续传（v5.0）
+
+大模型可以分片传，断了只补缺的片：
+
+```bash
+# 1. 初始化（返回 uploadId）
+curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart/init" \
+  -H "X-Admin-Token: <token>" -H "Content-Type: application/json" \
+  -d '{"name":"models/big.pth","size":104857600,"sha256":"..."}'
+
+# 2. 传分片（1 开始，单片 <=64MB）
+curl -X PUT "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart/part?uploadId=<id>&partNumber=1" \
+  -H "X-Admin-Token: <token>" -F "chunk=@part1.bin"
+
+# 3. 断点后查已收到的片
+curl "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart/status?uploadId=<id>" \
+  -H "X-Admin-Token: <token>"
+
+# 4. 补齐后合并
+curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart/complete" \
+  -H "X-Admin-Token: <token>" -H "Content-Type: application/json" \
+  -d '{"uploadId":"<id>"}'
+```
+
+- 分片存 `<store-data>/uploads/<uploadId>/`，complete 时按编号合并、校验总大小和 sha256；
+- 缺片/编号不连续返回 `409 PARTS_INCOMPLETE`；
+- 中断可 `DELETE .../multipart?uploadId=` 清理；
+- 逻辑在应用层，单片 64MB，总 4GB；不依赖 MinIO multipart API；
+- **下载断点续传还没做**，agent 目前整文件下载 + sha 校验；超大模型可用内网 URL 提高速度。
 
 ## 6  意图与触发
 
