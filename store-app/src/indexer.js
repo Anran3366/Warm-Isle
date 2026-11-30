@@ -62,6 +62,7 @@ export function rebuildIndex() {
       updatedAt: (p.updated_at || '').slice(0, 10),
       sha256: latest.sha256,
       size: latest.size,
+      assetsBytes: (manifest.service?.assets || []).reduce((n, a) => n + (Number(a.size) || 0), 0),
       changelog: latest.changelog ? String(latest.changelog).slice(0, 4000) : null,
     })
   }
