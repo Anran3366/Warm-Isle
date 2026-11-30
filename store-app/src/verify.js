@@ -33,6 +33,64 @@ function isSafeEntryPath(p) {
   return true
 }
 
+
+/** 可执行文件魔数：不看扩展名，先看内容 */
+const EXEC_MAGIC = [
+  ['ELF', Buffer.from('7f454c46', 'hex')],
+  ['PE', Buffer.from('4d5a', 'hex')],
+  ['Mach-O', Buffer.from('feedface', 'hex')],
+  ['Mach-O64', Buffer.from('feedfacf', 'hex')],
+  ['Mach-O-LE', Buffer.from('cefaedfe', 'hex')],
+  ['Mach-O64-LE', Buffer.from('cffaedfe', 'hex')],
+  ['JavaClass/FatMach', Buffer.from('cafebabe', 'hex')],
+  ['shebang', Buffer.from('2321', 'hex')],
+  ['nested-zip', Buffer.from('504b0304', 'hex')],
+  ['rar', Buffer.from('52617221', 'hex')],
+  ['7z', Buffer.from('377abcaf271c', 'hex')],
+]
+
+function executableMagic(head) {
+  if (!head || head.length < 2) return null
+  for (const [name, sig] of EXEC_MAGIC) {
+    if (head.length >= sig.length && head.subarray(0, sig.length).equals(sig)) return name
+  }
+  return null
+}
+
+function expectedMagic(ext, head) {
+  const h = head || Buffer.alloc(0)
+  const ascii = (s) => h.subarray(0, s.length).toString('latin1') === s
+  switch (ext) {
+    case '.png': return h.subarray(0, 8).equals(Buffer.from('89504e470d0a1a0a', 'hex')) ? null : 'PNG'
+    case '.jpg':
+    case '.jpeg': return h.length >= 3 && h[0] === 0xff && h[1] === 0xd8 && h[2] === 0xff ? null : 'JPEG'
+    case '.gif': return ascii('GIF8') ? null : 'GIF'
+    case '.webp': return ascii('RIFF') && h.subarray(8, 12).toString('latin1') === 'WEBP' ? null : 'WEBP'
+    case '.wav': return ascii('RIFF') ? null : 'WAV'
+    case '.mp3': return (ascii('ID3') || (h[0] === 0xff && (h[1] & 0xe0) === 0xe0)) ? null : 'MP3'
+    case '.ogg': return ascii('OggS') ? null : 'OGG'
+    case '.flac': return ascii('fLaC') ? null : 'FLAC'
+    case '.m4a': return h.subarray(4, 8).toString('latin1') === 'ftyp' ? null : 'M4A'
+    case '.woff': return ascii('wOFF') ? null : 'WOFF'
+    case '.woff2': return ascii('wOF2') ? null : 'WOFF2'
+    case '.ttf': return (h.subarray(0, 4).equals(Buffer.from('00010000', 'hex')) || ascii('OTTO')) ? null : 'TTF'
+    case '.otf': return ascii('OTTO') ? null : 'OTF'
+    case '.json': {
+      const t = h.toString('utf8').replace(/^\uFEFF/, '').trimStart()
+      return t === '' || t.startsWith('{') || t.startsWith('[') ? null : 'JSON'
+    }
+    default: return null
+  }
+}
+
+function unsafeSvg(text) {
+  const t = (text || '').toLowerCase()
+  if (t.includes('<script') || t.includes('<foreignobject') || t.includes('<iframe')) return 'SVG_SCRIPT'
+  if (t.includes('javascript:') || t.includes('xlink:href="http') || t.includes("xlink:href='http")) return 'SVG_SCRIPT'
+  if (/(^|[\s"'<>])on[a-z]+\s*=/.test(t)) return 'SVG_EVENT'
+  return null
+}
+
 /**
  * 结构校验：zip 安全（路径穿越 / 炸弹 / 可执行文件）+ 必备文件。
  * 只读中央目录，不解压全部内容。
@@ -56,7 +114,20 @@ export async function inspectZip(buffer) {
     return { ok: false, issues: [issue('file', 'NOT_ZIP', '不是合法的 zip 文件')] }
   }
 
-  const files = zip.files.filter((f) => f.type === 'File')
+  const entries = zip.files
+  const files = entries.filter((f) => f.type === 'File')
+  for (const e of entries) {
+    if (e.type !== 'File') {
+      issues.push(issue(e.path, 'UNSAFE_ENTRY', '不允许目录/软链/特殊条目'))
+    }
+  }
+  const seen = new Set()
+  for (const f of files) {
+    if (seen.has(f.path)) issues.push(issue(f.path, 'DUPLICATE_ENTRY', '包内有重复路径'))
+    seen.add(f.path)
+    if (f.path.length > 180) issues.push(issue(f.path, 'PATH_TOO_LONG', '路径过长'))
+    if (/[\x00-\x1f\x7f]/.test(f.path)) issues.push(issue(f.path, 'PATH_CONTROL', '路径含控制字符'))
+  }
   if (files.length === 0) issues.push(issue('file', 'NO_FILES', '包里没有文件'))
   if (files.length > LIMITS.maxEntries) {
     issues.push(issue('file', 'TOO_MANY_FILES', `文件数超过 ${LIMITS.maxEntries}`))
@@ -77,10 +148,19 @@ export async function inspectZip(buffer) {
     }
     const declared = f.uncompressedSize || 0
     let actual = 0
+    let head = Buffer.alloc(0)
+    let svgText = ''
     try {
       const stream = f.stream()
       for await (const chunk of stream) {
-        actual += chunk.length
+        const buf = Buffer.from(chunk)
+        if (head.length < 64) {
+          head = Buffer.concat([head, buf.subarray(0, 64 - head.length)])
+        }
+        if (ext === '.svg' && svgText.length < 512 * 1024) {
+          svgText += buf.toString('utf8')
+        }
+        actual += buf.length
         if (actual > LIMITS.maxFileBytes || total + actual > LIMITS.maxUnzippedBytes) {
           stream.destroy()
           break
@@ -97,6 +177,18 @@ export async function inspectZip(buffer) {
     }
     if (actual > declared + 1024) {
       issues.push(issue(f.path, 'SIZE_MISMATCH', '条目声明大小与实际解压大小不一致'))
+    }
+    const exec = executableMagic(head)
+    if (exec) {
+      issues.push(issue(f.path, 'EXECUTABLE_MAGIC', `检测到可执行内容（${exec}），已拒绝`))
+    }
+    const magic = expectedMagic(ext, head)
+    if (!exec && magic) {
+      issues.push(issue(f.path, 'MAGIC_MISMATCH', `文件内容与扩展名不符（期望 ${magic}）`))
+    }
+    if (ext === '.svg') {
+      const bad = unsafeSvg(svgText)
+      if (bad) issues.push(issue(f.path, 'SVG_UNSAFE', 'SVG 含脚本/事件/外链，已拒绝'))
     }
     const ratio = actual / Math.max(f.compressedSize || 1, 1)
     if (actual > 1024 * 1024 && ratio > LIMITS.maxRatio) {

@@ -14,6 +14,11 @@ import {
   DATA_DIR,
 } from './db.js'
 import { healthCheck } from './verify.js'
+import {
+  storageEnabled, ensureBuckets, objectKey, putQuarantine,
+  copyToApproved, getApprovedStream,
+} from './storage.js'
+import { scanBuffer } from './scan.js'
 import { rebuildIndex, getIndex, filterForClient } from './indexer.js'
 import { PUBLIC_KEY_B64, KEY_ID, sendSigned, rotationChain } from './keys.js'
 import { verifyTotp } from './totp.js'
@@ -175,7 +180,7 @@ function rateLimited(ip) {
   return n > 30
 }
 
-app.get('/api/v1/download/:id/:version', (req, res) => {
+app.get('/api/v1/download/:id/:version', async (req, res) => {
   const { id, version } = req.params
   const ip = req.ip || req.socket.remoteAddress || '0.0.0.0'
   if (rateLimited(ip)) return fail(res, 429, [err('ip', 'RATE_LIMITED', '下载过于频繁')])
@@ -188,6 +193,29 @@ app.get('/api/v1/download/:id/:version', (req, res) => {
     .prepare('SELECT 1 FROM revocations WHERE plugin_id=? AND (version IS NULL OR version=?)')
     .get(id, version)
   if (revoked) return fail(res, 410, [err('version', 'REVOKED', '该版本已吊销')])
+
+  const headers = {
+    'Content-Type': 'application/zip',
+    'Content-Disposition': `attachment; filename="${id}-${version}.zip"`,
+    'X-Checksum-Sha256': v.sha256,
+  }
+  if (v.bucket === 'approved' && v.object_key && storageEnabled) {
+    try {
+      const stream = await getApprovedStream(v.object_key)
+      console.log('[store] download from minio', v.object_key)
+      res.setHeader('Content-Type', headers['Content-Type'])
+      res.setHeader('Content-Disposition', headers['Content-Disposition'])
+      res.setHeader('X-Checksum-Sha256', headers['X-Checksum-Sha256'])
+      stream.on('error', () => {
+        if (!res.headersSent) fail(res, 500, [err('file', 'STORAGE_READ_FAILED', '包体读取失败')])
+        else res.destroy()
+      })
+      stream.pipe(res)
+      return
+    } catch (e) {
+      console.warn('[store] MinIO 下载失败，尝试本地包:', e.message)
+    }
+  }
 
   const file = packagePath(id, version)
   if (!fs.existsSync(file)) return fail(res, 500, [err('file', 'MISSING_PACKAGE', '包体丢失')])
@@ -204,9 +232,9 @@ app.get('/api/v1/download/:id/:version', (req, res) => {
     db.prepare('UPDATE plugins SET downloads = downloads + 1 WHERE id=?').run(id)
   }
 
-  res.setHeader('Content-Type', 'application/zip')
-  res.setHeader('Content-Disposition', `attachment; filename="${id}-${version}.zip"`)
-  res.setHeader('X-Checksum-Sha256', v.sha256)
+  res.setHeader('Content-Type', headers['Content-Type'])
+  res.setHeader('Content-Disposition', headers['Content-Disposition'])
+  res.setHeader('X-Checksum-Sha256', headers['X-Checksum-Sha256'])
   fs.createReadStream(file).pipe(res)
 })
 
@@ -256,6 +284,24 @@ async function ingestPackage(buffer, actor, publisher) {
   }
   if (!health.ok) return { status: 422, body: { ok: false, errors: health.issues } }
 
+  let scan
+  try {
+    scan = await scanBuffer(buffer)
+  } catch (e) {
+    scan = { ok: false, error: e.message }
+  }
+  if (!scan.ok) {
+    const found = !!scan.found
+    return {
+      status: found ? 422 : 503,
+      body: {
+        ok: false,
+        errors: [err('file', found ? 'MALWARE' : 'SCAN_UNAVAILABLE',
+          found ? '扫描到恶意内容，已拒绝' : '病毒扫描服务不可用，请稍后再试')],
+      },
+    }
+  }
+
   const m = health.pkg.manifest
   const existing = db
     .prepare('SELECT * FROM versions WHERE plugin_id=? AND version=?')
@@ -268,9 +314,25 @@ async function ingestPackage(buffer, actor, publisher) {
   }
   if (existing) db.prepare('DELETE FROM versions WHERE id=?').run(existing.id)
 
-  const dir = path.join(PKG_DIR, m.id)
-  fs.mkdirSync(dir, { recursive: true })
-  fs.writeFileSync(packagePath(m.id, m.version), buffer)
+  const key = objectKey(m.id, m.version)
+  let bucket = null
+  if (storageEnabled) {
+    try {
+      await putQuarantine(key, buffer)
+      bucket = 'quarantine'
+    } catch (e) {
+      console.error('[store] MinIO 上传失败:', e.message)
+      return {
+        status: 503,
+        body: { ok: false, errors: [err('file', 'STORAGE_UNAVAILABLE', '对象存储暂不可用，请稍后再试')] },
+      }
+    }
+  } else {
+    const dir = path.join(PKG_DIR, m.id)
+    fs.mkdirSync(dir, { recursive: true })
+    fs.writeFileSync(packagePath(m.id, m.version), buffer)
+  }
+  fs.mkdirSync(path.join(PKG_DIR, m.id), { recursive: true })
   if (health.pkg.readme) {
     fs.writeFileSync(readmePath(m.id, m.version), health.pkg.readme, 'utf8')
   }
@@ -289,12 +351,13 @@ async function ingestPackage(buffer, actor, publisher) {
 
   const info = db
     .prepare(
-      'INSERT INTO versions(plugin_id, version, runtime, api_version, min_host, sha256, size, manifest, readme, status, submitted_at, publisher, changelog) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
+      'INSERT INTO versions(plugin_id, version, runtime, api_version, min_host, sha256, size, manifest, readme, status, submitted_at, publisher, changelog, bucket, object_key) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     )
     .run(
       m.id, m.version, m.runtime, m.apiVersion, m.compat.minHostVersion,
       health.pkg.sha256, health.pkg.size, JSON.stringify(m), health.pkg.readme, 'pending', ts,
       publisher || null, health.pkg.changelog || null,
+      bucket, storageEnabled ? key : null,
     )
 
   audit(actor, 'upload', m.id, { version: m.version, sha256: health.pkg.sha256, publisher: publisher || null })
@@ -406,7 +469,7 @@ app.get('/api/v1/admin/pending', requireAdmin, (_req, res) => {
   })
 })
 
-app.post('/api/v1/admin/review/:submissionId', requireAdmin, (req, res) => {
+app.post('/api/v1/admin/review/:submissionId', requireAdmin, async (req, res) => {
   const id = Number(req.params.submissionId)
   const action = req.body?.action
   const note = String(req.body?.note || '')
@@ -419,11 +482,22 @@ app.post('/api/v1/admin/review/:submissionId', requireAdmin, (req, res) => {
     return fail(res, 409, [err('submissionId', 'NOT_PENDING', '该提交已处理')])
   }
 
+  let nextBucket = v.bucket
+  if (action === 'approve' && v.bucket === 'quarantine' && v.object_key && storageEnabled) {
+    try {
+      await copyToApproved(v.object_key)
+      nextBucket = 'approved'
+    } catch (e) {
+      console.error('[store] 审核通过时复制 MinIO 对象失败:', e.message)
+      return fail(res, 503, [err('file', 'STORAGE_UNAVAILABLE', '对象存储暂不可用，暂时不能上架')])
+    }
+  }
   const ts = now()
   if (action === 'approve') {
-    db.prepare("UPDATE versions SET status='approved', review_note=?, reviewed_at=? WHERE id=?").run(
+    db.prepare("UPDATE versions SET status='approved', review_note=?, reviewed_at=?, bucket=? WHERE id=?").run(
       note || null,
       ts,
+      nextBucket,
       id,
     )
     const approved = db
@@ -552,7 +626,37 @@ function safeJson(s) {
   }
 }
 
+async function migrateLocalPackages() {
+  if (!storageEnabled) return
+  const rows = db.prepare('SELECT * FROM versions WHERE object_key IS NULL').all()
+  let moved = 0
+  for (const v of rows) {
+    const file = packagePath(v.plugin_id, v.version)
+    if (!fs.existsSync(file)) continue
+    try {
+      const buffer = fs.readFileSync(file)
+      const key = objectKey(v.plugin_id, v.version)
+      await putQuarantine(key, buffer)
+      if (v.status === 'approved' || v.status === 'yanked') {
+        await copyToApproved(key)
+      }
+      db.prepare('UPDATE versions SET bucket=?, object_key=? WHERE id=?').run(
+        v.status === 'approved' || v.status === 'yanked' ? 'approved' : 'quarantine',
+        key,
+        v.id,
+      )
+      moved += 1
+    } catch (e) {
+      console.warn('[store] 迁移本地包失败', v.plugin_id, v.version, e.message)
+    }
+  }
+  if (moved) console.log(`[store] migrated ${moved} local packages to MinIO`)
+}
+
 rebuildIndex()
 app.listen(PORT, HOST, () => {
   console.log(`[store] listening on http://${HOST}:${PORT}  data=${DATA_DIR}  public=${PUBLIC_BASE}`)
+  ensureBuckets()
+    .then(migrateLocalPackages)
+    .catch((e) => console.warn('[store] MinIO 初始化失败:', e.message))
 })

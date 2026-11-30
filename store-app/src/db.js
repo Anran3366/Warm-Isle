@@ -98,6 +98,8 @@ CREATE INDEX IF NOT EXISTS ix_versions_plugin ON versions(plugin_id, status);
 // 旧库补列（发布者信息：实例上报，可能为空）
 try { db.exec('ALTER TABLE versions ADD COLUMN publisher TEXT') } catch { /* 列已存在 */ }
 try { db.exec('ALTER TABLE versions ADD COLUMN changelog TEXT') } catch { /* 列已存在 */ }
+try { db.exec('ALTER TABLE versions ADD COLUMN bucket TEXT') } catch { /* 列已存在 */ }
+try { db.exec('ALTER TABLE versions ADD COLUMN object_key TEXT') } catch { /* 列已存在 */ }
 
 // 唯一的发布者：管理员。保留 authors 表以兼容旧数据，但不再开放注册。
 db.prepare(
