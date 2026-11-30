@@ -671,10 +671,27 @@ app.get('/api/v1/assets/:id', async (req, res) => {
   try {
     const stat = await statAsset(a.object_key)
     res.setHeader('Content-Type', 'application/octet-stream')
-    res.setHeader('Content-Length', String(stat.size))
+    res.setHeader('Accept-Ranges', 'bytes')
     res.setHeader('Content-Disposition', `attachment; filename="${a.name.split('/').pop()}"`)
     res.setHeader('X-Checksum-Sha256', a.sha256)
-    const stream = await getAssetStream(a.object_key)
+    const range = String(req.headers.range || '')
+    const m = /^bytes=(\d+)-(\d*)$/.exec(range)
+    let opts = {}
+    if (m) {
+      const start = Number(m[1])
+      const end = m[2] ? Math.min(Number(m[2]), stat.size - 1) : stat.size - 1
+      if (start > end || start >= stat.size) {
+        res.status(416).setHeader('Content-Range', `bytes */${stat.size}`)
+        return res.end()
+      }
+      opts = { Start: start, End: end }
+      res.status(206)
+      res.setHeader('Content-Range', `bytes ${start}-${end}/${stat.size}`)
+      res.setHeader('Content-Length', String(end - start + 1))
+    } else {
+      res.setHeader('Content-Length', String(stat.size))
+    }
+    const stream = await getAssetStream(a.object_key, opts)
     stream.on('error', () => res.destroy())
     stream.pipe(res)
   } catch (e) {

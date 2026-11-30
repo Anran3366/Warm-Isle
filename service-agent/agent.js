@@ -154,12 +154,35 @@ async function ensureAssets(dataDir, assets) {
     if (!ASSET_ALLOW.some((prefix) => url.startsWith(prefix))) {
       throw new Error(`资产 URL 不在允许前缀: ${a.url}`)
     }
-    const res = await fetch(url, { signal: AbortSignal.timeout(600_000) })
-    if (!res.ok) throw new Error(`资产下载失败 ${res.status}: ${name}`)
     const tmp = `${dest}.tmp`
-    const h = crypto.createHash('sha256')
-    const ws = fs.createWriteStream(tmp)
-    let n = 0
+    let offset = fs.existsSync(tmp) ? fs.statSync(tmp).size : 0
+    if (offset > size) {
+      fs.unlinkSync(tmp)
+      offset = 0
+    }
+    let h = crypto.createHash('sha256')
+    if (offset > 0) {
+      for await (const c of fs.createReadStream(tmp)) h.update(c)
+    }
+    const headers = offset > 0 ? { Range: `bytes=${offset}-` } : {}
+    const res = await fetch(url, { headers, signal: AbortSignal.timeout(600_000) })
+    if (res.status === 416 && offset === size) {
+      const got = h.digest('hex')
+      if (got === sha) {
+        fs.renameSync(tmp, dest)
+        fs.chmodSync(dest, 0o644)
+        continue
+      }
+      fs.unlinkSync(tmp)
+      throw new Error(`资产校验失败 ${name}`)
+    }
+    if (!res.ok) throw new Error(`资产下载失败 ${res.status}: ${name}`)
+    if (offset > 0 && res.status !== 206) {
+      offset = 0
+      h = crypto.createHash('sha256')
+    }
+    const ws = fs.createWriteStream(tmp, { flags: offset > 0 ? 'a' : 'w' })
+    let n = offset
     try {
       for await (const chunk of res.body) {
         n += chunk.length
@@ -174,14 +197,14 @@ async function ensureAssets(dataDir, assets) {
       })
       const got = h.digest('hex')
       if (n !== size || got !== sha) {
+        try { fs.unlinkSync(tmp) } catch {}
         throw new Error(`资产校验失败 ${name}: size=${n}/${size} sha=${got}`)
       }
       fs.renameSync(tmp, dest)
       fs.chmodSync(dest, 0o644)
-      console.log(`[agent] asset ready ${name} (${n} bytes)`)
+      console.log(`[agent] asset ready ${name} (${n} bytes, resumed=${offset > 0})`)
     } catch (e) {
       try { ws.destroy() } catch {}
-      try { fs.unlinkSync(tmp) } catch {}
       throw e
     }
   }

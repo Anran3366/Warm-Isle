@@ -1216,7 +1216,7 @@ curl -X POST   "https://store.mziran.cn/api/v1/admin/assets/<pluginId>?name=mode
 #### 当前限制
 
 - 商店上传接口单文件上限 2GB，走磁盘流式，不占 Node 内存；
-- 分片上传/断点续传见 5.11.8（应用层，单片 64MB）；下载断点续传还没做；
+- 分片上传/下载断点续传见 5.11.8（应用层，单片 64MB）；
 - 资产上传只对商店所有者开放（`X-Admin-Token`），不做公开写入。
 
 ### 5.11.7  local → service 迁移（cover 2.0.0）
@@ -1269,7 +1269,7 @@ curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart
 - 缺片/编号不连续返回 `409 PARTS_INCOMPLETE`；
 - 中断可 `DELETE .../multipart?uploadId=` 清理；
 - 逻辑在应用层，单片 64MB，总 4GB；不依赖 MinIO multipart API；
-- **下载断点续传还没做**，agent 目前整文件下载 + sha 校验；超大模型可用内网 URL 提高速度。
+- 下载也支持 Range 续传：agent 保留 `.tmp`，下次从断点继续，最后整体 sha 校验；内网 URL 优先。
 
 ## 6  意图与触发
 

@@ -117,7 +117,10 @@ export async function putAssetFile(key, filePath, meta = {}) {
   })
 }
 
-export async function getAssetStream(key) {
+export async function getAssetStream(key, opts = {}) {
+  if (Number.isInteger(opts.Start) && Number.isInteger(opts.End)) {
+    return client.getPartialObject(ASSET_BUCKET, key, opts.Start, opts.End - opts.Start + 1)
+  }
   return client.getObject(ASSET_BUCKET, key)
 }
 
