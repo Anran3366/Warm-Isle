@@ -350,6 +350,19 @@
       </el-tab-pane>
     </el-tabs>
 
+    <el-dialog v-model="scanVisible" title="镜像扫描" width="720px">
+      <div v-if="scanLoading" class="muted">扫描中… 首次需要下载 Trivy DB，可能 1~2 分钟。</div>
+      <template v-else-if="scanResult">
+        <el-alert
+          :type="scanResult.ok ? 'success' : 'warning'"
+          :closable="false"
+          :title="scanResult.ok ? '扫描通过' : '发现 HIGH/CRITICAL 或扫描失败'"
+          :description="'镜像 ' + (scanResult.image || '') + ' · exit ' + (scanResult.exitCode ?? '-')"
+        />
+        <pre class="scan-log">{{ scanCleanLogs }}</pre>
+      </template>
+    </el-dialog>
+
     <el-dialog v-model="storePreviewVisible" :title="storePreview?.upgrading ? '升级插件' : '插件详情 / 安装'" width="560px">
       <div v-if="storePreview">
         <el-descriptions :column="1" border size="small">
@@ -493,14 +506,17 @@
               <el-descriptions-item label="装在哪"><code class="addr">{{ detail.dir }}</code></el-descriptions-item>
             </el-descriptions>
 
-            <el-alert
-              v-if="detail.manifest?.runtime === 'service'"
-              type="success"
-              :closable="false"
-              :title="'服务地址：' + (detail.endpoint || '启动中…')"
-              description="由宿主 service-agent 自动启动容器、分配端口并写入；不需要手填地址。停用插件会停止容器。"
-              style="margin-bottom: 12px"
-            />
+            <div v-if="detail.manifest?.runtime === 'service'" style="margin-bottom: 12px">
+              <el-alert
+                type="success"
+                :closable="false"
+                :title="'服务地址：' + (detail.endpoint || '启动中…')"
+                description="由宿主 service-agent 自动启动容器、分配端口并写入；不需要手填地址。停用插件会停止容器。"
+              />
+              <el-button size="small" style="margin-top: 8px" :loading="scanLoading" @click="scanService">
+                扫描镜像
+              </el-button>
+            </div>
             <div v-if="detail.manifest?.runtime === 'local'" class="endpoint-editor">
               <div class="endpoint-row">
                 <el-input
@@ -1390,9 +1406,29 @@ const detailTitle = computed(() =>
 )
 
 // local 型：地址由部署者填，保存前必须先测通（文档 §7.6）
+const scanVisible = ref(false)
+const scanLoading = ref(false)
+const scanResult = ref<any>(null)
+const scanCleanLogs = computed(() => (scanResult.value?.logs || '').replace(/\x1b\[[0-9;]*m/g, ''))
 const endpointInput = ref('')
 const endpointTesting = ref(false)
 const endpointSaving = ref(false)
+
+async function scanService() {
+  if (!detail.value?.id) return
+  scanVisible.value = true
+  scanLoading.value = true
+  scanResult.value = null
+  try {
+    scanResult.value = await call<any>(`/api/plugins/${encodeURIComponent(detail.value.id)}/scan`, {
+      method: 'POST',
+    })
+  } catch (e: any) {
+    scanResult.value = { ok: false, exitCode: -1, image: '', logs: e.message }
+  } finally {
+    scanLoading.value = false
+  }
+}
 
 async function testEndpoint() {
   if (!detail.value || !endpointInput.value.trim()) return
@@ -2183,6 +2219,9 @@ onMounted(() => {
 }
 .config-line { margin-bottom: 6px; line-height: 1.6; }
 .config-line code { margin: 0 6px; }
+
+.scan-log { max-height: 420px; overflow: auto; padding: 10px; background: #0f1720; color: #d1fae5;
+  border-radius: 8px; font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 
 .preview-note {
   margin: 12px 0 0;
