@@ -217,6 +217,11 @@ public class PluginStoreController {
             m.put("outbound", inspect.manifest().outboundHosts());
             m.put("memoryWrite", inspect.manifest().memoryPolicy());
             m.put("returnsAudio", inspect.manifest().returnsAudio());
+            m.put("requirements", inspect.manifest().requirements());
+            m.put("compat", inspect.manifest().compat());
+            m.put("local", inspect.manifest().local());
+            m.put("permissions", inspect.manifest().permissions());
+            m.put("config", inspect.manifest().config());
             out.put("manifest", m);
         }
         return out;

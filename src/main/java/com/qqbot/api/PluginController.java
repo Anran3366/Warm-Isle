@@ -151,6 +151,11 @@ public class PluginController {
             m.put("outbound", r.manifest().outboundHosts());
             m.put("memoryWrite", r.manifest().memoryPolicy());
             m.put("returnsAudio", r.manifest().returnsAudio());
+            m.put("requirements", r.manifest().requirements());
+            m.put("compat", r.manifest().compat());
+            m.put("local", r.manifest().local());
+            m.put("permissions", r.manifest().permissions());
+            m.put("config", r.manifest().config());
             out.put("manifest", m);
         }
         return out;

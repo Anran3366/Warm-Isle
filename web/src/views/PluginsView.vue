@@ -80,8 +80,9 @@
             <el-table-column label="下载" width="80">
               <template #default="{ row }">{{ row.downloads }}</template>
             </el-table-column>
-            <el-table-column label="操作" width="110" align="right">
+            <el-table-column label="操作" width="160" align="right">
               <template #default="{ row }">
+                <el-button text @click="openStorePreview(row)">详情</el-button>
                 <el-button
                   text
                   type="primary"
@@ -310,7 +311,7 @@
       </el-tab-pane>
     </el-tabs>
 
-    <el-dialog v-model="storePreviewVisible" :title="storePreview?.upgrading ? '升级插件' : '确认安装'" width="560px">
+    <el-dialog v-model="storePreviewVisible" :title="storePreview?.upgrading ? '升级插件' : '插件详情 / 安装'" width="560px">
       <div v-if="storePreview">
         <el-descriptions :column="1" border size="small">
           <el-descriptions-item label="插件">
@@ -319,6 +320,25 @@
           </el-descriptions-item>
           <el-descriptions-item label="版本">
             {{ storePreview.version }}（{{ storePreview.manifest?.runtime || '-' }}）
+          </el-descriptions-item>
+          <el-descriptions-item label="运行环境">
+            {{ storePreview.manifest?.requirements || runtimeHint(storePreview.manifest) }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="storePreview.manifest?.compat?.minHostVersion" label="最低宿主">
+            {{ storePreview.manifest.compat.minHostVersion }}
+          </el-descriptions-item>
+          <el-descriptions-item v-if="storePreview.manifest?.local?.endpointHint" label="本机服务">
+            <code>{{ storePreview.manifest.local.endpointHint }}</code>
+            <div class="muted">需要你自行部署；装完在「已安装 → 插件详情」填地址。</div>
+          </el-descriptions-item>
+          <el-descriptions-item label="可配置项">
+            <div v-if="!storePreview.manifest?.config?.length" class="muted">没有可调项；参数写在 manifest 里。</div>
+            <div v-for="c in storePreview.manifest?.config || []" :key="c.key" class="config-line">
+              <b>{{ c.label || c.key }}</b>
+              <code>{{ c.key }}</code>
+              <span class="muted">{{ c.type || 'text' }} · 默认 {{ c.default ?? '—' }}</span>
+              <div class="muted">{{ c.description }}</div>
+            </div>
           </el-descriptions-item>
           <el-descriptions-item label="意图">{{ storePreview.manifest?.intent || '-' }}</el-descriptions-item>
           <el-descriptions-item label="联网">
@@ -1053,6 +1073,16 @@ const storeLoading = ref(false)
 const storePreviewVisible = ref(false)
 const storePreview = ref<any>(null)
 const storeInstalling = ref(false)
+
+function runtimeHint(m: any): string {
+  switch (m?.runtime) {
+    case 'local': return '需要本机运行一个 HTTP 服务；插件包本身不含模型和依赖。'
+    case 'hosted': return '使用作者部署的远端服务，本地无需额外环境。'
+    case 'data': return '纯数据包，无需外部服务。'
+    case 'prompt': return '由宿主调用模型，无需外部服务。'
+    default: return '-'
+  }
+}
 
 function fmtBytes(n?: number): string {
   if (!n) return '-'
@@ -2078,6 +2108,9 @@ onMounted(() => {
   color: var(--el-text-color-secondary);
   font-size: 12px;
 }
+.config-line { margin-bottom: 6px; line-height: 1.6; }
+.config-line code { margin: 0 6px; }
+
 .preview-note {
   margin: 12px 0 0;
   font-size: 12px;

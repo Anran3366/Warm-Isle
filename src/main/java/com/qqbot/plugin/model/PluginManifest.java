@@ -46,6 +46,7 @@ public record PluginManifest(
         List<ImportSpec> imports,
         ProactiveSpec proactive,
         PrivacySpec privacy,
+        String requirements,
         String changelog) {
 
     @JsonIgnore
