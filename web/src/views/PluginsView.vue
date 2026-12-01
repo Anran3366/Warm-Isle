@@ -239,6 +239,9 @@
                   还没有 token？
                   <el-link type="primary" :underline="false" @click="openAuthorApply">申请作者 token</el-link>
                 </div>
+                <div v-if="storeStatus.canPublish && !authorToken" class="author-help">
+                  你是 A 所有者：普通 zip 可以不填 token 直接上传；release bundle 需要作者 token。
+                </div>
                 <div v-if="authorApplication" class="author-app-state">
                   <el-tag :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
                     #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }}
@@ -266,80 +269,6 @@
             </div>
           </section>
 
-          <div v-if="storeStatus.canPublish" class="owner-publish">
-            <div class="owner-publish-label">所有者直接发布（仅 A 本机）</div>
-          <div class="publish-grid">
-            <div class="publish-main">
-              <div
-                class="publish-drop"
-                :class="{ 'has-file': publishFile }"
-                @click="publishInput?.click()"
-                @dragover.prevent
-                @drop.prevent="onDropPublish"
-              >
-                <input ref="publishInput" type="file" accept=".zip" hidden @click.stop @change="onPublishFile" />
-                <div class="drop-icon"><el-icon><UploadFilled /></el-icon></div>
-                <strong>{{ publishFile ? '已选择插件包' : '把插件 zip 拖到这里' }}</strong>
-                <p>{{ publishFile ? '点击可重新选择，或拖入新的 zip' : '也可以点击选择文件，只支持 .zip' }}</p>
-              </div>
-
-              <div v-if="publishFile" class="publish-file">
-                <div class="file-badge">ZIP</div>
-                <div class="file-info">
-                  <div class="file-name" :title="publishFile.name">{{ publishFile.name }}</div>
-                  <div class="file-meta">{{ fmtBytes(publishFile.size) }} · 等待提交体检</div>
-                </div>
-                <el-button text size="small" @click.stop="clearPublish">移除</el-button>
-              </div>
-
-              <div class="publish-actions">
-                <el-button
-                  type="primary"
-                  size="large"
-                  :loading="publishing"
-                  :disabled="!publishFile"
-                  @click="doPublish"
-                >
-                  {{ publishing ? '正在上传并体检…' : '提交并体检' }}
-                </el-button>
-                <span class="publish-hint">体检通过才会进入待审队列</span>
-              </div>
-
-              <el-alert
-                v-if="publishResult"
-                class="publish-result"
-                :type="publishResult.ok ? 'success' : 'error'"
-                :closable="false"
-                show-icon
-                :title="publishResult.ok ? '提交成功，等待所有者审核' : '提交失败'"
-                :description="publishResult.text"
-              />
-            </div>
-
-            <aside class="publish-side">
-              <h4>上架前检查</h4>
-              <ul class="publish-checklist">
-                <li><span>✓</span>根目录有 <code>manifest.json</code></li>
-                <li><span>✓</span>id 带命名空间，版本是 semver</li>
-                <li><span>✓</span>不含可执行文件，素材在包内</li>
-                <li><span>✓</span>README 写明用法与权限</li>
-              </ul>
-
-              <div class="publish-flow">
-                <span>1 上传</span><i>→</i><span>2 所有者审核</span><i>→</i><span>3 部署者可见</span>
-              </div>
-
-              <a
-                class="publish-doc"
-                href="https://web.example.com/blog/post/warm-isle-plugin-dev-manual"
-                target="_blank"
-                rel="noopener"
-              >
-                查看插件开发手册 →
-              </a>
-            </aside>
-          </div>
-          </div>
         </section>
 
         <el-dialog v-model="authorApplyVisible" title="申请作者 token" width="520px">
@@ -1646,6 +1575,14 @@ async function authorUpload() {
   try {
     const fd = new FormData()
     fd.append('file', authorFile.value)
+    if (storeStatus.value.canPublish && !authorToken.value.trim() && authorMode.value === 'normal') {
+      const res = await fetch('/api/store/publish', { method: 'POST', body: fd })
+      const d = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error((d.errors || []).map((e: any) => e.message).join('；') || `上传失败 ${res.status}`)
+      authorResult.value = { ok: true, text: `已提交，进入 A 的待审队列：${d.pluginId || ''} ${d.version || ''}` }
+      authorFile.value = null
+      return
+    }
     const path = authorMode.value === 'bundle'
       ? `/api/v1/author/releases/${encodeURIComponent(authorPluginId.value.trim())}`
       : '/api/v1/author/upload'
