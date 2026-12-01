@@ -200,7 +200,7 @@
     </section>
       </el-tab-pane>
 
-      <el-tab-pane v-if="storeStatus.canPublish" label="上架插件" name="publish">
+      <el-tab-pane v-if="storeStatus.enabled" label="上架插件" name="publish">
         <section class="card publish-card">
           <div class="card-head publish-head">
             <div class="publish-title">
@@ -216,6 +216,38 @@
               <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
             </div>
           </div>
+
+          <section class="author-publish">
+            <div class="author-publish-head">
+              <div>
+                <h4>作者发布（B 部署 → A 审核）</h4>
+                <p>没有作者 token 就先申请；A 通过后，这里会自动显示 token。上传只进入 A 的待审队列。</p>
+              </div>
+              <el-tag size="small" type="info" effect="plain">作者身份</el-tag>
+            </div>
+            <div class="author-token-row">
+              <el-input v-model="authorToken" type="password" show-password placeholder="作者 token（A 审核通过后自动填入）" />
+              <el-button @click="saveAuthorToken">保存 token</el-button>
+              <el-button type="primary" plain @click="openAuthorApply">申请 token</el-button>
+            </div>
+            <div v-if="authorApplication" class="author-app-state">
+              <el-tag :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
+                申请 #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }}
+              </el-tag>
+              <span class="muted">命名空间 {{ authorApplication.namespace }}</span>
+            </div>
+            <div class="author-upload-row">
+              <el-radio-group v-model="authorMode" size="small">
+                <el-radio-button value="normal">普通插件 zip</el-radio-button>
+                <el-radio-button value="bundle">release bundle</el-radio-button>
+              </el-radio-group>
+              <el-input v-if="authorMode === 'bundle'" v-model="authorPluginId" placeholder="插件 id，例如 yourname.cover" style="width: 260px" />
+              <input ref="authorInput" type="file" accept=".zip" hidden @change="onAuthorFile" />
+              <el-button @click="authorInput?.click()">{{ authorFile ? authorFile.name : '选择 zip' }}</el-button>
+              <el-button type="primary" :loading="authorUploading" @click="authorUpload">上传到 A 审核</el-button>
+            </div>
+            <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
+          </section>
 
           <div class="publish-grid">
             <div class="publish-main">
@@ -289,9 +321,47 @@
             </aside>
           </div>
         </section>
+
+        <el-dialog v-model="authorApplyVisible" title="申请作者 token" width="520px">
+          <p class="muted" style="margin-top:0">A 主机审核通过后，token 会自动出现在“上架插件”页。</p>
+          <el-input v-model="authorApplyForm.name" placeholder="显示名称" style="margin-bottom:8px" />
+          <el-input v-model="authorApplyForm.namespace" placeholder="命名空间，例如 yourname（3–25 位小写）" style="margin-bottom:8px" />
+          <el-input v-model="authorApplyForm.account" placeholder="账号 / 联系方式，例如 QQ、邮箱或 Gitee" style="margin-bottom:8px" />
+          <el-input v-model="authorApplyForm.contact" placeholder="补充联系方式（可选）" style="margin-bottom:8px" />
+          <el-input v-model="authorApplyForm.reason" type="textarea" :rows="2" placeholder="想做什么插件（可选）" />
+          <template #footer>
+            <el-button @click="authorApplyVisible = false">取消</el-button>
+            <el-button type="primary" :loading="authorApplying" @click="submitAuthorApply">提交申请</el-button>
+          </template>
+        </el-dialog>
       </el-tab-pane>
 
       <el-tab-pane v-if="storeStatus.canReview" label="上架审核" name="review">
+        <section class="card" style="margin-bottom:14px">
+          <div class="card-head">
+            <h3>作者申请</h3>
+            <el-button size="small" :loading="applicationsLoading" @click="loadApplications">刷新</el-button>
+          </div>
+          <el-empty v-if="!applicationsLoading && applications.length === 0" description="没有作者申请" />
+          <el-table v-else v-loading="applicationsLoading" :data="applications" size="small">
+            <el-table-column prop="name" label="名称" width="130" />
+            <el-table-column prop="namespace" label="命名空间" width="130" />
+            <el-table-column prop="account" label="账号" min-width="150" />
+            <el-table-column prop="contact" label="联系方式" min-width="150" />
+            <el-table-column label="状态" width="90">
+              <template #default="{ row }"><el-tag size="small">{{ row.status }}</el-tag></template>
+            </el-table-column>
+            <el-table-column label="操作" width="150" align="right">
+              <template #default="{ row }">
+                <template v-if="row.status === 'pending'">
+                  <el-button text type="primary" @click="reviewApplication(row, 'approve')">通过</el-button>
+                  <el-button text type="danger" @click="reviewApplication(row, 'reject')">拒绝</el-button>
+                </template>
+              </template>
+            </el-table-column>
+          </el-table>
+        </section>
+
         <section class="card" style="margin-bottom:14px">
           <div class="card-head">
             <h3>对象存储（MinIO）</h3>
@@ -1211,6 +1281,20 @@ const tab = ref<'store' | 'installed' | 'runs'>('store')
 const storeStatus = ref<{ enabled: boolean; url?: string; count?: number; needsPublicKey?: boolean; canPublish?: boolean; canReview?: boolean }>({ enabled: false })
 const pending = ref<any[]>([])
 const pendingLoading = ref(false)
+const authorToken = ref(localStorage.getItem('authorToken:' + (storeStatus.value.url || '')) || '')
+const authorApplication = ref<any>(null)
+const authorApplyVisible = ref(false)
+const authorApplying = ref(false)
+const authorApplyForm = ref({ name: '', namespace: '', account: '', contact: '', reason: '' })
+const authorMode = ref<'normal' | 'bundle'>('normal')
+const authorPluginId = ref('')
+const authorFile = ref<File | null>(null)
+const authorInput = ref<HTMLInputElement | null>(null)
+const authorUploading = ref(false)
+const authorResult = ref<{ ok: boolean; text: string } | null>(null)
+const authorPollTimer = ref<number | null>(null)
+const applications = ref<any[]>([])
+const applicationsLoading = ref(false)
 const publishFile = ref<File | null>(null)
 const publishInput = ref<HTMLInputElement | null>(null)
 const publishing = ref(false)
@@ -1458,6 +1542,107 @@ async function deleteAsset(row: any) {
   } catch (e: any) {
     ElMessage.error(e.message || '删除失败')
   }
+}
+
+function storeBase(): string {
+  return (storeStatus.value.url || '').replace(/\/$/, '')
+}
+function authorAppKey(): string {
+  return 'authorApplication:' + storeBase()
+}
+function saveAuthorToken() {
+  if (!authorToken.value.trim()) return ElMessage.warning('先填作者 token')
+  localStorage.setItem('authorToken:' + storeBase(), authorToken.value.trim())
+  authorToken.value = authorToken.value.trim()
+  ElMessage.success('作者 token 已保存')
+}
+function onAuthorFile(e: Event) {
+  authorFile.value = (e.target as HTMLInputElement).files?.[0] || null
+  ;(e.target as HTMLInputElement).value = ''
+}
+function openAuthorApply() {
+  authorApplyForm.value = { name: '', namespace: '', account: '', contact: '', reason: '' }
+  authorApplyVisible.value = true
+}
+async function submitAuthorApply() {
+  const base = storeBase()
+  if (!base) return ElMessage.warning('还没有配置商店地址')
+  const f = authorApplyForm.value
+  if (!f.name || !f.namespace || !f.account) return ElMessage.warning('名称、命名空间、账号都要填')
+  authorApplying.value = true
+  try {
+    const r = await fetch(base + '/api/v1/author/apply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(f),
+    }).then(async (x) => { const d = await x.json(); if (!x.ok) throw new Error((d.errors || []).map((e: any) => e.message).join('；')); return d })
+    localStorage.setItem(authorAppKey(), JSON.stringify({ id: r.applicationId, key: r.lookupKey, namespace: f.namespace }))
+    authorApplication.value = { id: r.applicationId, status: 'pending', namespace: f.namespace }
+    authorApplyVisible.value = false
+    ElMessage.success('申请已提交，A 审核通过后这里会自动出现 token')
+    startAuthorPoll()
+  } catch (e: any) { ElMessage.error(e.message || '申请失败') } finally { authorApplying.value = false }
+}
+function startAuthorPoll() {
+  if (authorPollTimer.value) window.clearInterval(authorPollTimer.value)
+  authorPollTimer.value = window.setInterval(checkAuthorApplication, 5000) as unknown as number
+  checkAuthorApplication()
+}
+async function checkAuthorApplication() {
+  const raw = localStorage.getItem(authorAppKey())
+  if (!raw) return
+  try {
+    const a = JSON.parse(raw)
+    const base = storeBase()
+    const d = await fetch(`${base}/api/v1/author/application/${a.id}?key=${encodeURIComponent(a.key)}`).then((x) => x.json())
+    if (!d.ok) return
+    authorApplication.value = { id: a.id, status: d.status, namespace: d.namespace || a.namespace }
+    if (d.authorToken) {
+      authorToken.value = d.authorToken
+      localStorage.setItem('authorToken:' + base, d.authorToken)
+      localStorage.removeItem(authorAppKey())
+      authorApplication.value = { ...authorApplication.value, status: 'approved' }
+      ElMessage.success('A 已通过，作者 token 已自动填入')
+      if (authorPollTimer.value) window.clearInterval(authorPollTimer.value)
+    }
+  } catch {}
+}
+async function authorUpload() {
+  const base = storeBase()
+  if (!base) return ElMessage.warning('还没有配置商店地址')
+  if (!authorToken.value.trim()) return ElMessage.warning('先填作者 token，或点“申请 token”')
+  if (!authorFile.value) return ElMessage.warning('先选择 zip')
+  if (authorMode.value === 'bundle' && !authorPluginId.value.trim()) return ElMessage.warning('bundle 要填插件 id')
+  authorUploading.value = true
+  authorResult.value = null
+  try {
+    const fd = new FormData()
+    fd.append('file', authorFile.value)
+    const path = authorMode.value === 'bundle'
+      ? `/api/v1/author/releases/${encodeURIComponent(authorPluginId.value.trim())}`
+      : '/api/v1/author/upload'
+    const res = await fetch(base + path, { method: 'POST', headers: { 'X-Author-Token': authorToken.value.trim() }, body: fd })
+    const d = await res.json().catch(() => ({}))
+    if (!res.ok) throw new Error((d.errors || []).map((e: any) => e.message).join('；') || `上传失败 ${res.status}`)
+    authorResult.value = { ok: true, text: `已提交，进入 A 的待审队列：${d.pluginId || ''} ${d.version || ''}` }
+    authorFile.value = null
+  } catch (e: any) {
+    authorResult.value = { ok: false, text: e.message || '上传失败' }
+  } finally { authorUploading.value = false }
+}
+async function loadApplications() {
+  if (!storeStatus.value.canReview) return
+  applicationsLoading.value = true
+  try {
+    const r = await call<any>('/api/store/admin/author-applications')
+    applications.value = r.applications || []
+  } catch (e: any) { ElMessage.error(e.message || '读取作者申请失败') } finally { applicationsLoading.value = false }
+}
+async function reviewApplication(row: any, action: 'approve' | 'reject') {
+  try {
+    await ElMessageBox.confirm(`确定${action === 'approve' ? '通过' : '拒绝'} ${row.name}（${row.namespace}）的申请？`, '作者申请审核', { type: action === 'approve' ? 'success' : 'warning' })
+    await call(`/api/store/admin/author-applications/${row.id}/review`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action, note: '' }) })
+    ElMessage.success(action === 'approve' ? '已通过，作者 token 会出现在 B 的上传页' : '已拒绝')
+    loadApplications()
+  } catch (e: any) { if (e !== 'cancel') ElMessage.error(e.message || '审核失败') }
 }
 
 async function loadPending() {

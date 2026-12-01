@@ -39,8 +39,19 @@ if (!TOTP_SECRET) {
   console.warn('[store] STORE_TOTP_SECRET 未设置，审核后台仅密码登录（建议运行 scripts/totp-setup.mjs 开启 2FA）')
 }
 
+for (const [col, spec] of [['lookup_key','TEXT'],['namespace','TEXT'],['issued_token','TEXT'],['issued_at','TEXT']]) {
+  try { db.exec(`ALTER TABLE author_applications ADD COLUMN ${col} ${spec}`) } catch {}
+}
+
 const app = express()
 app.disable('x-powered-by')
+app.use('/api/v1/author', (req, res, next) => {
+  res.setHeader('Access-Control-Allow-Origin', '*')
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type,X-Author-Token')
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS')
+  if (req.method === 'OPTIONS') return res.status(204).end()
+  next()
+})
 app.use(express.json({ limit: '1mb' }))
 app.use((req, res, next) => {
   res.setHeader('X-Content-Type-Options', 'nosniff')
@@ -599,15 +610,34 @@ app.post('/api/v1/author/apply', async (req, res) => {
   const account = String(req.body?.account || '').trim().slice(0, 100)
   const contact = String(req.body?.contact || '').trim().slice(0, 120)
   const reason = String(req.body?.reason || '').trim().slice(0, 500)
-  if (!name || !account) return fail(res, 400, [err('name', 'MISSING', '名称和账号必填')])
+  const namespace = String(req.body?.namespace || '').trim().toLowerCase()
+  if (!name || !account || !namespace) return fail(res, 400, [err('field', 'MISSING', '名称、账号、命名空间必填')])
+  if (!/^[a-z0-9][a-z0-9_-]{2,24}$/.test(namespace)) return fail(res, 400, [err('namespace', 'BAD', '命名空间只能是 3–25 位小写字母数字下划线')])
+  if (db.prepare('SELECT 1 FROM authors WHERE namespace=?').get(namespace)) return fail(res, 409, [err('namespace', 'TAKEN', '命名空间已被使用')])
+  const pending = db.prepare("SELECT 1 FROM author_applications WHERE namespace=? AND status IN ('pending','approved') AND used_at IS NULL").get(namespace)
+  if (pending) return fail(res, 409, [err('namespace', 'PENDING', '这个命名空间已有待审/已通过的申请')])
   hits.push(nowMs); applyHits.set(ip, hits)
+  const lookupKey = crypto.randomBytes(24).toString('hex')
   const ts = now()
   const info = db.prepare(
-    'INSERT INTO author_applications(name,account,contact,reason,status,created_at) VALUES(?,?,?,?,?,?)',
-  ).run(name, account, contact || null, reason || null, 'pending', ts)
+    'INSERT INTO author_applications(name,account,contact,reason,namespace,lookup_key,status,created_at) VALUES(?,?,?,?,?,?,?,?)',
+  ).run(name, account, contact || null, reason || null, namespace, lookupKey, 'pending', ts)
   const id = Number(info.lastInsertRowid)
-  audit('author', 'apply', String(id), { name, account })
-  res.json({ ok: true, applicationId: id, status: 'pending', message: '申请已提交，等商店所有者审核后会给你邀请码' })
+  audit('author', 'apply', String(id), { name, account, namespace })
+  res.json({ ok: true, applicationId: id, lookupKey, status: 'pending', message: '申请已提交，等待商店所有者审核' })
+})
+
+app.get('/api/v1/author/application/:id', (req, res) => {
+  const id = Number(req.params.id)
+  const key = String(req.query.key || '')
+  const a = db.prepare('SELECT * FROM author_applications WHERE id=? AND lookup_key=?').get(id, key)
+  if (!a) return fail(res, 404, [err('application', 'NOT_FOUND', '申请不存在或查询 key 错误')])
+  const out = { ok: true, applicationId: a.id, status: a.status, namespace: a.namespace, name: a.name, inviteCode: a.invite_code }
+  if (a.status === 'approved' && a.issued_token) {
+    out.authorToken = a.issued_token
+    db.prepare('UPDATE author_applications SET issued_token=NULL, issued_at=? WHERE id=?').run(now(), id)
+  }
+  res.json(out)
 })
 
 app.post('/api/v1/author/register', (req, res) => {
@@ -681,7 +711,7 @@ app.post('/api/v1/author/token/rotate', requireAuthor, (req, res) => {
 
 app.get('/api/v1/admin/author-applications', requireAdmin, (_req, res) => {
   const rows = db.prepare(
-    'SELECT id,name,account,contact,reason,status,invite_code,review_note,created_at,reviewed_at,used_at FROM author_applications ORDER BY id DESC LIMIT 200',
+    'SELECT id,name,account,contact,reason,namespace,status,invite_code,review_note,created_at,reviewed_at,used_at FROM author_applications ORDER BY id DESC LIMIT 200',
   ).all()
   res.json({ ok: true, applications: rows })
 })
@@ -693,11 +723,18 @@ app.post('/api/v1/admin/author-applications/:id/review', requireAdmin, (req, res
   const app = db.prepare('SELECT * FROM author_applications WHERE id=?').get(id)
   if (!app) return fail(res, 404, [err('application', 'NOT_FOUND', '申请不存在')])
   if (action === 'approve') {
-    const code = 'INV-' + crypto.randomBytes(5).toString('hex').toUpperCase()
-    db.prepare("UPDATE author_applications SET status='approved',invite_code=?,review_note=?,reviewed_at=? WHERE id=?")
-      .run(code, note || null, now(), id)
-    audit('admin', 'author-approve', String(id), {})
-    res.json({ ok: true, status: 'approved', inviteCode: code })
+    if (app.status === 'approved') return fail(res, 409, [err('application', 'ALREADY', '申请已经通过')])
+    const namespace = app.namespace
+    if (!namespace || !/^[a-z0-9][a-z0-9_-]{2,24}$/.test(namespace)) return fail(res, 422, [err('namespace', 'MISSING', '申请没有有效命名空间')])
+    if (db.prepare('SELECT 1 FROM authors WHERE namespace=?').get(namespace)) return fail(res, 409, [err('namespace', 'TAKEN', '命名空间已被使用')])
+    const token = crypto.randomBytes(32).toString('hex')
+    const authorId = 'a_' + crypto.randomBytes(8).toString('hex')
+    db.prepare('INSERT INTO authors(id,namespace,name,email,token_hash,status,created_at) VALUES(?,?,?,?,?,?,?)')
+      .run(authorId, namespace, app.name, app.contact || null, sha256hex(token), 'active', now())
+    db.prepare("UPDATE author_applications SET status='approved',issued_token=?,issued_at=?,review_note=?,reviewed_at=?,used_by=? WHERE id=?")
+      .run(token, now(), note || null, now(), authorId, id)
+    audit('admin', 'author-approve', String(id), { namespace })
+    res.json({ ok: true, status: 'approved', authorId, tokenIssued: true })
   } else if (action === 'reject') {
     db.prepare("UPDATE author_applications SET status='rejected',review_note=?,reviewed_at=? WHERE id=?")
       .run(note || null, now(), id)
@@ -706,95 +743,6 @@ app.post('/api/v1/admin/author-applications/:id/review', requireAdmin, (req, res
   } else {
     fail(res, 400, [err('action', 'BAD', 'action 必须是 approve 或 reject')])
   }
-})
-
-app.post('/api/v1/author/releases/:pluginId', requireAuthor, releaseUpload.single('file'), async (req, res) => {
-  const pluginId = String(req.params.pluginId || '').trim()
-  if (!req.file) return fail(res, 400, [err('file', 'MISSING', '没有收到 bundle 文件')])
-  if (!/^[a-z0-9][a-z0-9._-]{1,63}$/i.test(pluginId)) {
-    fs.unlink(req.file.path, () => {})
-    return fail(res, 400, [err('pluginId', 'BAD_ID', 'pluginId 不合法')])
-  }
-  const author = req.author
-  if (!pluginId.startsWith(author.namespace + '.')) {
-    fs.unlink(req.file.path, () => {})
-    return fail(res, 403, [err('pluginId', 'NAMESPACE', `只能发布 ${author.namespace}.* 下的插件`)])
-  }
-  try {
-    const zip = await unzipper.Open.file(req.file.path)
-    const manifestEntry = zip.files.find((f) => f.path === 'manifest.json' && f.type === 'File')
-    if (!manifestEntry) return fail(res, 422, [err('manifest.json', 'MISSING', 'bundle 根目录缺少 manifest.json')])
-    const manifest = JSON.parse((await manifestEntry.buffer()).toString('utf8'))
-    if (String(manifest.id) !== pluginId) {
-      return fail(res, 422, [err('manifest.id', 'ID_MISMATCH', `manifest.id=${manifest.id} 与路径 ${pluginId} 不一致`)])
-    }
-    if (!manifest.service || typeof manifest.service !== 'object') {
-      return fail(res, 422, [err('manifest.service', 'NOT_SERVICE', '这个 bundle 不是 service 插件')])
-    }
-    const names = new Set(zip.files.map((f) => f.path))
-    if (!names.has('checksums.json')) {
-      return fail(res, 422, [err('checksums.json', 'MISSING', 'bundle 必须包含 checksums.json')])
-    }
-    if (![...names].some((n) => n === 'image.tar' || n.endsWith('/image.tar') || n.endsWith('.tar'))) {
-      return fail(res, 422, [err('image.tar', 'MISSING', 'bundle 必须包含 image.tar')])
-    }
-    const size = fs.statSync(req.file.path).size
-    const sha = await hashFile(req.file.path)
-    const name = `releases/${manifest.version}/bundle.zip`
-    const key = `${pluginId}/${name}`
-    await putAssetFile(key, req.file.path, { 'X-Sha256': sha })
-    const ts = now()
-    const info = db.prepare(
-      'INSERT INTO assets(plugin_id, name, size, sha256, bucket, object_key, created_at) VALUES (?,?,?,?,?,?,?)',
-    ).run(pluginId, name, size, sha, 'nuanyu-assets', key, ts)
-    const assetId = Number(info.lastInsertRowid)
-    const url = `${PUBLIC_BASE}/api/v1/assets/${assetId}`
-    manifest.service.bundle = { url, sha256: sha, size }
-    delete manifest.service.assets
-    delete manifest.service.imageAsset
-    const files = [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) }]
-    for (const name2 of ['README.md', 'CHANGELOG.md', 'NOTICE.md']) {
-      const e = zip.files.find((f) => f.path === name2 && f.type === 'File')
-      if (e) files.push({ name: name2, data: await e.buffer() })
-    }
-    const pkg = zipStore(files)
-    const r = await ingestPackage(pkg, 'bundle', author.name, author.id, author.namespace)
-    if (r.status >= 300) {
-      return res.status(r.status).json({ ...r.body, bundle: { url, sha256: sha, size } })
-    }
-    return res.status(r.status).json({
-      ...r.body,
-      bundle: { url, sha256: sha, size },
-      assetId,
-      message: 'bundle 已解析，插件版本已进入待审队列',
-    })
-  } catch (e) {
-    console.error('[store] bundle 解析失败:', e)
-    return fail(res, 422, [err('file', 'BUNDLE_BAD', 'bundle 解析失败: ' + e.message)])
-  } finally {
-    fs.unlink(req.file.path, () => {})
-  }
-})
-
-
-app.get('/api/v1/admin/plugins', requireAdmin, (_req, res) => {
-  const rows = db.prepare("SELECT id,name,summary,status,latest,downloads,updated_at FROM plugins ORDER BY updated_at DESC").all()
-  res.json({ ok: true, plugins: rows })
-})
-
-app.post('/api/v1/admin/plugins/:id/visibility', requireAdmin, (req, res) => {
-  const id = String(req.params.id || '')
-  const listed = req.body && req.body.listed === true
-  const p = db.prepare('SELECT * FROM plugins WHERE id=?').get(id)
-  if (!p) return fail(res, 404, [err('plugin', 'NOT_FOUND', '插件不存在')])
-  if (listed) {
-    const n = db.prepare("SELECT COUNT(*) AS n FROM versions WHERE plugin_id=? AND status='approved'").get(id)
-    if (!n || !n.n) return fail(res, 409, [err('plugin', 'NO_APPROVED', '没有已上架版本，不能重新上架')])
-  }
-  db.prepare('UPDATE plugins SET status=?, updated_at=? WHERE id=?').run(listed ? 'approved' : 'unlisted', now(), id)
-  rebuildIndex()
-  audit('admin', listed ? 'list' : 'unlist', id, {})
-  res.json({ ok: true, listed })
 })
 
 app.post('/api/v1/publish/upload', upload.single('file'), async (req, res) => {

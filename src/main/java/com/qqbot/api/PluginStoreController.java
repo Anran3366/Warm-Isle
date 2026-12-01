@@ -382,6 +382,29 @@ public class PluginStoreController {
         return adminJson("DELETE", "/api/v1/admin/assets/" + id, null, null);
     }
 
+    @GetMapping("/admin/author-applications")
+    public Map<String, Object> adminAuthorApplications() {
+        return adminJson("GET", "/api/v1/admin/author-applications", null, null);
+    }
+
+    @PostMapping("/admin/author-applications/{id}/review")
+    public Map<String, Object> adminAuthorApplicationReview(@PathVariable long id,
+                                                             @RequestBody(required = false) Map<String, Object> body) {
+        String action = body == null ? "" : String.valueOf(body.getOrDefault("action", ""));
+        String note = body == null ? "" : String.valueOf(body.getOrDefault("note", ""));
+        try {
+            Map<String, Object> payload = new LinkedHashMap<>();
+            payload.put("action", action);
+            payload.put("note", note);
+            return adminJson("POST", "/api/v1/admin/author-applications/" + id + "/review",
+                    mapper.writeValueAsBytes(payload), "application/json");
+        } catch (ResponseStatusException e) {
+            throw e;
+        } catch (Exception e) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "审核作者申请失败: " + e.getMessage());
+        }
+    }
+
     @PostMapping("/admin/review/{id}")
     public Map<String, Object> adminReview(@PathVariable long id,
                                            @RequestBody(required = false) Map<String, Object> body) {
