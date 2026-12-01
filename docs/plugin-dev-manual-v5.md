@@ -1354,6 +1354,35 @@ agent 流程：
 
 这样模型和镜像属于同一个 release，不能单独删某个模型；删除资产时商店会按 `plugin@version` 阻止。
 
+### 5.11.12  开发者只上传一个 bundle
+
+新接口：
+
+```
+POST /api/v1/admin/releases/:pluginId
+X-Admin-Token: ...
+file=@nuanyu.cover-2.1.0.bundle.zip
+```
+
+bundle 根目录直接带：
+
+```
+manifest.json
+checksums.json
+models/...
+image.tar
+```
+
+商店会：
+
+1. 读取 manifest，校验 pluginId/版本；
+2. 上传整包为一个 release 资产；
+3. 自动在 manifest 写入 `service.bundle`；
+4. 自动生成 9KB 安装包；
+5. 进入待审队列。
+
+开发者不再单独上传模型、镜像或插件 zip，只传一个文件。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
