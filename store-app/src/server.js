@@ -322,6 +322,63 @@ const OWNER_ID = 'owner'
  * 上传包 → 体检 → 落盘 → 建/更新插件 → 写一条 pending 版本。
  * 只有管理员能调用；审核通过后才会进索引。
  */
+
+function manifestAssetUrls(m) {
+  const svc = m && m.service ? m.service : {}
+  const out = []
+  if (Array.isArray(svc.assets)) {
+    for (const [i, a] of svc.assets.entries()) {
+      if (a && a.url) out.push({ url: a.url, size: a.size, sha256: a.sha256,
+        field: `manifest.service.assets[${i}]`, label: a.name || `asset-${i}` })
+    }
+  }
+  if (svc.imageAsset && svc.imageAsset.url) {
+    out.push({ url: svc.imageAsset.url, size: svc.imageAsset.size, sha256: svc.imageAsset.sha256,
+      field: 'manifest.service.imageAsset', label: 'image' })
+  }
+  return out
+}
+
+function assetIdFromUrl(url) {
+  const m = String(url || '').match(/\/api\/v1\/assets\/(\d+)(?:\?|$)/)
+  return m ? Number(m[1]) : null
+}
+
+function checkManifestAssets(m) {
+  const errors = []
+  for (const ref of manifestAssetUrls(m)) {
+    const id = assetIdFromUrl(ref.url)
+    if (id == null) continue
+    const a = db.prepare('SELECT id,size,sha256 FROM assets WHERE id=?').get(id)
+    if (!a) {
+      errors.push(err(ref.field, 'ASSET_MISSING',
+        `${ref.label} 引用的资产 #${id} 不存在；先把资产上传完再发布`))
+      continue
+    }
+    if (ref.size && Number(ref.size) !== Number(a.size)) {
+      errors.push(err(ref.field, 'ASSET_SIZE_MISMATCH',
+        `${ref.label} 期望 ${ref.size}B，商店里是 ${a.size}B`))
+    }
+    if (ref.sha256 && String(ref.sha256).toLowerCase() !== String(a.sha256).toLowerCase()) {
+      errors.push(err(ref.field, 'ASSET_SHA_MISMATCH', `${ref.label} sha256 与商店记录不一致`))
+    }
+  }
+  return errors
+}
+
+function assetReferences(id) {
+  const refs = []
+  for (const row of db.prepare('SELECT plugin_id,version,status,manifest FROM versions').all()) {
+    try {
+      const m = JSON.parse(row.manifest)
+      if (manifestAssetUrls(m).some((x) => assetIdFromUrl(x.url) === Number(id))) {
+        refs.push({ pluginId: row.plugin_id, version: row.version, status: row.status })
+      }
+    } catch {}
+  }
+  return refs
+}
+
 async function ingestPackage(buffer, actor, publisher) {
   let health
   try {
@@ -350,6 +407,10 @@ async function ingestPackage(buffer, actor, publisher) {
   }
 
   const m = health.pkg.manifest
+  const assetIssues = checkManifestAssets(m)
+  if (assetIssues.length) {
+    return { status: 422, body: { ok: false, errors: assetIssues } }
+  }
   const existing = db
     .prepare('SELECT * FROM versions WHERE plugin_id=? AND version=?')
     .get(m.id, m.version)
@@ -695,6 +756,12 @@ app.delete('/api/v1/admin/assets/:id', requireAdmin, async (req, res) => {
   const id = Number(req.params.id)
   const a = db.prepare('SELECT * FROM assets WHERE id=?').get(id)
   if (!a) return fail(res, 404, [err('asset', 'NOT_FOUND', '资产不存在')])
+  const refs = assetReferences(id)
+  if (refs.length) {
+    const used = refs.map((r) => `${r.pluginId}@${r.version}`).join('、')
+    return fail(res, 409, [err('asset', 'ASSET_IN_USE',
+      `资产 #${id} 仍被 ${used} 引用，不能删除；先下架/换版本再处理`)])
+  }
   try {
     await removeObject(a.object_key)
     db.prepare('DELETE FROM assets WHERE id=?').run(id)
@@ -708,6 +775,12 @@ app.get('/api/v1/assets/:id', async (req, res) => {
   const id = Number(req.params.id)
   const a = db.prepare('SELECT * FROM assets WHERE id=?').get(id)
   if (!a) return fail(res, 404, [err('asset', 'NOT_FOUND', '资产不存在')])
+  const refs = assetReferences(id)
+  if (refs.length) {
+    const used = refs.map((r) => `${r.pluginId}@${r.version}`).join('、')
+    return fail(res, 409, [err('asset', 'ASSET_IN_USE',
+      `资产 #${id} 仍被 ${used} 引用，不能删除；先下架/换版本再处理`)])
+  }
   try {
     const stat = await statAsset(a.object_key)
     res.setHeader('Content-Type', 'application/octet-stream')

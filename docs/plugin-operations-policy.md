@@ -60,3 +60,13 @@ QQBOT_COOKIE='...' ./scripts/rollback-cover.sh
 - `?purgeData=true` 才删除；
 - 备份包含用户 input，不包含可重下的 models/torch/output；
 - 每个 service 每分钟校正 endpoint；Docker 重启端口漂移自动写回。
+
+## 6. 资产原子性（2026-12-01）
+
+service 插件的模型和镜像不是“可随手删的散文件”，而是版本的一部分：
+
+- 发布时校验 `service.assets` / `service.imageAsset` 的资产 id、size、sha256；
+  缺资产返回 `ASSET_MISSING`，不再允许“先发布、启用时才 404”；
+- 被任一插件版本引用的资产禁止删除，返回 `ASSET_IN_USE`，并列出 `plugin@version`；
+- 删除资产前必须先下架/换版本，避免删掉后安装/启用才报错；
+- 后续大版本可以把模型+镜像打成单个 bundle 资产，插件包只留 manifest。
