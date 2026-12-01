@@ -67,6 +67,13 @@ public class ServiceAgentClient {
             }
         }
         body.put("assets", assets);
+        if (svc.bundle() != null) {
+            java.util.Map<String, Object> b = new LinkedHashMap<>();
+            b.put("url", svc.bundle().url());
+            b.put("sha256", svc.bundle().sha256());
+            b.put("size", svc.bundle().size());
+            body.put("bundle", b);
+        }
         if (svc.imageAsset() != null) {
             java.util.Map<String, Object> ia = new LinkedHashMap<>();
             ia.put("url", svc.imageAsset().url());

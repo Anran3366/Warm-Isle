@@ -336,6 +336,10 @@ function manifestAssetUrls(m) {
     out.push({ url: svc.imageAsset.url, size: svc.imageAsset.size, sha256: svc.imageAsset.sha256,
       field: 'manifest.service.imageAsset', label: 'image' })
   }
+  if (svc.bundle && svc.bundle.url) {
+    out.push({ url: svc.bundle.url, size: svc.bundle.size, sha256: svc.bundle.sha256,
+      field: 'manifest.service.bundle', label: 'release' })
+  }
   return out
 }
 
@@ -775,12 +779,6 @@ app.get('/api/v1/assets/:id', async (req, res) => {
   const id = Number(req.params.id)
   const a = db.prepare('SELECT * FROM assets WHERE id=?').get(id)
   if (!a) return fail(res, 404, [err('asset', 'NOT_FOUND', '资产不存在')])
-  const refs = assetReferences(id)
-  if (refs.length) {
-    const used = refs.map((r) => `${r.pluginId}@${r.version}`).join('、')
-    return fail(res, 409, [err('asset', 'ASSET_IN_USE',
-      `资产 #${id} 仍被 ${used} 引用，不能删除；先下架/换版本再处理`)])
-  }
   try {
     const stat = await statAsset(a.object_key)
     res.setHeader('Content-Type', 'application/octet-stream')

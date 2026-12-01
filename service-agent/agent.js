@@ -2,6 +2,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { execFileSync } from 'node:child_process'
 
 const TOKEN = process.env.AGENT_TOKEN || ''
 const PORT = Number(process.env.AGENT_PORT || 3600)
@@ -300,7 +301,64 @@ function dockerLoad(file) {
   })
 }
 
-async function ensureImage(image, imageAsset) {
+function walkFiles(dir, base = dir) {
+  const out = []
+  for (const name of fs.readdirSync(dir)) {
+    const p = path.join(dir, name)
+    const st = fs.statSync(p)
+    if (st.isDirectory()) out.push(...walkFiles(p, base))
+    else out.push(path.relative(base, p))
+  }
+  return out
+}
+
+async function installBundle(bundle) {
+  if (!bundle || !bundle.url || !bundle.sha256) return
+  const name = `.bundle/${bundle.sha256}.zip`
+  await ensureAssets(DATA_DIR, [{
+    name, url: bundle.url, sha256: bundle.sha256, size: bundle.size,
+  }])
+  const zip = path.join(DATA_DIR, name)
+  const dir = path.join(DATA_DIR, '.bundle', `x-${bundle.sha256}`)
+  try {
+    fs.rmSync(dir, { recursive: true, force: true })
+    fs.mkdirSync(dir, { recursive: true })
+    execFileSync('unzip', ['-q', zip, '-d', dir], { timeout: 600_000, stdio: 'ignore' })
+    const checksPath = path.join(dir, 'checksums.json')
+    if (fs.existsSync(checksPath)) {
+      const checks = JSON.parse(fs.readFileSync(checksPath, 'utf8'))
+      for (const [rel, want] of Object.entries(checks)) {
+        const f = path.join(dir, rel)
+        if (!fs.existsSync(f)) throw new Error(`release 缺文件 ${rel}`)
+        const got = await sha256File(f)
+        if (got !== String(want).toLowerCase()) throw new Error(`release 文件校验失败 ${rel}`)
+      }
+    }
+    const models = path.join(dir, 'models')
+    if (fs.existsSync(models)) {
+      const dest = path.join(DATA_DIR, 'models')
+      fs.mkdirSync(dest, { recursive: true })
+      fs.cpSync(models, dest, { recursive: true, force: true })
+    }
+    const imageTar = walkFiles(dir).find((f) => f === 'image.tar' || f.endsWith('/image.tar'))
+    if (!imageTar) throw new Error('release 缺少 image.tar')
+    await dockerLoad(path.join(dir, imageTar))
+  } finally {
+    try { fs.rmSync(dir, { recursive: true, force: true }) } catch {}
+    try { fs.unlinkSync(zip) } catch {}
+  }
+}
+
+async function ensureImage(image, imageAsset, bundle) {
+  if (bundle && bundle.url && bundle.sha256) {
+    await installBundle(bundle)
+    try {
+      await docker('GET', `/images/${encodeURIComponent(image)}/json`)
+      return
+    } catch {
+      throw new Error(`release 已加载但仍找不到镜像 ${image}`)
+    }
+  }
   try {
     await docker('GET', `/images/${encodeURIComponent(image)}/json`)
     return
@@ -351,9 +409,9 @@ async function startService(body) {
     .filter(([k, v]) => /^[A-Z_][A-Z0-9_]{0,63}$/.test(k) && typeof v === 'string')
     .slice(0, 24)
     .map(([k, v]) => `${k}=${v}`)
-  const cfgHash = configHash({ image, env, memoryMB, cpus, containerPort, healthPath })
+  const cfgHash = configHash({ image, env, memoryMB, cpus, containerPort, healthPath, bundle: body.bundle?.sha256 || '' })
 
-  await ensureImage(image, body.imageAsset)
+  await ensureImage(image, body.imageAsset, body.bundle)
   await ensureAssets(dataDir, body.assets || [])
   if (SCAN_REQUIRED) {
     const scan = await scanImage(image)

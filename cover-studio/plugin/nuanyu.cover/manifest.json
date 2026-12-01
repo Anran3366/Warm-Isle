@@ -2,7 +2,7 @@
   "schemaVersion": 4,
   "id": "nuanyu.cover",
   "name": "AI 翻唱",
-  "version": "2.0.4",
+  "version": "2.1.0",
   "apiVersion": 3,
   "runtime": "service",
   "description": "用她的音色翻唱你点的歌，30 秒；宿主自动拉服务/模型，热歌搜索，无需手填地址",
@@ -103,60 +103,10 @@
       "COVER_KEEP_SECONDS": "600",
       "COVER_JOB_KEEP_SECONDS": "86400"
     },
-    "assets": [
-      {
-        "name": "models/MayanoTopGun_RMVPE_600Epochs.pth",
-        "url": "https://store.mziran.cn/api/v1/assets/3",
-        "sha256": "5c2b61ecb580e229e050716a521c1f0a8922ff674342991b2d68f275f65638f1",
-        "size": 55233457
-      },
-      {
-        "name": "models/added_IVF1426_Flat_nprobe_1_MayanoTopGun_RMVPE_600Epochs_v2.index",
-        "url": "https://store.mziran.cn/api/v1/assets/4",
-        "sha256": "270a7c040e26b6a0ccf6eaf91b24e2c1e0de5f31eabe604a6632c2fd194542a1",
-        "size": 175757259
-      },
-      {
-        "name": "models/hubert_base.pt",
-        "url": "https://store.mziran.cn/api/v1/assets/5",
-        "sha256": "f54b40fd2802423a5643779c4861af1e9ee9c1564dc9d32f54f20b5ffba7db96",
-        "size": 189507909
-      },
-      {
-        "name": "models/rmvpe.pt",
-        "url": "https://store.mziran.cn/api/v1/assets/6",
-        "sha256": "6d62215f4306e3ca278246188607209f09af3dc77ed4232efdd069798c4ec193",
-        "size": 181184272
-      },
-      {
-        "name": "models/hubert_hf/config.json",
-        "url": "https://store.mziran.cn/api/v1/assets/7",
-        "sha256": "cc4611226dae527a4e869df155c8ef76e5d0e3c9e2d4c2c33f675bbf7914c9c0",
-        "size": 1450
-      },
-      {
-        "name": "models/hubert_hf/model.safetensors",
-        "url": "https://store.mziran.cn/api/v1/assets/8",
-        "sha256": "394097201cc5a6f0915cbaee0f6a144f66a97e94e2993d9b70767e5e3a0a5fe0",
-        "size": 377510632
-      },
-      {
-        "name": "models/hubert_hf/conversion.json",
-        "url": "https://store.mziran.cn/api/v1/assets/9",
-        "sha256": "a5ae1017bf9bc137d82512a2874482a7737a160894a77b4beb1dfa3db576783f",
-        "size": 217
-      },
-      {
-        "name": "torch/hub/checkpoints/955717e8-8726e21a.th",
-        "url": "https://store.mziran.cn/api/v1/assets/10",
-        "sha256": "8726e21a993978c7ba086d3872e7608d7d5bfca646ca4aca459ffda844faa8b4",
-        "size": 84141911
-      }
-    ],
-    "imageAsset": {
-      "url": "https://store.mziran.cn/api/v1/assets/16",
-      "sha256": "5c3f16e6090a7decaa81a428d9f901312fd2b852c8fe4f01523d02761aa726e8",
-      "size": 699203072
+    "bundle": {
+      "url": "https://store.mziran.cn/api/v1/assets/17",
+      "sha256": "f3a87f0019aff8d649288a3b52e6c125ed455c1e2c89e37c1cda6a0898de1b42",
+      "size": 1678403217
     }
   }
 }

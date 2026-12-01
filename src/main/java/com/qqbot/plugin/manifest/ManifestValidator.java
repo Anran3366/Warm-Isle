@@ -234,6 +234,21 @@ public final class ManifestValidator {
                             "镜像 tar size 需在 1B–4GB"));
                 }
             }
+            if (svc != null && svc.bundle() != null) {
+                PluginManifest.BundleSpec b = svc.bundle();
+                if (b.url() == null || !(b.url().startsWith("https://") || b.url().startsWith("http://"))) {
+                    issues.add(ManifestIssue.of("service.bundle.url", "SERVICE_BUNDLE_URL_BAD",
+                            "release bundle url 必须是 http(s)"));
+                }
+                if (b.sha256() == null || !b.sha256().matches("[a-fA-F0-9]{64}")) {
+                    issues.add(ManifestIssue.of("service.bundle.sha256", "SERVICE_BUNDLE_SHA_BAD",
+                            "release bundle sha256 必须是 64 位十六进制"));
+                }
+                if (b.size() == null || b.size() <= 0 || b.size() > 4L * 1024 * 1024 * 1024) {
+                    issues.add(ManifestIssue.of("service.bundle.size", "SERVICE_BUNDLE_SIZE_BAD",
+                            "release bundle size 需在 1B–4GB"));
+                }
+            }
             if (svc != null && svc.assets() != null) {
                 for (PluginManifest.AssetSpec a : svc.assets()) {
                     if (a.name() == null || !a.name().matches("[A-Za-z0-9._/-]{1,200}")

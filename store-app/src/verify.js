@@ -425,6 +425,18 @@ export function validateManifest(m) {
             'manifest.service.imageAsset.size', 'BAD_IMAGE_ASSET_SIZE', 'imageAsset.size 需在 1B–4GB')
         }
       }
+      if (svc.bundle !== undefined) {
+        need(!!svc.bundle && typeof svc.bundle === 'object',
+          'manifest.service.bundle', 'BAD_BUNDLE', 'bundle 必须是对象')
+        if (svc.bundle && typeof svc.bundle === 'object') {
+          need(typeof svc.bundle.url === 'string' && /^https?:\/\//.test(svc.bundle.url),
+            'manifest.service.bundle.url', 'BAD_BUNDLE_URL', 'bundle.url 必须是 http(s)')
+          need(typeof svc.bundle.sha256 === 'string' && /^[a-fA-F0-9]{64}$/.test(svc.bundle.sha256),
+            'manifest.service.bundle.sha256', 'BAD_BUNDLE_SHA', 'bundle.sha256 必须是 64 位十六进制')
+          need(Number.isInteger(svc.bundle.size) && svc.bundle.size > 0 && svc.bundle.size <= 4 * 1024 * 1024 * 1024,
+            'manifest.service.bundle.size', 'BAD_BUNDLE_SIZE', 'bundle.size 需在 1B–4GB')
+        }
+      }
       const servicePerm = m.permissions?.localService
       need(servicePerm === true || servicePerm?.allow === true,
         'manifest.permissions.localService', 'SERVICE_NOT_DECLARED',

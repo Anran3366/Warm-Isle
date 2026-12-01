@@ -1,3 +1,7 @@
+## 2.1.0
+
+- 改为 release bundle：一个 zip 内含 manifest/checksums/models/image.tar，agent 一次下载解包。
+
 ## 2.0.4
 
 - imageAsset 需要宿主 1.3+；旧部署不再误装。

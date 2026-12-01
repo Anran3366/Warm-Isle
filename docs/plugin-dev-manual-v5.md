@@ -1319,6 +1319,41 @@ curl -X POST "https://store.mziran.cn/api/v1/admin/assets/nuanyu.cover/multipart
 - **需要部署方更新到带 imageAsset 支持的宿主/service-agent**；旧 agent 不会 `docker load`；
 - 仍建议正式分发走 registry；imageAsset 适合自建商店/小范围“装上即用”。
 
+### 5.11.11  release bundle：一个插件版本一个目录
+
+大资产插件不要再用多个独立 asset，直接打一个 release bundle：
+
+```
+manifest.json
+checksums.json
+models/...
+image.tar
+```
+
+manifest：
+
+```json
+"service": {
+  "image": "cover-studio:0.2",
+  "bundle": {
+    "url": "https://store.mziran.cn/api/v1/assets/17",
+    "sha256": "64位十六进制",
+    "size": 1678403217
+  }
+}
+```
+
+agent 流程：
+
+1. 下载唯一 bundle；
+2. 校验 zip sha256；
+3. 解压并校验 `checksums.json` 的每个文件；
+4. `models/` 拷入服务数据目录；
+5. `image.tar` 执行 `docker load`；
+6. 再起容器。
+
+这样模型和镜像属于同一个 release，不能单独删某个模型；删除资产时商店会按 `plugin@version` 阻止。
+
 ## 6  意图与触发
 
 插件不是「用户说了关键词就执行」。宿主先判断这句话是不是在请求这件事，再决定走哪个插件、参数够不够。写错 examples，插件要么永远不触发，要么在闲聊里乱触发。
