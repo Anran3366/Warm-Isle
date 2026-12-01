@@ -211,7 +211,8 @@
               </div>
             </div>
             <div class="publish-head-actions">
-              <el-button size="small" @click="openOwnerConsole">打开发布台</el-button>
+              <el-button size="small" @click="openOwnerConsole">作者中心</el-button>
+              <el-button size="small" @click="openOwnerAdmin">作者申请</el-button>
               <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
             </div>
           </div>
@@ -1288,6 +1289,12 @@ function openOwnerConsole() {
   const base = (storeStatus.value.url || '').replace(/\/$/, '')
   if (!base) { ElMessage.warning('还没有配置商店地址'); return }
   window.open(base + '/author/', '_blank')
+}
+
+function openOwnerAdmin() {
+  const base = (storeStatus.value.url || '').replace(/\/$/, '')
+  if (!base) { ElMessage.warning('还没有配置商店地址'); return }
+  window.open(base + '/owner/', '_blank')
 }
 
 function clearPublish() {

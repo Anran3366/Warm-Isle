@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>暖屿插件商店 · 所有者后台</title><link rel="stylesheet" href="/author/author.css"></head>
+<body>
+<header class="bar"><div class="brand"><h1>插件商店 · 所有者后台</h1><span class="hint">审核作者申请 / 审核插件 / 上下架</span></div><nav class="nav"><a href="/">商店首页</a></nav></header>
+<section id="gate" class="panel"><h2>管理员 token</h2><label>Admin token<input id="loginToken" type="password" autocomplete="off"></label><button id="doLogin" class="btn">进入</button></section>
+<section id="bench" hidden>
+  <div class="panel me"><div><b>商店所有者</b><span class="hint"> · 审核通过后其他部署者才能看到</span></div><div class="me-actions"><button id="logout" class="btn ghost">退出</button></div></div>
+  <div class="panel"><h2>作者申请</h2><main id="apps" class="list"><p class="empty">加载中…</p></main></div>
+  <div class="panel"><h2>插件</h2><main id="plugins" class="list"><p class="empty">加载中…</p></main></div>
+</section>
+<script src="/owner/owner.js"></script>
+</body></html>

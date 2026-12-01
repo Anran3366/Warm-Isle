@@ -471,7 +471,7 @@ function assetReferences(id) {
   return refs
 }
 
-async function ingestPackage(buffer, actor, publisher) {
+async function ingestPackage(buffer, actor, publisher, ownerId = OWNER_ID, namespace = null) {
   let health
   try {
     health = await healthCheck(buffer)
@@ -499,6 +499,9 @@ async function ingestPackage(buffer, actor, publisher) {
   }
 
   const m = health.pkg.manifest
+  if (namespace && !String(m.id).startsWith(namespace + '.')) {
+    return { status: 422, body: { ok: false, errors: [err('manifest.id', 'NAMESPACE', `插件 id 必须以 ${namespace}. 开头`)] } }
+  }
   const assetIssues = checkManifestAssets(m)
   if (assetIssues.length) {
     return { status: 422, body: { ok: false, errors: assetIssues } }
@@ -542,8 +545,11 @@ async function ingestPackage(buffer, actor, publisher) {
   if (!owner) {
     db.prepare(
       'INSERT INTO plugins(id, owner_id, name, summary, status, latest, downloads, created_at, updated_at) VALUES (?,?,?,?,?,?,0,?,?)',
-    ).run(m.id, OWNER_ID, m.name, m.description, 'pending', null, ts, ts)
+    ).run(m.id, ownerId, m.name, m.description, 'pending', null, ts, ts)
   } else {
+    if (owner.owner_id !== ownerId) {
+      return { status: 409, body: { ok: false, errors: [err('manifest.id', 'OWNER_MISMATCH', '这个插件属于其他作者')] } }
+    }
     db.prepare('UPDATE plugins SET name=?, summary=?, updated_at=? WHERE id=?').run(
       m.name, m.description, ts, m.id,
     )
@@ -581,6 +587,216 @@ const PUBLISH_PER_HOUR = 5
 const PUBLISH_PER_DAY = 20
 const PENDING_CAP = 100
 
+
+/* ------------------------------------------------------------ 作者 API */
+
+app.post('/api/v1/author/apply', async (req, res) => {
+  const ip = clientIp(req)
+  const nowMs = Date.now()
+  const hits = (applyHits.get(ip) || []).filter((t) => nowMs - t < 24 * 3600_000)
+  if (hits.length >= APPLICATION_LIMIT) return fail(res, 429, [err('apply', 'LIMITED', '今天申请次数太多了')])
+  const name = String(req.body?.name || '').trim().slice(0, 60)
+  const account = String(req.body?.account || '').trim().slice(0, 100)
+  const contact = String(req.body?.contact || '').trim().slice(0, 120)
+  const reason = String(req.body?.reason || '').trim().slice(0, 500)
+  if (!name || !account) return fail(res, 400, [err('name', 'MISSING', '名称和账号必填')])
+  hits.push(nowMs); applyHits.set(ip, hits)
+  const ts = now()
+  const info = db.prepare(
+    'INSERT INTO author_applications(name,account,contact,reason,status,created_at) VALUES(?,?,?,?,?,?)',
+  ).run(name, account, contact || null, reason || null, 'pending', ts)
+  const id = Number(info.lastInsertRowid)
+  audit('author', 'apply', String(id), { name, account })
+  res.json({ ok: true, applicationId: id, status: 'pending', message: '申请已提交，等商店所有者审核后会给你邀请码' })
+})
+
+app.post('/api/v1/author/register', (req, res) => {
+  const code = String(req.body?.inviteCode || '').trim()
+  const namespace = String(req.body?.namespace || '').trim()
+  const name = String(req.body?.name || '').trim().slice(0, 60)
+  const email = String(req.body?.email || '').trim().slice(0, 120)
+  if (!code || !namespace || !name) return fail(res, 400, [err('invite', 'MISSING', '邀请码/命名空间/署名必填')])
+  if (!/^[a-z0-9][a-z0-9_-]{2,24}$/.test(namespace)) {
+    return fail(res, 400, [err('namespace', 'BAD', '命名空间只能是 3–25 位小写字母数字下划线')])
+  }
+  const app = db.prepare(
+    "SELECT * FROM author_applications WHERE invite_code=? AND status='approved' AND used_at IS NULL",
+  ).get(code)
+  if (!app) return fail(res, 403, [err('invite', 'INVALID', '邀请码无效或已使用')])
+  if (db.prepare('SELECT 1 FROM authors WHERE namespace=?').get(namespace)) {
+    return fail(res, 409, [err('namespace', 'TAKEN', '这个命名空间已经被使用')])
+  }
+  const token = crypto.randomBytes(32).toString('hex')
+  const id = 'a_' + crypto.randomBytes(8).toString('hex')
+  db.prepare('INSERT INTO authors(id,namespace,name,email,token_hash,status,created_at) VALUES(?,?,?,?,?,?,?)')
+    .run(id, namespace, name, email || null, sha256hex(token), 'active', now())
+  db.prepare('UPDATE author_applications SET used_at=?,used_by=? WHERE id=?').run(now(), id, app.id)
+  audit('author', 'register', id, { namespace })
+  res.json({ ok: true, authorToken: token, author: { id, namespace, name } })
+})
+
+app.get('/api/v1/author/me', requireAuthor, (req, res) => {
+  const a = req.author
+  const plugins = db.prepare(
+    'SELECT id,name,summary,status,latest,downloads,updated_at FROM plugins WHERE owner_id=? ORDER BY updated_at DESC',
+  ).all(a.id)
+  for (const p of plugins) {
+    p.versions = db.prepare(
+      'SELECT version,status,review_note,submitted_at FROM versions WHERE plugin_id=? ORDER BY submitted_at DESC',
+    ).all(p.id)
+  }
+  res.json({ ok: true, author: publicAuthor(a), plugins })
+})
+
+app.post('/api/v1/author/upload', requireAuthor, upload.single('file'), async (req, res) => {
+  if (!req.file) return fail(res, 400, [err('file', 'MISSING_FILE', '缺少 zip 文件')])
+  const a = req.author
+  const r = await ingestPackage(req.file.buffer, 'author', a.name, a.id, a.namespace)
+  res.status(r.status).json(r.body)
+})
+
+app.post('/api/v1/author/plugins/:id/visibility', requireAuthor, (req, res) => {
+  const id = String(req.params.id || '')
+  const listed = req.body && req.body.listed === true
+  const p = db.prepare('SELECT * FROM plugins WHERE id=?').get(id)
+  if (!p) return fail(res, 404, [err('plugin', 'NOT_FOUND', '插件不存在')])
+  if (p.owner_id !== req.author.id) return fail(res, 403, [err('plugin', 'FORBIDDEN', '只能操作自己的插件')])
+  if (listed) {
+    const n = db.prepare("SELECT COUNT(*) AS n FROM versions WHERE plugin_id=? AND status='approved'").get(id)
+    if (!n || !n.n) return fail(res, 409, [err('plugin', 'NO_APPROVED', '没有已上架版本，不能重新上架')])
+  }
+  db.prepare('UPDATE plugins SET status=?, updated_at=? WHERE id=?').run(listed ? 'approved' : 'unlisted', now(), id)
+  rebuildIndex()
+  audit('author', listed ? 'list' : 'unlist', id, { author: req.author.id })
+  res.json({ ok: true, listed })
+})
+
+app.post('/api/v1/author/token/rotate', requireAuthor, (req, res) => {
+  const token = crypto.randomBytes(32).toString('hex')
+  db.prepare('UPDATE authors SET token_hash=? WHERE id=?').run(sha256hex(token), req.author.id)
+  res.json({ ok: true, authorToken: token })
+})
+
+/* ------------------------------------------------------------ 作者申请（所有者） */
+
+app.get('/api/v1/admin/author-applications', requireAdmin, (_req, res) => {
+  const rows = db.prepare(
+    'SELECT id,name,account,contact,reason,status,invite_code,review_note,created_at,reviewed_at,used_at FROM author_applications ORDER BY id DESC LIMIT 200',
+  ).all()
+  res.json({ ok: true, applications: rows })
+})
+
+app.post('/api/v1/admin/author-applications/:id/review', requireAdmin, (req, res) => {
+  const id = Number(req.params.id)
+  const action = String(req.body?.action || '')
+  const note = String(req.body?.note || '').slice(0, 500)
+  const app = db.prepare('SELECT * FROM author_applications WHERE id=?').get(id)
+  if (!app) return fail(res, 404, [err('application', 'NOT_FOUND', '申请不存在')])
+  if (action === 'approve') {
+    const code = 'INV-' + crypto.randomBytes(5).toString('hex').toUpperCase()
+    db.prepare("UPDATE author_applications SET status='approved',invite_code=?,review_note=?,reviewed_at=? WHERE id=?")
+      .run(code, note || null, now(), id)
+    audit('admin', 'author-approve', String(id), {})
+    res.json({ ok: true, status: 'approved', inviteCode: code })
+  } else if (action === 'reject') {
+    db.prepare("UPDATE author_applications SET status='rejected',review_note=?,reviewed_at=? WHERE id=?")
+      .run(note || null, now(), id)
+    audit('admin', 'author-reject', String(id), {})
+    res.json({ ok: true, status: 'rejected' })
+  } else {
+    fail(res, 400, [err('action', 'BAD', 'action 必须是 approve 或 reject')])
+  }
+})
+
+app.post('/api/v1/author/releases/:pluginId', requireAuthor, releaseUpload.single('file'), async (req, res) => {
+  const pluginId = String(req.params.pluginId || '').trim()
+  if (!req.file) return fail(res, 400, [err('file', 'MISSING', '没有收到 bundle 文件')])
+  if (!/^[a-z0-9][a-z0-9._-]{1,63}$/i.test(pluginId)) {
+    fs.unlink(req.file.path, () => {})
+    return fail(res, 400, [err('pluginId', 'BAD_ID', 'pluginId 不合法')])
+  }
+  const author = req.author
+  if (!pluginId.startsWith(author.namespace + '.')) {
+    fs.unlink(req.file.path, () => {})
+    return fail(res, 403, [err('pluginId', 'NAMESPACE', `只能发布 ${author.namespace}.* 下的插件`)])
+  }
+  try {
+    const zip = await unzipper.Open.file(req.file.path)
+    const manifestEntry = zip.files.find((f) => f.path === 'manifest.json' && f.type === 'File')
+    if (!manifestEntry) return fail(res, 422, [err('manifest.json', 'MISSING', 'bundle 根目录缺少 manifest.json')])
+    const manifest = JSON.parse((await manifestEntry.buffer()).toString('utf8'))
+    if (String(manifest.id) !== pluginId) {
+      return fail(res, 422, [err('manifest.id', 'ID_MISMATCH', `manifest.id=${manifest.id} 与路径 ${pluginId} 不一致`)])
+    }
+    if (!manifest.service || typeof manifest.service !== 'object') {
+      return fail(res, 422, [err('manifest.service', 'NOT_SERVICE', '这个 bundle 不是 service 插件')])
+    }
+    const names = new Set(zip.files.map((f) => f.path))
+    if (!names.has('checksums.json')) {
+      return fail(res, 422, [err('checksums.json', 'MISSING', 'bundle 必须包含 checksums.json')])
+    }
+    if (![...names].some((n) => n === 'image.tar' || n.endsWith('/image.tar') || n.endsWith('.tar'))) {
+      return fail(res, 422, [err('image.tar', 'MISSING', 'bundle 必须包含 image.tar')])
+    }
+    const size = fs.statSync(req.file.path).size
+    const sha = await hashFile(req.file.path)
+    const name = `releases/${manifest.version}/bundle.zip`
+    const key = `${pluginId}/${name}`
+    await putAssetFile(key, req.file.path, { 'X-Sha256': sha })
+    const ts = now()
+    const info = db.prepare(
+      'INSERT INTO assets(plugin_id, name, size, sha256, bucket, object_key, created_at) VALUES (?,?,?,?,?,?,?)',
+    ).run(pluginId, name, size, sha, 'nuanyu-assets', key, ts)
+    const assetId = Number(info.lastInsertRowid)
+    const url = `${PUBLIC_BASE}/api/v1/assets/${assetId}`
+    manifest.service.bundle = { url, sha256: sha, size }
+    delete manifest.service.assets
+    delete manifest.service.imageAsset
+    const files = [{ name: 'manifest.json', data: Buffer.from(JSON.stringify(manifest, null, 2)) }]
+    for (const name2 of ['README.md', 'CHANGELOG.md', 'NOTICE.md']) {
+      const e = zip.files.find((f) => f.path === name2 && f.type === 'File')
+      if (e) files.push({ name: name2, data: await e.buffer() })
+    }
+    const pkg = zipStore(files)
+    const r = await ingestPackage(pkg, 'bundle', author.name, author.id, author.namespace)
+    if (r.status >= 300) {
+      return res.status(r.status).json({ ...r.body, bundle: { url, sha256: sha, size } })
+    }
+    return res.status(r.status).json({
+      ...r.body,
+      bundle: { url, sha256: sha, size },
+      assetId,
+      message: 'bundle 已解析，插件版本已进入待审队列',
+    })
+  } catch (e) {
+    console.error('[store] bundle 解析失败:', e)
+    return fail(res, 422, [err('file', 'BUNDLE_BAD', 'bundle 解析失败: ' + e.message)])
+  } finally {
+    fs.unlink(req.file.path, () => {})
+  }
+})
+
+
+app.get('/api/v1/admin/plugins', requireAdmin, (_req, res) => {
+  const rows = db.prepare("SELECT id,name,summary,status,latest,downloads,updated_at FROM plugins ORDER BY updated_at DESC").all()
+  res.json({ ok: true, plugins: rows })
+})
+
+app.post('/api/v1/admin/plugins/:id/visibility', requireAdmin, (req, res) => {
+  const id = String(req.params.id || '')
+  const listed = req.body && req.body.listed === true
+  const p = db.prepare('SELECT * FROM plugins WHERE id=?').get(id)
+  if (!p) return fail(res, 404, [err('plugin', 'NOT_FOUND', '插件不存在')])
+  if (listed) {
+    const n = db.prepare("SELECT COUNT(*) AS n FROM versions WHERE plugin_id=? AND status='approved'").get(id)
+    if (!n || !n.n) return fail(res, 409, [err('plugin', 'NO_APPROVED', '没有已上架版本，不能重新上架')])
+  }
+  db.prepare('UPDATE plugins SET status=?, updated_at=? WHERE id=?').run(listed ? 'approved' : 'unlisted', now(), id)
+  rebuildIndex()
+  audit('admin', listed ? 'list' : 'unlist', id, {})
+  res.json({ ok: true, listed })
+})
+
 app.post('/api/v1/publish/upload', upload.single('file'), async (req, res) => {
   if (!req.file) return fail(res, 400, [err('file', 'MISSING_FILE', '缺少 zip 文件')])
   const ip = clientIp(req)
@@ -600,6 +816,27 @@ app.post('/api/v1/publish/upload', upload.single('file'), async (req, res) => {
   const r = await ingestPackage(req.file.buffer, 'publish', publisher)
   res.status(r.status).json(r.body)
 })
+
+
+function sha256hex(s) {
+  return crypto.createHash('sha256').update(String(s)).digest('hex')
+}
+
+function requireAuthor(req, res, next) {
+  const token = String(req.get('X-Author-Token') || '')
+  if (!token) return fail(res, 401, [err('auth', 'AUTHOR_REQUIRED', '请先登录作者中心')])
+  const a = db.prepare("SELECT * FROM authors WHERE token_hash=? AND status='active'").get(sha256hex(token))
+  if (!a) return fail(res, 401, [err('auth', 'AUTHOR_INVALID', '作者 token 无效')])
+  req.author = a
+  next()
+}
+
+function publicAuthor(a) {
+  return a ? { id: a.id, namespace: a.namespace, name: a.name, email: a.email || null } : null
+}
+
+const applyHits = new Map()
+const APPLICATION_LIMIT = 3
 
 /* ------------------------------------------------------------ 管理 API */
 
@@ -1152,6 +1389,7 @@ app.get('/api/v1/admin/audit', requireAdmin, (req, res) => {
 /* --------------------------------------------------------------- 静态页 */
 
 app.use('/author', express.static(path.join(import.meta.dirname, '..', 'author')))
+app.use('/owner', express.static(path.join(import.meta.dirname, '..', 'owner')))
 app.use('/admin', express.static(path.join(import.meta.dirname, '..', 'admin')))
 app.use('/', express.static(path.join(import.meta.dirname, '..', 'public')))
 

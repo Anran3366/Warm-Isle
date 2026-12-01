@@ -28,6 +28,21 @@ CREATE TABLE IF NOT EXISTS authors (
   created_at   TEXT NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS author_applications (
+  id           INTEGER PRIMARY KEY AUTOINCREMENT,
+  name         TEXT NOT NULL,
+  account      TEXT NOT NULL,
+  contact      TEXT,
+  reason       TEXT,
+  status       TEXT NOT NULL DEFAULT 'pending',
+  invite_code  TEXT UNIQUE,
+  review_note  TEXT,
+  created_at   TEXT NOT NULL,
+  reviewed_at  TEXT,
+  used_at      TEXT,
+  used_by      TEXT
+);
+
 CREATE TABLE IF NOT EXISTS plugins (
   id           TEXT PRIMARY KEY,
   owner_id     TEXT NOT NULL,
