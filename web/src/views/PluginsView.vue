@@ -210,7 +210,10 @@
                 <p>提交后进入所有者的待审队列，通过后所有部署者可见。</p>
               </div>
             </div>
-            <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
+            <div class="publish-head-actions">
+              <el-button size="small" @click="openOwnerConsole">打开发布台</el-button>
+              <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
+            </div>
           </div>
 
           <div class="publish-grid">
@@ -1279,6 +1282,12 @@ function onPublishFile(e: Event) {
 
 function onDropPublish(e: DragEvent) {
   setPublishFile(e.dataTransfer?.files?.[0] || null)
+}
+
+function openOwnerConsole() {
+  const base = (storeStatus.value.url || '').replace(/\/$/, '')
+  if (!base) { ElMessage.warning('还没有配置商店地址'); return }
+  window.open(base + '/author/', '_blank')
 }
 
 function clearPublish() {

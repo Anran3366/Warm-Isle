@@ -962,6 +962,27 @@ app.post('/api/v1/admin/releases/:pluginId', requireAdmin, releaseUpload.single(
   }
 })
 
+
+app.get('/api/v1/admin/plugins', requireAdmin, (_req, res) => {
+  const rows = db.prepare("SELECT id,name,summary,status,latest,downloads,updated_at FROM plugins ORDER BY updated_at DESC").all()
+  res.json({ ok: true, plugins: rows })
+})
+
+app.post('/api/v1/admin/plugins/:id/visibility', requireAdmin, (req, res) => {
+  const id = String(req.params.id || '')
+  const listed = req.body && req.body.listed === true
+  const p = db.prepare('SELECT * FROM plugins WHERE id=?').get(id)
+  if (!p) return fail(res, 404, [err('plugin', 'NOT_FOUND', '插件不存在')])
+  if (listed) {
+    const n = db.prepare("SELECT COUNT(*) AS n FROM versions WHERE plugin_id=? AND status='approved'").get(id)
+    if (!n || !n.n) return fail(res, 409, [err('plugin', 'NO_APPROVED', '没有已上架版本，不能重新上架')])
+  }
+  db.prepare('UPDATE plugins SET status=?, updated_at=? WHERE id=?').run(listed ? 'approved' : 'unlisted', now(), id)
+  rebuildIndex()
+  audit('admin', listed ? 'list' : 'unlist', id, {})
+  res.json({ ok: true, listed })
+})
+
 app.get('/api/v1/admin/pending', requireAdmin, (_req, res) => {
   const rows = db
     .prepare(
@@ -1130,6 +1151,7 @@ app.get('/api/v1/admin/audit', requireAdmin, (req, res) => {
 
 /* --------------------------------------------------------------- 静态页 */
 
+app.use('/author', express.static(path.join(import.meta.dirname, '..', 'author')))
 app.use('/admin', express.static(path.join(import.meta.dirname, '..', 'admin')))
 app.use('/', express.static(path.join(import.meta.dirname, '..', 'public')))
 
