@@ -1,0 +1,19 @@
+services:
+  agent:
+    build: .
+    image: nuanyu-service-agent:0.1
+    container_name: nuanyu-service-agent
+    restart: unless-stopped
+    mem_limit: 128m
+    ports:
+      - "172.17.0.1:3600:3600"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/nuanyu-services:/opt/nuanyu-services
+    environment:
+      AGENT_TOKEN: ${AGENT_TOKEN:?set AGENT_TOKEN}
+      AGENT_BIND: 0.0.0.0
+      AGENT_PORT: "3600"
+      AGENT_PUBLIC_HOST: 172.17.0.1
+      AGENT_DATA_DIR: /opt/nuanyu-services
+      AGENT_IMAGE_ALLOW: ${AGENT_IMAGE_ALLOW:-cover-studio:,nuanyu-echo:}

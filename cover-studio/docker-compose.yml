@@ -1,0 +1,25 @@
+services:
+  cover-studio:
+    build: .
+    image: cover-studio:0.2
+    container_name: cover-studio
+    restart: unless-stopped
+    mem_limit: 2500m
+    memswap_limit: 5000m
+    cpus: 1.9
+    cpu_shares: 128
+    pids_limit: 256
+    environment:
+      - COVER_HOME=/data
+      - COVER_ADMIN_TOKEN=${COVER_ADMIN_TOKEN:?set COVER_ADMIN_TOKEN}
+      - COVER_KEEP_SECONDS=600
+      - COVER_JOB_KEEP_SECONDS=86400
+      - HOME=/tmp
+      - OMP_NUM_THREADS=2
+      - MKL_NUM_THREADS=2
+      - OPENBLAS_NUM_THREADS=2
+      - NUMBA_CACHE_DIR=/tmp/numba
+    volumes:
+      - /opt/cover-studio:/data
+    ports:
+      - "172.17.0.1:34001:34001"

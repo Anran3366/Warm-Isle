@@ -1,0 +1,25 @@
+services:
+  minio:
+    image: minio/minio@sha256:14cea493d9a34af32f524e538b8346cf79f3321eff8e708c1e2960462bd8936e
+    container_name: nuanyu-minio
+    command: server /data --console-address ":9001"
+    restart: unless-stopped
+    mem_limit: 256m
+    ports:
+      - "127.0.0.1:9000:9000"
+      - "127.0.0.1:9001:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:?set MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:?set MINIO_ROOT_PASSWORD}
+    volumes:
+      - /opt/nuanyu-minio/data:/data
+
+  clamav:
+    image: clamav/clamav@sha256:cc5dfc094ba3afcec914ce00a860e9263d24ac6625131fc69c943cdd2bae5f56
+    container_name: nuanyu-clamav
+    restart: unless-stopped
+    mem_limit: 768m
+    ports:
+      - "127.0.0.1:3310:3310"
+    volumes:
+      - /opt/nuanyu-clamav:/var/lib/clamav
