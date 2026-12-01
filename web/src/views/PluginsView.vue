@@ -228,45 +228,50 @@
               </div>
               <el-tag size="small" type="info" effect="plain">B → A 审核</el-tag>
             </div>
-            <div class="author-grid">
-              <div class="author-card">
-                <div class="author-card-title">作者 token</div>
-                <div class="author-token-line">
-                  <el-input v-model="authorToken" type="password" show-password placeholder="A 审核通过后自动填入，也可以手动填写" />
-                  <el-button @click="saveAuthorToken">保存</el-button>
-                </div>
-                <div class="author-help">
-                  还没有 token？
-                  <el-link type="primary" :underline="false" @click="openAuthorApply">申请作者 token</el-link>
-                </div>
-                <div v-if="storeStatus.canPublish && !authorToken" class="author-help">
-                  你是 A 所有者：普通 zip 可以不填 token 直接上传；release bundle 需要作者 token。
-                </div>
-                <div v-if="authorApplication" class="author-app-state">
-                  <el-tag :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
-                    #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }}
-                  </el-tag>
-                  <span class="muted">命名空间 {{ authorApplication.namespace }}</span>
-                </div>
-              </div>
-              <div class="author-card">
-                <div class="author-card-title">上传到 A</div>
-                <div class="author-mode-row">
-                  <el-radio-group v-model="authorMode" size="small">
-                    <el-radio-button value="normal">普通插件 zip</el-radio-button>
-                    <el-radio-button value="bundle">release bundle</el-radio-button>
-                  </el-radio-group>
-                  <el-input v-if="authorMode === 'bundle'" v-model="authorPluginId" placeholder="插件 id，例如 yourname.cover" />
-                </div>
-                <input ref="authorInput" type="file" accept=".zip" hidden @change="onAuthorFile" />
-                <div class="author-file-row">
-                  <el-button plain @click="authorInput?.click()">选择 zip</el-button>
-                  <span class="author-file-name" :title="authorFile?.name">{{ authorFile?.name || '未选择文件' }}</span>
-                  <el-button type="primary" :loading="authorUploading" @click="authorUpload">上传到 A 审核</el-button>
-                </div>
-                <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
-              </div>
+
+            <div class="author-token-strip">
+              <span class="author-strip-label">作者 token</span>
+              <el-input v-model="authorToken" type="password" show-password placeholder="A 审核通过后自动填入，也可以手动填写" />
+              <el-button @click="saveAuthorToken">保存</el-button>
+              <el-button plain @click="openAuthorApply">申请 token</el-button>
+              <el-tag v-if="authorApplication" :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
+                #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }} · {{ authorApplication.namespace }}
+              </el-tag>
             </div>
+            <div class="author-help" v-if="!authorToken">
+              还没有 token？
+              <el-link type="primary" :underline="false" @click="openAuthorApply">申请作者 token</el-link>
+              <span v-if="storeStatus.canPublish"> · A 所有者普通 zip 可以不填 token 直接上传</span>
+            </div>
+
+            <div class="author-mode-row">
+              <el-radio-group v-model="authorMode" size="small">
+                <el-radio-button value="normal">普通插件 zip</el-radio-button>
+                <el-radio-button value="bundle">release bundle</el-radio-button>
+              </el-radio-group>
+              <el-input v-if="authorMode === 'bundle'" v-model="authorPluginId" placeholder="插件 id，例如 yourname.cover" />
+            </div>
+
+            <input ref="authorInput" type="file" accept=".zip" hidden @change="onAuthorFile" />
+            <div
+              class="author-drop"
+              :class="{ 'has-file': authorFile }"
+              @click="authorInput?.click()"
+              @dragover.prevent
+              @drop.prevent="onAuthorDrop"
+            >
+              <div class="author-drop-icon"><el-icon><UploadFilled /></el-icon></div>
+              <strong>{{ authorFile ? authorFile.name : '把插件 zip 拖到这里' }}</strong>
+              <p>{{ authorFile ? '点击可重新选择，或拖入新的 zip' : '也可以点击选择文件，只支持 .zip' }}</p>
+            </div>
+
+            <div class="author-upload-actions">
+              <el-button type="primary" size="large" :loading="authorUploading" :disabled="!authorFile" @click="authorUpload">
+                {{ authorUploading ? '正在上传到 A…' : '上传到 A 审核' }}
+              </el-button>
+              <span class="author-hint">上传后进入 A 的待审队列，通过后其他部署者可见</span>
+            </div>
+            <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
           </section>
 
         </section>
@@ -1518,6 +1523,12 @@ function saveAuthorToken() {
 function onAuthorFile(e: Event) {
   authorFile.value = (e.target as HTMLInputElement).files?.[0] || null
   ;(e.target as HTMLInputElement).value = ''
+}
+function onAuthorDrop(e: DragEvent) {
+  const f = e.dataTransfer?.files?.[0]
+  if (!f) return
+  if (!f.name.toLowerCase().endsWith('.zip')) { ElMessage.error('只支持 .zip'); return }
+  authorFile.value = f
 }
 function openAuthorApply() {
   authorApplyForm.value = { name: '', namespace: '', account: '', contact: '', reason: '' }
@@ -3047,5 +3058,18 @@ onMounted(() => {
 .owner-publish { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--el-border-color); }
 .owner-publish-label { font-size: 13px; font-weight: 600; color: var(--el-text-color-regular); margin-bottom: 4px; }
 @media (max-width: 900px) { .author-grid { grid-template-columns: 1fr; } }
+
+
+.author-token-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 10px; padding: 10px 12px; }
+.author-token-strip :deep(.el-input) { width: min(420px, 46vw); }
+.author-strip-label { font-size: 13px; font-weight: 600; color: var(--el-text-color-regular); }
+.author-mode-row { margin-top: 14px; }
+.author-drop { margin-top: 12px; min-height: 190px; border: 1.5px dashed var(--el-border-color); border-radius: 12px; background: var(--el-fill-color-lighter); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center; cursor: pointer; transition: border-color .2s, background .2s; }
+.author-drop:hover, .author-drop.has-file { border-color: var(--el-color-primary); background: var(--el-color-primary-light-9); }
+.author-drop-icon { width: 48px; height: 48px; border-radius: 12px; background: var(--el-color-primary-light-8); color: var(--el-color-primary); display: grid; place-items: center; font-size: 24px; }
+.author-drop strong { font-size: 15px; color: var(--el-text-color-primary); }
+.author-drop p { margin: 0; font-size: 12px; color: var(--el-text-color-secondary); }
+.author-upload-actions { display: flex; align-items: center; gap: 14px; margin-top: 12px; }
+.author-hint { font-size: 12px; color: var(--el-text-color-secondary); }
 
 </style>
