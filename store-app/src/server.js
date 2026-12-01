@@ -610,8 +610,12 @@ app.post('/api/v1/author/apply', async (req, res) => {
   const account = String(req.body?.account || '').trim().slice(0, 100)
   const contact = String(req.body?.contact || '').trim().slice(0, 120)
   const reason = String(req.body?.reason || '').trim().slice(0, 500)
-  const namespace = String(req.body?.namespace || '').trim().toLowerCase()
-  if (!name || !account || !namespace) return fail(res, 400, [err('field', 'MISSING', '名称、账号、命名空间必填')])
+  let namespace = String(req.body?.namespace || '').trim().toLowerCase()
+  if (!name || !account) return fail(res, 400, [err('field', 'MISSING', '名称和账号必须填写')])
+  if (!namespace) {
+    const base = (account.replace(/[^a-zA-Z0-9]/g, '').toLowerCase().slice(0, 14) || 'author')
+    namespace = base + '_' + crypto.randomBytes(2).toString('hex')
+  }
   if (!/^[a-z0-9][a-z0-9_-]{2,24}$/.test(namespace)) return fail(res, 400, [err('namespace', 'BAD', '命名空间只能是 3–25 位小写字母数字下划线')])
   if (db.prepare('SELECT 1 FROM authors WHERE namespace=?').get(namespace)) return fail(res, 409, [err('namespace', 'TAKEN', '命名空间已被使用')])
   const pending = db.prepare("SELECT 1 FROM author_applications WHERE namespace=? AND status IN ('pending','approved') AND used_at IS NULL").get(namespace)

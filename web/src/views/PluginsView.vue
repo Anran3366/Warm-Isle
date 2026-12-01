@@ -325,7 +325,7 @@
         <el-dialog v-model="authorApplyVisible" title="申请作者 token" width="520px">
           <p class="muted" style="margin-top:0">A 主机审核通过后，token 会自动出现在“上架插件”页。</p>
           <el-input v-model="authorApplyForm.name" placeholder="显示名称" style="margin-bottom:8px" />
-          <el-input v-model="authorApplyForm.namespace" placeholder="命名空间，例如 yourname（3–25 位小写）" style="margin-bottom:8px" />
+          <el-input v-model="authorApplyForm.namespace" placeholder="命名空间（可留空，自动生成）" style="margin-bottom:8px" />
           <el-input v-model="authorApplyForm.account" placeholder="账号 / 联系方式，例如 QQ、邮箱或 Gitee" style="margin-bottom:8px" />
           <el-input v-model="authorApplyForm.contact" placeholder="补充联系方式（可选）" style="margin-bottom:8px" />
           <el-input v-model="authorApplyForm.reason" type="textarea" :rows="2" placeholder="想做什么插件（可选）" />
