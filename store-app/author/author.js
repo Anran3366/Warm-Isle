@@ -17,7 +17,7 @@ function show() { gate.hidden = !!token; bench.hidden = !token; if (token) loadM
 $('#doApply').onclick = async () => {
   const box = $('#applyResult'); box.hidden = false; box.className = 'upload-result'
   try {
-    const r = await fetch('/api/v1/author/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#applyName').value, account: $('#applyAccount').value, contact: $('#applyContact').value, reason: $('#applyReason').value }) }).then(async (x) => { const d = await x.json(); if (!x.ok) throw new Error((d.errors || []).map((e) => e.message).join('；')); return d })
+    const r = await fetch('/api/v1/author/apply', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: $('#applyName').value, namespace: $('#applyNamespace').value, account: $('#applyAccount').value, contact: $('#applyContact').value, reason: $('#applyReason').value }) }).then(async (x) => { const d = await x.json(); if (!x.ok) throw new Error((d.errors || []).map((e) => e.message).join('；')); return d })
     box.classList.add('ok'); box.textContent = `申请 #${r.applicationId} 已提交。等所有者审核后把邀请码发给你。`
   } catch (e) { box.classList.add('bad'); box.textContent = e.message }
 }

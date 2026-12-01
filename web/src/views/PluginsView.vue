@@ -211,8 +211,8 @@
               </div>
             </div>
             <div class="publish-head-actions">
-              <el-button size="small" @click="openOwnerConsole">作者中心</el-button>
-              <el-button size="small" @click="openOwnerAdmin">作者申请</el-button>
+              <el-button size="small" @click="authorTokenVisible = true">作者中心</el-button>
+              <el-button size="small" type="primary" plain @click="openAuthorApply">作者申请</el-button>
               <el-tag size="small" effect="plain" type="info">仅商店所有者审核</el-tag>
             </div>
           </div>
@@ -332,6 +332,15 @@
           <template #footer>
             <el-button @click="authorApplyVisible = false">取消</el-button>
             <el-button type="primary" :loading="authorApplying" @click="submitAuthorApply">提交申请</el-button>
+          </template>
+        </el-dialog>
+
+        <el-dialog v-model="authorTokenVisible" title="作者中心 · 已有 token" width="520px">
+          <p class="muted" style="margin-top:0">把 A 审核后给你的作者 token 填在这里。它只在本机保存，用来上传到 A。</p>
+          <el-input v-model="authorToken" type="password" show-password placeholder="作者 token" />
+          <template #footer>
+            <el-button @click="authorTokenVisible = false">取消</el-button>
+            <el-button type="primary" @click="saveAuthorToken(); authorTokenVisible = false">保存</el-button>
           </template>
         </el-dialog>
       </el-tab-pane>
@@ -1284,6 +1293,7 @@ const pendingLoading = ref(false)
 const authorToken = ref(localStorage.getItem('authorToken:' + (storeStatus.value.url || '')) || '')
 const authorApplication = ref<any>(null)
 const authorApplyVisible = ref(false)
+const authorTokenVisible = ref(false)
 const authorApplying = ref(false)
 const authorApplyForm = ref({ name: '', namespace: '', account: '', contact: '', reason: '' })
 const authorMode = ref<'normal' | 'bundle'>('normal')
