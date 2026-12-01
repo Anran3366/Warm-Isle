@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#08111d"/>
+      <stop offset="0.55" stop-color="#0d2b2a"/>
+      <stop offset="1" stop-color="#2a1235"/>
+    </linearGradient>
+    <linearGradient id="wave" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#5eead4"/>
+      <stop offset="0.5" stop-color="#a7f3d0"/>
+      <stop offset="1" stop-color="#f0abfc"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="630" fill="url(#bg)"/>
+  <circle cx="980" cy="120" r="260" fill="#14b8a6" opacity="0.10"/>
+  <circle cx="1080" cy="520" r="220" fill="#d946ef" opacity="0.08"/>
+  <text x="88" y="210" font-family="PingFang SC,Noto Sans SC,sans-serif"
+        font-size="92" font-weight="700" fill="#f0fdfa">AI 翻唱</text>
+  <text x="92" y="285" font-family="PingFang SC,Noto Sans SC,sans-serif"
+        font-size="34" fill="#99f6e4">30 秒 · 你的音色 · 她喜欢的歌</text>
+  <g fill="url(#wave)" opacity="0.95">
+    <rect x="92" y="390" width="14" height="54" rx="7"/>
+    <rect x="122" y="360" width="14" height="114" rx="7"/>
+    <rect x="152" y="330" width="14" height="174" rx="7"/>
+    <rect x="182" y="372" width="14" height="90" rx="7"/>
+    <rect x="212" y="348" width="14" height="138" rx="7"/>
+    <rect x="242" y="390" width="14" height="54" rx="7"/>
+    <rect x="272" y="320" width="14" height="194" rx="7"/>
+    <rect x="302" y="370" width="14" height="94" rx="7"/>
+    <rect x="332" y="350" width="14" height="134" rx="7"/>
+    <rect x="362" y="398" width="14" height="38" rx="7"/>
+  </g>
+  <text x="92" y="548" font-family="PingFang SC,Noto Sans SC,sans-serif"
+        font-size="26" fill="#94a3b8">人声分离 · RVC · 自动合轨</text>
+  <text x="1108" y="548" text-anchor="end" font-family="PingFang SC,Noto Sans SC,sans-serif"
+        font-size="26" fill="#94a3b8">暖屿 · 小满</text>
+</svg>
