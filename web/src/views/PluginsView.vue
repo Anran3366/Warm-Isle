@@ -219,36 +219,55 @@
 
           <section class="author-publish">
             <div class="author-publish-head">
-              <div>
-                <h4>作者发布（B 部署 → A 审核）</h4>
-                <p>没有作者 token 就先申请；A 通过后，这里会自动显示 token。上传只进入 A 的待审队列。</p>
+              <div class="author-title">
+                <div class="author-step">1</div>
+                <div>
+                  <h4>作者发布</h4>
+                  <p>B 部署在这里提交，插件只会进入 A 的待审队列。</p>
+                </div>
               </div>
-              <el-tag size="small" type="info" effect="plain">作者身份</el-tag>
+              <el-tag size="small" type="info" effect="plain">B → A 审核</el-tag>
             </div>
-            <div class="author-token-row">
-              <el-input v-model="authorToken" type="password" show-password placeholder="作者 token（A 审核通过后自动填入）" />
-              <el-button @click="saveAuthorToken">保存 token</el-button>
-              <el-button type="primary" plain @click="openAuthorApply">申请 token</el-button>
+            <div class="author-grid">
+              <div class="author-card">
+                <div class="author-card-title">作者 token</div>
+                <div class="author-token-line">
+                  <el-input v-model="authorToken" type="password" show-password placeholder="A 审核通过后自动填入，也可以手动填写" />
+                  <el-button @click="saveAuthorToken">保存</el-button>
+                </div>
+                <div class="author-help">
+                  还没有 token？
+                  <el-link type="primary" :underline="false" @click="openAuthorApply">申请作者 token</el-link>
+                </div>
+                <div v-if="authorApplication" class="author-app-state">
+                  <el-tag :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
+                    #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }}
+                  </el-tag>
+                  <span class="muted">命名空间 {{ authorApplication.namespace }}</span>
+                </div>
+              </div>
+              <div class="author-card">
+                <div class="author-card-title">上传到 A</div>
+                <div class="author-mode-row">
+                  <el-radio-group v-model="authorMode" size="small">
+                    <el-radio-button value="normal">普通插件 zip</el-radio-button>
+                    <el-radio-button value="bundle">release bundle</el-radio-button>
+                  </el-radio-group>
+                  <el-input v-if="authorMode === 'bundle'" v-model="authorPluginId" placeholder="插件 id，例如 yourname.cover" />
+                </div>
+                <input ref="authorInput" type="file" accept=".zip" hidden @change="onAuthorFile" />
+                <div class="author-file-row">
+                  <el-button plain @click="authorInput?.click()">选择 zip</el-button>
+                  <span class="author-file-name" :title="authorFile?.name">{{ authorFile?.name || '未选择文件' }}</span>
+                  <el-button type="primary" :loading="authorUploading" @click="authorUpload">上传到 A 审核</el-button>
+                </div>
+                <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
+              </div>
             </div>
-            <div v-if="authorApplication" class="author-app-state">
-              <el-tag :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
-                申请 #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }}
-              </el-tag>
-              <span class="muted">命名空间 {{ authorApplication.namespace }}</span>
-            </div>
-            <div class="author-upload-row">
-              <el-radio-group v-model="authorMode" size="small">
-                <el-radio-button value="normal">普通插件 zip</el-radio-button>
-                <el-radio-button value="bundle">release bundle</el-radio-button>
-              </el-radio-group>
-              <el-input v-if="authorMode === 'bundle'" v-model="authorPluginId" placeholder="插件 id，例如 yourname.cover" style="width: 260px" />
-              <input ref="authorInput" type="file" accept=".zip" hidden @change="onAuthorFile" />
-              <el-button @click="authorInput?.click()">{{ authorFile ? authorFile.name : '选择 zip' }}</el-button>
-              <el-button type="primary" :loading="authorUploading" @click="authorUpload">上传到 A 审核</el-button>
-            </div>
-            <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
           </section>
 
+          <div v-if="storeStatus.canPublish" class="owner-publish">
+            <div class="owner-publish-label">所有者直接发布（仅 A 本机）</div>
           <div class="publish-grid">
             <div class="publish-main">
               <div
@@ -319,6 +338,7 @@
                 查看插件开发手册 →
               </a>
             </aside>
+          </div>
           </div>
         </section>
 
@@ -3069,4 +3089,26 @@ onMounted(() => {
 .import-block h5 { margin: 8px 0; }
 .import-section { font-size: 13px; line-height: 1.6; margin-bottom: 4px; }
 .import-facts { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; margin-top: 4px; }
+
+.author-publish { margin-top: 18px; padding: 18px; border: 1px solid var(--el-border-color-lighter); border-radius: 14px; background: linear-gradient(135deg, var(--el-fill-color-lighter), var(--el-bg-color)); }
+.author-publish-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 14px; }
+.author-title { display: flex; align-items: center; gap: 12px; }
+.author-step { width: 30px; height: 30px; border-radius: 9px; background: var(--el-color-primary); color: #fff; display: grid; place-items: center; font-weight: 700; box-shadow: 0 4px 12px rgb(64 158 255 / 22%); }
+.author-title h4 { margin: 0; font-size: 15px; }
+.author-title p { margin: 3px 0 0; color: var(--el-text-color-secondary); font-size: 12px; }
+.author-grid { display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.25fr); gap: 12px; }
+.author-card { background: var(--el-bg-color); border: 1px solid var(--el-border-color-lighter); border-radius: 10px; padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+.author-card-title { font-size: 13px; font-weight: 600; color: var(--el-text-color-primary); }
+.author-token-line { display: flex; gap: 8px; }
+.author-token-line :deep(.el-input) { flex: 1; }
+.author-help { font-size: 12px; color: var(--el-text-color-secondary); }
+.author-app-state { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.author-mode-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.author-mode-row :deep(.el-input) { width: 220px; }
+.author-file-row { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.author-file-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--el-text-color-secondary); font-size: 12px; }
+.owner-publish { margin-top: 22px; padding-top: 18px; border-top: 1px dashed var(--el-border-color); }
+.owner-publish-label { font-size: 13px; font-weight: 600; color: var(--el-text-color-regular); margin-bottom: 4px; }
+@media (max-width: 900px) { .author-grid { grid-template-columns: 1fr; } }
+
 </style>
