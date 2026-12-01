@@ -223,25 +223,25 @@
                 <div class="author-step">1</div>
                 <div>
                   <h4>作者发布</h4>
-                  <p>B 部署在这里提交，插件只会进入 A 的待审队列。</p>
+                  <p>提交后进入管理员审核队列。</p>
                 </div>
               </div>
-              <el-tag size="small" type="info" effect="plain">B → A 审核</el-tag>
+              <el-tag size="small" type="info" effect="plain">管理员审核</el-tag>
             </div>
 
             <div class="author-token-strip">
               <span class="author-strip-label">作者 token</span>
-              <el-input v-model="authorToken" type="password" show-password placeholder="A 审核通过后自动填入，也可以手动填写" />
+              <el-input v-model="authorToken" type="password" show-password placeholder="管理员审核通过后自动填入，也可以手动填写" />
               <el-button @click="saveAuthorToken">保存</el-button>
               <el-button plain @click="openAuthorApply">申请 token</el-button>
               <el-tag v-if="authorApplication" :type="authorApplication.status === 'approved' ? 'success' : 'warning'" size="small">
-                #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 A 审核' }} · {{ authorApplication.namespace }}
+                #{{ authorApplication.id }} · {{ authorApplication.status === 'approved' ? '已通过' : '待 管理员审核' }} · {{ authorApplication.namespace }}
               </el-tag>
             </div>
             <div class="author-help" v-if="!authorToken">
               还没有 token？
               <el-link type="primary" :underline="false" @click="openAuthorApply">申请作者 token</el-link>
-              <span v-if="storeStatus.canPublish"> · A 所有者普通 zip 可以不填 token 直接上传</span>
+              <span v-if="storeStatus.canPublish"> · 所有者普通 zip 可以不填 token 直接上传</span>
             </div>
 
             <div class="author-mode-row">
@@ -267,9 +267,9 @@
 
             <div class="author-upload-actions">
               <el-button type="primary" size="large" :loading="authorUploading" :disabled="!authorFile" @click="authorUpload">
-                {{ authorUploading ? '正在上传到 A…' : '上传到 A 审核' }}
+                {{ authorUploading ? '正在上传至管理员审核…' : '上传至管理员审核' }}
               </el-button>
-              <span class="author-hint">上传后进入 A 的待审队列，通过后其他部署者可见</span>
+              <span class="author-hint">上传后进入管理员审核队列，通过后其他部署者可见</span>
             </div>
             <el-alert v-if="authorResult" :title="authorResult.text" :type="authorResult.ok ? 'success' : 'error'" :closable="false" show-icon />
           </section>
@@ -277,7 +277,7 @@
         </section>
 
         <el-dialog v-model="authorApplyVisible" title="申请作者 token" width="520px">
-          <p class="muted" style="margin-top:0">A 主机审核通过后，token 会自动出现在“上架插件”页。</p>
+          <p class="muted" style="margin-top:0">管理员审核通过后，token 会自动出现在“上架插件”页。</p>
           <el-input v-model="authorApplyForm.name" placeholder="显示名称" style="margin-bottom:8px" />
           <el-input v-model="authorApplyForm.namespace" placeholder="命名空间（可留空，自动生成）" style="margin-bottom:8px" />
           <el-input v-model="authorApplyForm.account" placeholder="账号 / 联系方式，例如 QQ、邮箱或 Gitee" style="margin-bottom:8px" />
@@ -290,7 +290,7 @@
         </el-dialog>
 
         <el-dialog v-model="authorTokenVisible" title="作者中心 · 已有 token" width="520px">
-          <p class="muted" style="margin-top:0">把 A 审核后给你的作者 token 填在这里。它只在本机保存，用来上传到 A。</p>
+          <p class="muted" style="margin-top:0">把 管理员审核后给你的作者 token 填在这里。它只在本机保存，用来上传到 A。</p>
           <el-input v-model="authorToken" type="password" show-password placeholder="作者 token" />
           <template #footer>
             <el-button @click="authorTokenVisible = false">取消</el-button>
@@ -1547,7 +1547,7 @@ async function submitAuthorApply() {
     localStorage.setItem(authorAppKey(), JSON.stringify({ id: r.applicationId, key: r.lookupKey, namespace: f.namespace }))
     authorApplication.value = { id: r.applicationId, status: 'pending', namespace: f.namespace }
     authorApplyVisible.value = false
-    ElMessage.success('申请已提交，A 审核通过后这里会自动出现 token')
+    ElMessage.success('申请已提交，管理员审核通过后这里会自动出现 token')
     startAuthorPoll()
   } catch (e: any) { ElMessage.error(e.message || '申请失败') } finally { authorApplying.value = false }
 }
@@ -1570,7 +1570,7 @@ async function checkAuthorApplication() {
       localStorage.setItem('authorToken:' + base, d.authorToken)
       localStorage.removeItem(authorAppKey())
       authorApplication.value = { ...authorApplication.value, status: 'approved' }
-      ElMessage.success('A 已通过，作者 token 已自动填入')
+      ElMessage.success('管理员已通过，作者 token 已自动填入')
       if (authorPollTimer.value) window.clearInterval(authorPollTimer.value)
     }
   } catch {}
@@ -1590,7 +1590,7 @@ async function authorUpload() {
       const res = await fetch('/api/store/publish', { method: 'POST', body: fd })
       const d = await res.json().catch(() => ({}))
       if (!res.ok) throw new Error((d.errors || []).map((e: any) => e.message).join('；') || `上传失败 ${res.status}`)
-      authorResult.value = { ok: true, text: `已提交，进入 A 的待审队列：${d.pluginId || ''} ${d.version || ''}` }
+      authorResult.value = { ok: true, text: `已提交，进入管理员审核队列：${d.pluginId || ''} ${d.version || ''}` }
       authorFile.value = null
       return
     }
@@ -1600,7 +1600,7 @@ async function authorUpload() {
     const res = await fetch(base + path, { method: 'POST', headers: { 'X-Author-Token': authorToken.value.trim() }, body: fd })
     const d = await res.json().catch(() => ({}))
     if (!res.ok) throw new Error((d.errors || []).map((e: any) => e.message).join('；') || `上传失败 ${res.status}`)
-    authorResult.value = { ok: true, text: `已提交，进入 A 的待审队列：${d.pluginId || ''} ${d.version || ''}` }
+    authorResult.value = { ok: true, text: `已提交，进入管理员审核队列：${d.pluginId || ''} ${d.version || ''}` }
     authorFile.value = null
   } catch (e: any) {
     authorResult.value = { ok: false, text: e.message || '上传失败' }
